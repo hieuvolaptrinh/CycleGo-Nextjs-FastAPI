@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy import BigInteger, CheckConstraint, DateTime, UniqueConstraint, func
 from sqlmodel import Field
 
-from .base import ShopRecord
+from app.commerce._model import ShopRecord
 
 
 class Order(ShopRecord, table=True):
@@ -38,20 +38,3 @@ class Order(ShopRecord, table=True):
     discount_minor: int = Field(sa_type=BigInteger)
     shipping_fee_minor: int = Field(sa_type=BigInteger)
     total_minor: int = Field(sa_type=BigInteger)
-
-
-class OrderItem(ShopRecord, table=True):
-    __tablename__ = "order_items"
-    __table_args__ = (
-        CheckConstraint("quantity > 0", name="ck_order_items_quantity"),
-        CheckConstraint("unit_price_minor >= 0", name="ck_order_items_price"),
-    )
-
-    order_id: int = Field(foreign_key="orders.id", index=True)
-    variant_id: int = Field(foreign_key="product_variants.id")
-    sku_at_purchase: str
-    product_name_at_purchase: str
-    size_at_purchase: str | None = None
-    color_at_purchase: str | None = None
-    unit_price_minor: int = Field(sa_type=BigInteger)
-    quantity: int

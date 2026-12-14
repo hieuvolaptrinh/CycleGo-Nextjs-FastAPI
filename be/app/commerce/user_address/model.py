@@ -1,7 +1,7 @@
 from sqlalchemy import Index, text
 from sqlmodel import Field
 
-from .base import ShopRecord
+from app.commerce._model import ShopRecord
 
 
 class UserAddress(ShopRecord, table=True):

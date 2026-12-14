@@ -3,8 +3,11 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.model.shop.inventory import Inventory, InventoryReservation
-from app.model.shop.orders import Order, OrderItem
+from app.commerce.inventory_reservation.model import InventoryReservation
+from app.commerce.order.model import Order
+from app.commerce.order_item.model import OrderItem
+
+from .model import Inventory
 
 
 class InventoryRepository:

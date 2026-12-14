@@ -1,9 +1,13 @@
-"""Requests and responses for the public catalog."""
+"""Requests and responses for public product reads."""
 
-from decimal import Decimal
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, Field, model_validator
+
+from app.commerce.bicycle_specs.schemas import BicycleSpecsInfo
+from app.commerce.brand.schemas import BrandInfo
+from app.commerce.category.schemas import CategoryInfo
+from app.commerce.product_variant.schemas import VariantInfo
 
 ProductType = Literal["bicycle", "accessory"]
 MAX_PRICE_MINOR = 9_223_372_036_854_775_807
@@ -30,23 +34,6 @@ class CatalogFilters(BaseModel):
         return self
 
 
-class CategoryInfo(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    name: str
-    slug: str
-
-
-class BrandInfo(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    name: str
-    slug: str
-    logo_url: str | None
-
-
 class ProductInfo(BaseModel):
     id: int
     name: str
@@ -70,25 +57,6 @@ class ProductPage(BaseModel):
     page: int
     page_size: int
     total: int
-
-
-class BicycleSpecsInfo(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    wheel_size_inches: Decimal | None
-    frame_material: str | None
-    brake_type: str | None
-    gear_count: int | None
-
-
-class VariantInfo(BaseModel):
-    id: int
-    sku: str
-    size: str | None
-    color: str | None
-    unit_price_minor: int
-    available_quantity: int
-    image_urls: list[str]
 
 
 class ProductDetail(ProductInfo):

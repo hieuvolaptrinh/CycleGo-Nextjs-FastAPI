@@ -6,6 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app.core.config import configs
+from app.model import shop  # noqa: F401 -- register foreign-key targets for the standalone worker
 
 from .service import InventoryService
 

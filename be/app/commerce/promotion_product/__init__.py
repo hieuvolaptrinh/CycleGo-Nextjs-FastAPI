@@ -1,0 +1,1 @@
+"""PromotionProduct package."""

@@ -12,6 +12,7 @@ from app.core.exceptions_handler import (
     validation_exception_handler,
 )
 from app.core.middleware import ResponseFormatMiddleware
+from app.model import shop  # noqa: F401 -- register the shop tables in SQLModel.metadata
 from app.util.class_object import singleton
 
 

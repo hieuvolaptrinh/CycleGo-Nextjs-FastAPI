@@ -7,15 +7,13 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Connection
 
+from app.commerce.bicycle_specs.model import BicycleSpecs
+from app.commerce.brand.model import Brand
+from app.commerce.category.model import Category
+from app.commerce.inventory.model import Inventory
+from app.commerce.product.model import Product
+from app.commerce.product_variant.model import ProductVariant
 from app.core.config import configs
-from app.model.shop import (
-    BicycleSpecs,
-    Brand,
-    Category,
-    Inventory,
-    Product,
-    ProductVariant,
-)
 
 
 def insert_or_find(connection: Connection, table, key: str, **values) -> int:

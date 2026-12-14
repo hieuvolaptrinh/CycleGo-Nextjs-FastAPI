@@ -1,6 +1,7 @@
 from dependency_injector import containers, providers
 
-from app.commerce.catalog.repository import CatalogRepository
+from app.commerce.category.repository import CategoryRepository
+from app.commerce.product.repository import ProductRepository
 from app.core.config import configs
 from app.core.database import Database
 from app.repository import *
@@ -11,7 +12,8 @@ class Container(containers.DeclarativeContainer):
     wiring_config = containers.WiringConfiguration(
         modules=[
             "app.api.v1.endpoints.auth",
-            "app.commerce.catalog.router",
+            "app.commerce.category.router",
+            "app.commerce.product.router",
             "app.api.v1.endpoints.post",
             "app.api.v1.endpoints.tag",
             "app.api.v1.endpoints.user",
@@ -22,7 +24,8 @@ class Container(containers.DeclarativeContainer):
     )
 
     db = providers.Singleton(Database, db_url=configs.DATABASE_URI)
-    catalog_repository = providers.Factory(CatalogRepository, session_factory=db.provided.session)
+    category_repository = providers.Factory(CategoryRepository, session_factory=db.provided.session)
+    product_repository = providers.Factory(ProductRepository, session_factory=db.provided.session)
 
     post_repository = providers.Factory(
         PostRepository, session_factory=db.provided.session

@@ -5,40 +5,31 @@ from contextlib import AbstractContextManager
 from sqlalchemy import func, or_, select, true
 from sqlalchemy.orm import Session
 
+from app.commerce.bicycle_specs.model import BicycleSpecs
+from app.commerce.bicycle_specs.schemas import BicycleSpecsInfo
+from app.commerce.brand.model import Brand
+from app.commerce.brand.schemas import BrandInfo
+from app.commerce.category.model import Category
+from app.commerce.category.schemas import CategoryInfo
+from app.commerce.inventory.model import Inventory
+from app.commerce.product_image.model import ProductImage
+from app.commerce.product_variant.model import ProductVariant
+from app.commerce.product_variant.schemas import VariantInfo
 from app.core.exceptions_handler import NotFoundError
-from app.model.shop import (
-    BicycleSpecs,
-    Brand,
-    Category,
-    Inventory,
-    Product,
-    ProductImage,
-    ProductVariant,
-)
 
+from .model import Product
 from .schemas import (
-    BicycleSpecsInfo,
-    BrandInfo,
     CatalogFilters,
-    CategoryInfo,
     ProductCard,
     ProductDetail,
     ProductInfo,
     ProductPage,
-    VariantInfo,
 )
 
 
-class CatalogRepository:
+class ProductRepository:
     def __init__(self, session_factory: Callable[[], AbstractContextManager[Session]]):
         self.session_factory = session_factory
-
-    def list_categories(self) -> list[CategoryInfo]:
-        statement = select(Category).order_by(func.lower(Category.name), Category.id)
-        with self.session_factory() as session:
-            return [
-                CategoryInfo.model_validate(category) for category in session.scalars(statement)
-            ]
 
     def list_products(self, filters: CatalogFilters) -> ProductPage:
         available = func.coalesce(Inventory.on_hand - Inventory.reserved, 0)

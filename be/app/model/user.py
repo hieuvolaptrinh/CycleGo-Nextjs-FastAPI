@@ -1,3 +1,4 @@
+from sqlalchemy import CheckConstraint, Column, Index, String, UniqueConstraint, text
 from sqlmodel import Field
 
 from app.model.base_model import BaseModel
@@ -5,16 +6,33 @@ from app.model.base_model import BaseModel
 
 class User(BaseModel, table=True):
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint(
+            "(auth_provider = 'local' AND email IS NOT NULL AND btrim(email) <> '' "
+            "AND password_hash IS NOT NULL AND provider_subject IS NULL) OR "
+            "(auth_provider IN ('google', 'facebook') AND provider_subject IS NOT NULL "
+            "AND btrim(provider_subject) <> '' AND password_hash IS NULL)",
+            name="ck_users_auth_credentials",
+        ),
+        CheckConstraint("role IN ('customer', 'admin')", name="ck_users_role"),
+        UniqueConstraint("auth_provider", "provider_subject", name="uq_users_provider_subject"),
+        Index(
+            "uq_users_local_email",
+            text("lower(btrim(email))"),
+            unique=True,
+            postgresql_where=text("auth_provider = 'local'"),
+        ),
+    )
 
     address: str | None = Field(default=None, nullable=True)
     secondary_address: str | None = Field(default=None, nullable=True)
     third_address: str | None = Field(default=None, nullable=True)
-    email: str = Field(
-        unique=True,
-        index=True,
-        max_length=255,
-    )
-    password: str = Field()
+    email: str | None = Field(default=None, max_length=255)
+    password: str | None = Field(default=None, sa_column=Column("password_hash", String))
+    auth_provider: str = Field(default="local", sa_column_kwargs={"server_default": "local"})
+    provider_subject: str | None = None
+    full_name: str | None = None
+    role: str = Field(default="customer", sa_column_kwargs={"server_default": "customer"})
     business_name: str = Field(default=None, nullable=True)
     company_size: int | None = Field(default=None, nullable=True)
     logo_img_url: str | None = Field(default=None, nullable=True)
@@ -24,7 +42,7 @@ class User(BaseModel, table=True):
         default=None,
         nullable=True,
     )
-    phone_number: str = Field()
+    phone_number: str | None = Field(default=None, sa_column=Column("phone", String))
     region: str | None = Field(
         default=None,
         max_length=100,

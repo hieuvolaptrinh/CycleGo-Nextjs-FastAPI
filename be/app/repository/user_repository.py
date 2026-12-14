@@ -1,6 +1,7 @@
+from collections.abc import Callable
 from contextlib import AbstractContextManager
-from typing import Callable
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.exceptions_handler import NotFoundError
@@ -15,7 +16,14 @@ class UserRepository(BaseRepository):
 
     def find_by_email(self, email: str) -> User | None:
         with self.session_factory() as session:
-            return session.query(User).filter(User.email == email).first()
+            return (
+                session.query(User)
+                .filter(
+                    User.auth_provider == "local",
+                    func.lower(func.btrim(User.email)) == func.lower(func.btrim(email)),
+                )
+                .first()
+            )
 
     def update_profile(self, user_id: int, data: dict) -> User:
         with self.session_factory() as session:

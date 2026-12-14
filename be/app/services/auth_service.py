@@ -43,7 +43,9 @@ class AuthService:
 
     def sign_in(self, sign_in_info: SignIn) -> dict:
         user = self.user_repository.find_by_email(sign_in_info.email)
-        if user is None or not verify_password(sign_in_info.password, user.password):
+        if user is None or user.password is None or not verify_password(
+            sign_in_info.password, user.password
+        ):
             raise AuthError(detail="Incorrect email or password")
 
         return self._create_auth_response(user)

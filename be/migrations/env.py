@@ -6,6 +6,7 @@ from sqlalchemy import engine_from_config, pool
 from sqlmodel import SQLModel
 
 from app.core.config import configs
+from app.model import shop  # noqa: F401 -- register the CycleGo tables in SQLModel.metadata
 from app.model.client import Client
 from app.model.invoice import Invoice
 from app.model.invoice_item import InvoiceItem

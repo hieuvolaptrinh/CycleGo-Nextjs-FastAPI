@@ -1,9 +1,9 @@
 from dependency_injector import containers, providers
 
+from app.commerce.catalog.repository import CatalogRepository
 from app.core.config import configs
 from app.core.database import Database
 from app.repository import *
-from app.repository.catalog_repository import CatalogRepository
 from app.services import *
 
 
@@ -11,7 +11,7 @@ class Container(containers.DeclarativeContainer):
     wiring_config = containers.WiringConfiguration(
         modules=[
             "app.api.v1.endpoints.auth",
-            "app.api.v1.endpoints.catalog",
+            "app.commerce.catalog.router",
             "app.api.v1.endpoints.post",
             "app.api.v1.endpoints.tag",
             "app.api.v1.endpoints.user",

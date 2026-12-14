@@ -4,8 +4,9 @@ from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Depends, Path, Query
 
 from app.core.container import Container
-from app.repository.catalog_repository import CatalogRepository
-from app.schema.catalog_schema import (
+
+from .repository import CatalogRepository
+from .schemas import (
     CatalogFilters,
     CategoryInfo,
     ProductDetail,

@@ -1,3 +1,5 @@
+"""Requests and responses for the public catalog."""
+
 from decimal import Decimal
 from typing import Literal, Self
 

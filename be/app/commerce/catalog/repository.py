@@ -15,7 +15,8 @@ from app.model.shop import (
     ProductImage,
     ProductVariant,
 )
-from app.schema.catalog_schema import (
+
+from .schemas import (
     BicycleSpecsInfo,
     BrandInfo,
     CatalogFilters,

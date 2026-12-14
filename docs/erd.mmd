@@ -1,0 +1,186 @@
+---
+config:
+  theme: neutral
+  layout: elk
+  er:
+    layoutDirection: LR
+    fontSize: 15
+---
+erDiagram
+    direction LR
+
+    users {
+        integer id PK
+        string email UK
+        string password_hash "nullable for OAuth accounts"
+        string full_name
+        string phone "nullable"
+        string role
+    }
+    auth_identities {
+        integer id PK
+        integer user_id FK
+        string provider
+        string provider_subject
+    }
+    user_addresses {
+        integer id PK
+        integer user_id FK
+        string recipient_name
+        string recipient_phone
+        string address_text
+        boolean is_default
+    }
+    categories {
+        integer id PK
+        string name
+        string slug UK
+    }
+    products {
+        integer id PK
+        integer category_id FK
+        string name
+        string slug UK
+        string product_type "bicycle or accessory"
+        boolean is_active
+    }
+    product_variants {
+        integer id PK
+        integer product_id FK
+        string sku UK
+        string size "nullable"
+        string color "nullable"
+        bigint unit_price_minor
+        boolean is_active
+    }
+    product_images {
+        integer id PK
+        integer product_id FK
+        integer variant_id FK "nullable for shared images"
+        string url
+        integer sort_order
+    }
+    carts {
+        integer id PK
+        integer user_id FK
+        string status
+    }
+    cart_items {
+        integer id PK
+        integer cart_id FK
+        integer variant_id FK
+        integer quantity
+    }
+    orders {
+        integer id PK
+        integer user_id FK
+        string order_code UK
+        string checkout_key
+        string checkout_fingerprint
+        string status
+        timestamptz created_at
+        timestamptz completed_at "nullable"
+        string recipient_name
+        string recipient_phone
+        string shipping_address_text
+        string currency
+        bigint subtotal_minor
+        bigint discount_minor
+        bigint shipping_fee_minor
+        bigint total_minor
+    }
+    order_items {
+        integer id PK
+        integer order_id FK
+        integer variant_id FK
+        string sku_at_purchase
+        string product_name_at_purchase
+        string size_at_purchase "nullable"
+        string color_at_purchase "nullable"
+        bigint unit_price_minor
+        integer quantity
+    }
+    inventory {
+        integer variant_id PK, FK
+        integer on_hand
+        integer reserved
+    }
+    inventory_reservations {
+        integer id PK
+        integer order_id FK
+        integer variant_id FK "references inventory"
+        integer quantity
+        timestamptz expires_at
+        string status
+    }
+    payments {
+        integer id PK
+        integer order_id FK
+        string stripe_session_id UK "nullable before creation"
+        string stripe_payment_intent_id UK "nullable"
+        string status
+        bigint amount_minor
+        string currency
+    }
+    payment_events {
+        integer id PK
+        integer payment_id FK "nullable until matched"
+        string stripe_event_id UK
+        string event_type
+        string processing_status
+        timestamptz received_at
+        timestamptz processed_at "nullable"
+    }
+    vip_tiers {
+        integer id PK
+        string code UK
+        bigint min_completed_spend_minor UK
+    }
+    promotions {
+        integer id PK
+        integer vip_tier_id FK "nullable outside VIP"
+        string name
+        string kind "sale, combo or vip"
+        string discount_type "fixed or percent"
+        bigint discount_value "minor units or basis points"
+        timestamptz starts_at
+        timestamptz ends_at "nullable"
+        boolean is_active
+    }
+    promotion_products {
+        integer id PK
+        integer promotion_id FK
+        integer product_id FK
+        integer min_quantity
+    }
+    order_discounts {
+        integer id PK
+        integer order_id FK
+        integer promotion_id FK
+        string promotion_name_at_purchase
+        string promotion_kind_at_purchase
+        bigint amount_minor
+    }
+
+    users ||..o{ auth_identities : signs_in_with
+    users ||..o{ user_addresses : saves
+    users ||..o{ carts : owns
+    users ||..o{ orders : places
+    categories ||..o{ products : groups
+    products ||..o{ product_variants : offers
+    products ||..o{ product_images : displays
+    product_variants |o..o{ product_images : overrides
+    carts ||..o{ cart_items : contains
+    product_variants ||..o{ cart_items : selected_as
+    orders ||..|{ order_items : contains
+    product_variants ||..o{ order_items : sold_as
+    product_variants ||--|| inventory : tracks
+    orders ||..o{ inventory_reservations : holds
+    inventory ||..o{ inventory_reservations : reserves
+    orders ||..o{ payments : attempts
+    payments |o..o{ payment_events : receives
+    vip_tiers |o..o{ promotions : qualifies_for
+    promotions ||..o{ promotion_products : targets
+    products ||..o{ promotion_products : included_in
+    orders ||..o{ order_discounts : applies
+    promotions ||..o{ order_discounts : recorded_as

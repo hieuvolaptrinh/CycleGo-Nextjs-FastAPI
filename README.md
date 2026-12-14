@@ -124,3 +124,15 @@ GET /api/v1/products?q=Trail&category=demo-mtb&min_price=4550000&max_price=46500
 Thẻ sản phẩm trả khoảng giá của **các SKU khớp bộ lọc**. `in_stock` cho biết mẫu còn bất kỳ SKU nào có thể bán, còn `matching_in_stock` chỉ xét những SKU khớp bộ lọc. Với dữ liệu seed, ví dụ trên có `in_stock=true`, `matching_in_stock=false` và `matched_variant_id` trỏ tới L đỏ. Thêm `in_stock=true` vào request sẽ trả danh sách rỗng nếu bản L đỏ vẫn hết hàng.
 
 Giao diện chuyển `matched_variant_id` sang `variant_id` khi gọi chi tiết để mở đúng bản đã thấy trong danh sách. Nếu mở chi tiết trực tiếp, API ưu tiên chọn SKU còn bán, sau đó ưu tiên giá thấp hơn. `available_quantity` là tồn thực trừ số đang giữ. Mỗi SKU dùng ảnh riêng nếu có, rồi dùng ảnh chung của mẫu. SKU hết hàng vẫn có trong danh sách biến thể với số lượng 0. ID của SKU thuộc mẫu khác hoặc đã ẩn trả `404`.
+
+## Package nghiệp vụ
+
+Model SQLModel nằm trong `be/app/model/shop/`. Code nghiệp vụ nằm trong `be/app/commerce/`. Catalog gồm router, schema và repository cho các truy vấn danh mục. Inventory gồm repository khóa dữ liệu và service quản lý vòng đời giữ hàng.
+
+Checkout sẽ tạo đơn `pending_payment` và các dòng đơn, sau đó gọi Inventory bằng cùng session PostgreSQL. Inventory lấy số lượng từ dòng đơn, khóa các SKU theo thứ tự ID và giữ đủ hàng cho toàn bộ đơn trong giao dịch của bên gọi. Lỗi thiếu hàng trả danh sách SKU, số lượng yêu cầu và số lượng còn bán. Gọi lại với cùng đơn khi lượt giữ vẫn còn hiệu lực trả hạn giữ ban đầu.
+
+Sau khi xác minh thanh toán, module thanh toán sẽ gọi Inventory để chốt tồn trước khi đổi trạng thái đơn, trong cùng giao dịch. Thanh toán đến sau hạn giữ cần đối soát. Từ thư mục `be`, có thể chạy lệnh dưới đây để giải phóng các lượt giữ đã hết hạn. Mỗi giao dịch xử lý một đơn.
+
+```powershell
+python -m app.commerce.inventory.expire --limit 100
+```

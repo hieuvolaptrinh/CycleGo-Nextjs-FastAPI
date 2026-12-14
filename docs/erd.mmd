@@ -11,17 +11,13 @@ erDiagram
 
     users {
         integer id PK
-        string email UK
-        string password_hash "nullable for OAuth accounts"
+        string auth_provider "local, google or facebook"
+        string provider_subject "required for Google and Facebook"
+        string email "required for local accounts"
+        string password_hash "required for local accounts"
         string full_name
         string phone "nullable"
         string role
-    }
-    auth_identities {
-        integer id PK
-        integer user_id FK
-        string provider
-        string provider_subject
     }
     user_addresses {
         integer id PK
@@ -36,13 +32,27 @@ erDiagram
         string name
         string slug UK
     }
+    brands {
+        integer id PK
+        string name
+        string slug UK
+        string logo_url "nullable"
+    }
     products {
         integer id PK
         integer category_id FK
+        integer brand_id FK "nullable for unbranded products"
         string name
         string slug UK
         string product_type "bicycle or accessory"
         boolean is_active
+    }
+    bicycle_specs {
+        integer product_id PK, FK
+        decimal wheel_size_inches "nullable"
+        string frame_material "nullable"
+        string brake_type "nullable"
+        integer gear_count "nullable"
     }
     product_variants {
         integer id PK
@@ -116,8 +126,9 @@ erDiagram
     payments {
         integer id PK
         integer order_id FK
-        string stripe_session_id UK "nullable before creation"
-        string stripe_payment_intent_id UK "nullable"
+        string method "e.g. stripe for international online payment"
+        string external_session_id "nullable"
+        string external_transaction_id "nullable"
         string status
         bigint amount_minor
         string currency
@@ -125,7 +136,8 @@ erDiagram
     payment_events {
         integer id PK
         integer payment_id FK "nullable until matched"
-        string stripe_event_id UK
+        string method
+        string external_event_id
         string event_type
         string processing_status
         timestamptz received_at
@@ -162,11 +174,12 @@ erDiagram
         bigint amount_minor
     }
 
-    users ||..o{ auth_identities : signs_in_with
     users ||..o{ user_addresses : saves
     users ||..o{ carts : owns
     users ||..o{ orders : places
     categories ||..o{ products : groups
+    brands |o..o{ products : makes
+    products ||--o| bicycle_specs : specifies
     products ||..o{ product_variants : offers
     products ||..o{ product_images : displays
     product_variants |o..o{ product_images : overrides

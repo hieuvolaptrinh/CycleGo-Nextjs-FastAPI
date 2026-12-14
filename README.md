@@ -67,25 +67,30 @@ Ví dụ SKU xe size M còn **1 chiếc**. Ban đầu tồn thực là 1, đang 
 
 ## Khởi tạo PostgreSQL và dữ liệu mẫu · HH02
 
-Dùng PostgreSQL 16. Nếu máy chưa có database phát triển, có thể tạo một PostgreSQL riêng cho CycleGo bằng Docker.
+Dùng PostgreSQL 16 và Adminer để thao tác trên database qua trình duyệt. Từ thư mục gốc, tạo `be/.env` từ mẫu nếu chưa có, rồi điền `DB_PASSWORD` trong file đó. Nếu dùng lại volume PostgreSQL đã khởi tạo, điền đúng tên database, tài khoản và mật khẩu hiện có.
 
 ```powershell
-docker run -d --name cyclego-db -p 127.0.0.1:5432:5432 -v cyclego-postgres:/var/lib/postgresql/data -e POSTGRES_DB=cyclego -e POSTGRES_USER=cyclego -e POSTGRES_PASSWORD=cyclego_dev postgres:16
+if (-not (Test-Path be/.env)) { Copy-Item be/.env.example be/.env }
+# Sau khi điền DB_PASSWORD trong be/.env
+docker compose --env-file be/.env -f be/database/docker-compose.yml up -d --wait postgres adminer
 ```
 
-Sau khi PostgreSQL sẵn sàng, chạy lệnh dưới đây từ thư mục gốc của repo. Nếu đã có môi trường Python của backend thì có thể chạy hai lệnh cuối trong môi trường đó. Điều chỉnh các biến `DB_*` để khớp với database bạn dùng.
+Mở [Adminer trên cổng 9118](http://127.0.0.1:9118). Nếu bạn đặt `ADMINER_BIND_HOST` hoặc `ADMINER_PORT` trong `be/.env`, dùng địa chỉ và cổng tương ứng.
+
+| Ô đăng nhập Adminer | Giá trị |
+| --- | --- |
+| Server | `CycleGo PostgreSQL` được chọn sẵn |
+| Username | `DB_USER` trong `be/.env` |
+| Password | `DB_PASSWORD` trong `be/.env` |
+| Database | `DB_NAME` trong `be/.env` |
+
+Sau khi PostgreSQL sẵn sàng, chạy lệnh dưới đây từ thư mục gốc của repo. Alembic và seed đọc cấu hình từ cùng file `be/.env`. Nếu đã có môi trường Python của backend thì có thể chạy hai lệnh cuối trong môi trường đó.
 
 ```powershell
 cd be
 python -m venv .venv
 $dbPython = ".\.venv\Scripts\python.exe"
 & $dbPython -m pip install "sqlmodel==0.0.39" "sqlalchemy==2.0.52" "alembic==1.19.1" pydantic-settings python-dotenv psycopg2-binary
-$env:DB = "postgresql"
-$env:DB_HOST = "127.0.0.1"
-$env:DB_PORT = "5432"
-$env:DB_NAME = "cyclego"
-$env:DB_USER = "cyclego"
-$env:DB_PASSWORD = "cyclego_dev"
 & $dbPython -m alembic upgrade head
 & $dbPython -m app.seed_shop
 ```

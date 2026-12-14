@@ -65,4 +65,37 @@ Ví dụ SKU xe size M còn **1 chiếc**. Ban đầu tồn thực là 1, đang 
 | Minh Hoàng · `MH01`, `MH02`, `MH03` | Tiền tệ Stripe test, cách đối chiếu phiên và sự kiện, xử lý thanh toán báo về sau khi lượt giữ hết hạn. |
 | Mạnh Huy · `DH01`, `DH03`, `DH05` | Phạm vi sale theo sản phẩm, điều kiện combo, ngưỡng VIP và quy tắc chọn ưu đãi. Lấy mức giảm cao nhất là đề xuất của `DH01`. |
 
-Phase 2 sẽ chuyển thiết kế đã duyệt thành migration và seed PostgreSQL. Bảng `users` trong migration hiện tại có các trường từ dự án hóa đơn và áp dụng email duy nhất cho toàn bảng. `HH02` cần chuyển sang ràng buộc email duy nhất trong nhóm `local` và kiểm tra việc khởi tạo trên PostgreSQL trống.
+## Khởi tạo PostgreSQL và dữ liệu mẫu · HH02
+
+Dùng PostgreSQL 16. Nếu máy chưa có database phát triển, có thể tạo một PostgreSQL riêng cho CycleGo bằng Docker.
+
+```powershell
+docker run -d --name cyclego-db -p 127.0.0.1:5432:5432 -v cyclego-postgres:/var/lib/postgresql/data -e POSTGRES_DB=cyclego -e POSTGRES_USER=cyclego -e POSTGRES_PASSWORD=cyclego_dev postgres:16
+```
+
+Sau khi PostgreSQL sẵn sàng, chạy lệnh dưới đây từ thư mục gốc của repo. Nếu đã có môi trường Python của backend thì có thể chạy hai lệnh cuối trong môi trường đó. Điều chỉnh các biến `DB_*` để khớp với database bạn dùng.
+
+```powershell
+cd be
+python -m venv .venv
+$dbPython = ".\.venv\Scripts\python.exe"
+& $dbPython -m pip install "sqlmodel==0.0.39" "sqlalchemy==2.0.52" "alembic==1.19.1" pydantic-settings python-dotenv psycopg2-binary
+$env:DB = "postgresql"
+$env:DB_HOST = "127.0.0.1"
+$env:DB_PORT = "5432"
+$env:DB_NAME = "cyclego"
+$env:DB_USER = "cyclego"
+$env:DB_PASSWORD = "cyclego_dev"
+& $dbPython -m alembic upgrade head
+& $dbPython -m app.seed_shop
+```
+
+Seed tạo hãng Trail Demo có ảnh đại diện, mẫu xe Trail X1 có thông số chung và một mũ bảo hiểm. Các mã SKU dùng để thử API và Checkout sau này.
+
+| SKU | Sản phẩm | Giá mẫu | Tồn khi nạp lần đầu |
+| --- | --- | ---: | ---: |
+| `DEMO-X1-M-BLK` | Trail X1 size M màu đen | 4.500.000 ₫ | 1 |
+| `DEMO-X1-L-RED` | Trail X1 size L màu đỏ | 4.600.000 ₫ | 0 |
+| `DEMO-HELMET` | Mũ Trail | 300.000 ₫ | 8 |
+
+Chạy lại seed sẽ bổ sung bản ghi mẫu còn thiếu và giữ giá, tồn của các SKU đã có. Migration `f4a2c6e81b30` nối tiếp lịch sử Alembic hiện tại, giữ dữ liệu hóa đơn và chuyển tài khoản cũ sang nhóm `local`. Nếu database cũ có email trùng sau khi bỏ khoảng trắng và chuẩn hóa chữ thường, migration dừng để nhóm xử lý từng tài khoản trước khi chạy lại.

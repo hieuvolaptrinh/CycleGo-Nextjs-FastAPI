@@ -1,10 +1,13 @@
+from collections import defaultdict
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 
 from sqlalchemy import func, or_, select, true
 from sqlalchemy.orm import Session
 
+from app.core.exceptions_handler import NotFoundError
 from app.model.shop import (
+    BicycleSpecs,
     Brand,
     Category,
     Inventory,
@@ -13,12 +16,15 @@ from app.model.shop import (
     ProductVariant,
 )
 from app.schema.catalog_schema import (
+    BicycleSpecsInfo,
     BrandInfo,
     CatalogFilters,
     CategoryInfo,
     ProductCard,
+    ProductDetail,
     ProductInfo,
     ProductPage,
+    VariantInfo,
 )
 
 
@@ -146,6 +152,62 @@ class CatalogRepository:
                 page=filters.page,
                 page_size=filters.page_size,
                 total=rows[0][0],
+            )
+
+    def get_product(self, slug: str, variant_id: int | None = None) -> ProductDetail:
+        product_query = (
+            select(Product, Category, Brand, BicycleSpecs)
+            .join(Category, Category.id == Product.category_id)
+            .outerjoin(Brand, Brand.id == Product.brand_id)
+            .outerjoin(BicycleSpecs, BicycleSpecs.product_id == Product.id)
+            .where(Product.slug == slug, Product.is_active.is_(True))
+        )
+        with self.session_factory() as session:
+            row = session.execute(product_query).one_or_none()
+            if row is None:
+                raise NotFoundError("Product not found")
+            product, category, brand, specs = row
+
+            available = func.coalesce(Inventory.on_hand - Inventory.reserved, 0)
+            variants = session.execute(
+                select(ProductVariant, available)
+                .outerjoin(Inventory, Inventory.variant_id == ProductVariant.id)
+                .where(ProductVariant.product_id == product.id, ProductVariant.is_active.is_(True))
+                .order_by(
+                    (available > 0).desc(), ProductVariant.unit_price_minor, ProductVariant.id
+                )
+            ).all()
+            if not variants:
+                raise NotFoundError("Product not found")
+            selected_variant_id = variant_id if variant_id is not None else variants[0][0].id
+            if all(variant.id != selected_variant_id for variant, _ in variants):
+                raise NotFoundError("Variant not found for this product")
+
+            images: dict[int | None, list[str]] = defaultdict(list)
+            for image in session.scalars(
+                select(ProductImage)
+                .where(ProductImage.product_id == product.id)
+                .order_by(ProductImage.sort_order, ProductImage.id)
+            ):
+                images[image.variant_id].append(image.url)
+
+            return ProductDetail(
+                **self._product_info(product, category, brand).model_dump(),
+                bicycle_specs=BicycleSpecsInfo.model_validate(specs) if specs else None,
+                image_urls=images[None],
+                variants=[
+                    VariantInfo(
+                        id=variant.id,
+                        sku=variant.sku,
+                        size=variant.size,
+                        color=variant.color,
+                        unit_price_minor=variant.unit_price_minor,
+                        available_quantity=quantity,
+                        image_urls=images.get(variant.id) or images[None],
+                    )
+                    for variant, quantity in variants
+                ],
+                selected_variant_id=selected_variant_id,
             )
 
     @staticmethod

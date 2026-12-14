@@ -1,3 +1,4 @@
+from decimal import Decimal
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -67,3 +68,29 @@ class ProductPage(BaseModel):
     page: int
     page_size: int
     total: int
+
+
+class BicycleSpecsInfo(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    wheel_size_inches: Decimal | None
+    frame_material: str | None
+    brake_type: str | None
+    gear_count: int | None
+
+
+class VariantInfo(BaseModel):
+    id: int
+    sku: str
+    size: str | None
+    color: str | None
+    unit_price_minor: int
+    available_quantity: int
+    image_urls: list[str]
+
+
+class ProductDetail(ProductInfo):
+    bicycle_specs: BicycleSpecsInfo | None
+    image_urls: list[str]
+    variants: list[VariantInfo]
+    selected_variant_id: int

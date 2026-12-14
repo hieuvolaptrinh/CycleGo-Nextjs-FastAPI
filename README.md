@@ -104,3 +104,23 @@ Seed tạo hãng Trail Demo có ảnh đại diện, mẫu xe Trail X1 có thôn
 | `DEMO-HELMET` | Mũ Trail | 300.000 ₫ | 8 |
 
 Chạy lại seed sẽ bổ sung bản ghi mẫu còn thiếu và giữ giá, tồn của các SKU đã có. Migration `f4a2c6e81b30` nối tiếp lịch sử Alembic hiện tại, giữ dữ liệu hóa đơn và chuyển tài khoản cũ sang nhóm `local`. Nếu database cũ có email trùng sau khi bỏ khoảng trắng và chuẩn hóa chữ thường, migration dừng để nhóm xử lý từng tài khoản trước khi chạy lại.
+
+## API danh mục và sản phẩm
+
+| Endpoint | Kết quả trong trường `data` |
+| --- | --- |
+| `GET /api/v1/categories` | Danh sách danh mục có `id`, tên và `slug` để dựng bộ lọc. |
+| `GET /api/v1/products` | `items`, `page`, `page_size` và `total`. Mỗi sản phẩm xuất hiện một lần, theo thứ tự ID giảm dần. |
+| `GET /api/v1/products/{slug}` | Thông tin mẫu, hãng, thông số xe, ảnh chung, danh sách SKU đang hiển thị và `selected_variant_id`. |
+
+Danh sách hỗ trợ tìm tên với `q`, lọc theo slug danh mục với `category`, và lọc nhóm hàng với `product_type=bicycle` hoặc `product_type=accessory`. Giá `min_price` và `max_price` tính bằng VND, gồm cả hai đầu mút. `in_stock=true` yêu cầu cùng một SKU vừa khớp giá vừa còn hàng. `page` bắt đầu từ 1 và `page_size` mặc định là 12, tối đa 100.
+
+Ví dụ lọc Trail X1 theo giá của SKU L đỏ trong bộ seed:
+
+```text
+GET /api/v1/products?q=Trail&category=demo-mtb&min_price=4550000&max_price=4650000
+```
+
+Thẻ sản phẩm trả khoảng giá của **các SKU khớp bộ lọc**. `in_stock` cho biết mẫu còn bất kỳ SKU nào có thể bán, còn `matching_in_stock` chỉ xét những SKU khớp bộ lọc. Với dữ liệu seed, ví dụ trên có `in_stock=true`, `matching_in_stock=false` và `matched_variant_id` trỏ tới L đỏ. Thêm `in_stock=true` vào request sẽ trả danh sách rỗng nếu bản L đỏ vẫn hết hàng.
+
+Giao diện chuyển `matched_variant_id` sang `variant_id` khi gọi chi tiết để mở đúng bản đã thấy trong danh sách. Nếu mở chi tiết trực tiếp, API ưu tiên chọn SKU còn bán, sau đó ưu tiên giá thấp hơn. `available_quantity` là tồn thực trừ số đang giữ. Mỗi SKU dùng ảnh riêng nếu có, rồi dùng ảnh chung của mẫu. SKU hết hàng vẫn có trong danh sách biến thể với số lượng 0. ID của SKU thuộc mẫu khác hoặc đã ẩn trả `404`.

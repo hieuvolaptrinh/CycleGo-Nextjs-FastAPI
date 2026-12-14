@@ -1,0 +1,160 @@
+from collections.abc import Callable
+from contextlib import AbstractContextManager
+
+from sqlalchemy import func, or_, select, true
+from sqlalchemy.orm import Session
+
+from app.model.shop import (
+    Brand,
+    Category,
+    Inventory,
+    Product,
+    ProductImage,
+    ProductVariant,
+)
+from app.schema.catalog_schema import (
+    BrandInfo,
+    CatalogFilters,
+    CategoryInfo,
+    ProductCard,
+    ProductInfo,
+    ProductPage,
+)
+
+
+class CatalogRepository:
+    def __init__(self, session_factory: Callable[[], AbstractContextManager[Session]]):
+        self.session_factory = session_factory
+
+    def list_categories(self) -> list[CategoryInfo]:
+        statement = select(Category).order_by(func.lower(Category.name), Category.id)
+        with self.session_factory() as session:
+            return [
+                CategoryInfo.model_validate(category) for category in session.scalars(statement)
+            ]
+
+    def list_products(self, filters: CatalogFilters) -> ProductPage:
+        available = func.coalesce(Inventory.on_hand - Inventory.reserved, 0)
+        product_ids = ProductVariant.product_id
+        price = ProductVariant.unit_price_minor
+        ranked_matches = (
+            select(
+                product_ids,
+                ProductVariant.id.label("variant_id"),
+                func.min(price).over(partition_by=product_ids).label("min_price"),
+                func.max(price).over(partition_by=product_ids).label("max_price"),
+                func.bool_or(available > 0).over(partition_by=product_ids).label("in_stock"),
+                func.row_number()
+                .over(
+                    partition_by=product_ids,
+                    order_by=((available > 0).desc(), price, ProductVariant.id),
+                )
+                .label("variant_rank"),
+            )
+            .select_from(ProductVariant)
+            .join(Product, Product.id == product_ids)
+            .join(Category, Category.id == Product.category_id)
+            .outerjoin(Inventory, Inventory.variant_id == ProductVariant.id)
+            .where(Product.is_active.is_(True), ProductVariant.is_active.is_(True))
+        )
+        if filters.q and (keyword := filters.q.strip()):
+            ranked_matches = ranked_matches.where(Product.name.icontains(keyword, autoescape=True))
+        if filters.category is not None:
+            ranked_matches = ranked_matches.where(Category.slug == filters.category)
+        if filters.product_type is not None:
+            ranked_matches = ranked_matches.where(Product.product_type == filters.product_type)
+        if filters.min_price is not None:
+            ranked_matches = ranked_matches.where(price >= filters.min_price)
+        if filters.max_price is not None:
+            ranked_matches = ranked_matches.where(price <= filters.max_price)
+        if filters.in_stock:
+            ranked_matches = ranked_matches.where(available > 0)
+
+        ranked = ranked_matches.subquery()
+        matches = select(ranked).where(ranked.c.variant_rank == 1).cte("catalog_matches")
+        page = (
+            select(matches)
+            .order_by(matches.c.product_id.desc())
+            .offset((filters.page - 1) * filters.page_size)
+            .limit(filters.page_size)
+            .subquery()
+        )
+        total = select(func.count().label("total")).select_from(matches).subquery()
+        product_in_stock = (
+            select(ProductVariant.id)
+            .join(Inventory, Inventory.variant_id == ProductVariant.id)
+            .where(
+                ProductVariant.product_id == Product.id,
+                ProductVariant.is_active.is_(True),
+                Inventory.on_hand > Inventory.reserved,
+            )
+            .exists()
+        )
+        image = (
+            select(ProductImage.url)
+            .where(
+                ProductImage.product_id == Product.id,
+                or_(
+                    ProductImage.variant_id == page.c.variant_id, ProductImage.variant_id.is_(None)
+                ),
+            )
+            .order_by(
+                ProductImage.variant_id.is_not(None).desc(),
+                ProductImage.sort_order,
+                ProductImage.id,
+            )
+            .limit(1)
+            .scalar_subquery()
+        )
+        # Keep the total for an empty page and compute it from the same snapshot as the items.
+        statement = (
+            select(
+                total.c.total,
+                Product,
+                Category,
+                Brand,
+                page.c.variant_id,
+                page.c.min_price,
+                page.c.max_price,
+                page.c.in_stock,
+                product_in_stock,
+                image,
+            )
+            .select_from(total)
+            .outerjoin(page, true())
+            .outerjoin(Product, Product.id == page.c.product_id)
+            .outerjoin(Category, Category.id == Product.category_id)
+            .outerjoin(Brand, Brand.id == Product.brand_id)
+            .order_by(page.c.product_id.desc())
+        )
+        with self.session_factory() as session:
+            rows = session.execute(statement).all()
+            return ProductPage(
+                items=[
+                    ProductCard(
+                        **self._product_info(product, category, brand).model_dump(),
+                        image_url=image_url,
+                        min_price_minor=min_price,
+                        max_price_minor=max_price,
+                        in_stock=in_stock,
+                        matching_in_stock=matching_in_stock,
+                        matched_variant_id=variant_id,
+                    )
+                    for _, product, category, brand, variant_id, min_price, max_price, matching_in_stock, in_stock, image_url in rows
+                    if product is not None
+                ],
+                page=filters.page,
+                page_size=filters.page_size,
+                total=rows[0][0],
+            )
+
+    @staticmethod
+    def _product_info(product: Product, category: Category, brand: Brand | None) -> ProductInfo:
+        return ProductInfo(
+            id=product.id,
+            name=product.name,
+            slug=product.slug,
+            product_type=product.product_type,
+            category=CategoryInfo.model_validate(category),
+            brand=BrandInfo.model_validate(brand) if brand else None,
+        )

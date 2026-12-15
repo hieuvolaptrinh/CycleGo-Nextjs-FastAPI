@@ -4,8 +4,9 @@
 | --- | --- |
 | Áp dụng cho | `be/` (FastAPI), `fe/` (Next.js), `docs/`, hạ tầng |
 | Trạng thái | Bắt buộc cho mọi PR vào `main` |
-| Cập nhật | 2026-01-15 |
-| Liên quan | [`PRD.md`](PRD.md), [`design-system.md`](design-system.md) |
+| Cập nhật | 15/12/2026 |
+| Liên quan | [`PRD.md`](PRD.md), [`design-system.md`](design-system.md), [`key-rotation.md`](key-rotation.md) |
+| Mã việc | `HH` Hữu Huy · `TK` Tuấn Khanh · `HN` Cao Hân · `MC` Minh Chiến · `MH` Minh Hoàng · `DH` Mạnh Huy · `VH` Vy Hậu · `HI` Đại Hiếu |
 
 Tài liệu này là mức tối thiểu, không phải gợi ý. Khi chuẩn này xung đột với code đang chạy, sửa
 một trong hai trong cùng PR — đừng để lệch âm thầm.
@@ -41,8 +42,12 @@ Các loại hợp lệ: `feat`, `fix`, `docs`, `refactor`, `chore`, `test`, `per
 
 `<loại>(<phạm vi>): <mô tả ở thể mệnh lệnh, tiếng Anh, không viết hoa đầu câu>`
 
-Phạm vi lấy theo miền nghiệp vụ: `catalog`, `cart`, `checkout`, `inventory`, `payment`,
-`promotions`, `auth`, `db`, `specs`, `prd`, `tooling`, `ci`, `fe`.
+Phạm vi lấy theo miền nghiệp vụ: `catalog`, `cart`, `checkout`, `order`, `inventory`, `payment`,
+`email`, `promotions`, `auth`, `admin`, `rag`, `db`, `docs`, `tooling`, `ci`, `fe`.
+
+Gắn mã việc của Sheet vào thân commit hoặc tiêu đề PR để truy vết, ví dụ
+`feat(cart): add quantity upsert (MC02)`. Mã việc: `HH` Hữu Huy, `TK` Tuấn Khanh, `HN` Cao Hân,
+`MC` Minh Chiến, `MH` Minh Hoàng, `DH` Mạnh Huy, `VH` Vy Hậu, `HI` Đại Hiếu.
 
 Ví dụ đúng (lấy từ lịch sử thật của repo):
 
@@ -152,7 +157,52 @@ Mã lỗi nghiệp vụ dùng chuỗi ổn định trong `errors`/`message`: `in
 - Log bằng `loguru`, kèm định danh nghiệp vụ (`order_code`, `external_event_id`). Không log mật
   khẩu, JWT, số thẻ, toàn bộ URL phiên Stripe.
 
-### 3.7 Alembic
+### 3.7 OAuth (Google, Facebook) · `TK04`, `TK05`
+
+- Luồng: `GET /api/v1/auth/{provider}/authorize` (trả URL) → provider redirect về
+  `GET /api/v1/auth/{provider}/callback` → backend đổi `code` lấy hồ sơ → tìm/tạo `users` theo
+  `(auth_provider, provider_subject)` → phát JWT như đăng nhập thường.
+- Ràng buộc DB đã có: `ck_users_auth_credentials` buộc `provider_subject` khác rỗng và
+  `password_hash IS NULL` cho tài khoản social; `uq_users_provider_subject` chống trùng.
+- Tra cứu **luôn** bằng `(auth_provider, provider_subject)`, không bằng email — cùng email có thể là
+  ba tài khoản khác nhau (README "Ví dụ tài khoản").
+- `state` phải ngẫu nhiên và được kiểm tra khi callback; từ chối `state` lạ.
+- Hủy cấp quyền (người dùng bấm Cancel) phải quay về trang đăng nhập kèm thông báo thử lại được.
+- Không log `code`, `access_token` của provider, không lưu token provider nếu không dùng.
+
+### 3.8 Email giao dịch (Mailtrap) · `MH06`–`MH08`
+
+- Cấu hình qua biến môi trường (`MAIL_*`/`SMTP_*`), không hardcode; sandbox Mailtrap chỉ để chứng minh.
+- Gửi mail **sau** khi giao dịch chốt đơn đã commit, không nằm trong giao dịch thanh toán.
+- Mỗi đơn thành công đúng **một** thư: khóa theo `order_code`, chống gửi lặp giống chống trùng
+  `payment_events`.
+- Lỗi gửi không được đổi trạng thái đơn và không làm webhook trả lỗi (Stripe sẽ gửi lại vô ích);
+  ghi log + cho phép gửi lại theo `order_code`.
+- Không đưa số thẻ, token hay toàn bộ địa chỉ vào tiêu đề/log; nội dung thư lấy từ ảnh chụp đơn.
+
+### 3.9 API quản trị · `VH01`–`VH05`, `MC08`
+
+- Mọi route admin: prefix `/api/v1/admin/...`, phụ thuộc `get_current_user` **và** kiểm tra
+  `user.role == "admin"`, sai vai trò trả `403` (không trả `404`).
+- `get_current_super_user` hiện luôn ném lỗi — không dùng nó làm cổng admin cho tới khi `TK01` chốt.
+- Chuyển trạng thái đơn đi qua một hàm duy nhất kiểm tra vòng đời (`MC01`/`MC08`); không `UPDATE` trực
+  tiếp từ router. Bước sai trả `409` kèm trạng thái hiện tại.
+- Xóa mềm mặc định: sản phẩm/ biến thể đã có trong đơn chỉ đặt `is_active = false`.
+- Ghi log admin: ai (`user_id`), làm gì, trên bản ghi nào.
+
+### 3.10 Chatbot RAG · `HI04`–`HI07`
+
+- Module riêng `be/app/rag/` (`model`, `repository`, `schemas`, `service`, `router`); không trộn vào
+  `commerce/`. Nhánh tham chiếu: `feat/CycleGo_01_Implement_Chatbot_Rag` (chưa merge).
+- Câu trả lời chỉ dựa trên tài liệu đã lập chỉ mục; mỗi gợi ý sản phẩm phải kèm `slug`/`variant_id`
+  lấy từ DB, không sinh giá hay size.
+- Thiếu dữ liệu: trả lời "chưa có thông tin" hoặc hỏi thêm; không suy đoán.
+- Không gửi dữ liệu cá nhân (email, số điện thoại, địa chỉ) vào prompt; không log toàn bộ prompt chứa
+  dữ liệu người dùng.
+- Nạp tài liệu phải idempotent: chạy lại cùng bộ tài liệu không tạo bản ghi trùng.
+- Có test cho: truy xuất đúng tài liệu, trường hợp thiếu dữ liệu, và câu hỏi ngoài phạm vi.
+
+### 3.11 Alembic
 
 - Mọi thay đổi schema đi kèm một revision mới trong `be/migrations/versions/`; không sửa revision đã
   merge.
@@ -160,7 +210,7 @@ Mã lỗi nghiệp vụ dùng chuỗi ổn định trong `errors`/`message`: `in
 - Migration phải chạy được trên database đã có dữ liệu; backfill dữ liệu lớn tách khỏi bước tạo cột.
 - Thử cả hai chiều: `alembic upgrade head` rồi (nếu có) `alembic downgrade -1` trên database seed.
 
-### 3.8 Kiểm thử backend
+### 3.12 Kiểm thử backend
 
 - Vị trí: `be/tests/integration_tests/` (có DB) và `be/tests/unit_tests/` (không DB); tên `test_*.py`.
 - Mỗi hành vi nghiệp vụ có ít nhất một test khẳng định **trạng thái DB**, không chỉ mã HTTP.
@@ -184,8 +234,12 @@ Mã lỗi nghiệp vụ dùng chuỗi ổn định trong `errors`/`message`: `in
 ```
 fe/
 ├── app/            # route theo App Router
+│   ├── (shop)/     # cửa hàng: trang chủ, danh mục, chi tiết, giỏ, checkout, đơn
+│   ├── (admin)/    # quản trị: sản phẩm, biến thể/tồn, đơn, ưu đãi, khách
+│   ├── RAG/        # trang thử chatbot (từ nhánh RAG)
+│   └── api/        # Route Handler (phiên đăng nhập, proxy Bearer)
 ├── components/     # component dùng lại
-├── lib/            # api.ts, format.ts, session.ts
+├── lib/            # api.ts, format.ts, session.ts, types.ts
 └── public/
 ```
 
@@ -199,7 +253,9 @@ fe/
 - `strict` bật; không `any` (dùng `unknown` + thu hẹp kiểu). Không `@ts-ignore` không kèm lý do.
 - Kiểu dữ liệu API đặt trong `fe/lib/types.ts`, phản chiếu schema Pydantic.
 - Chỉ dùng Tailwind + token trong [`design-system.md`](design-system.md); không CSS inline, không
-  mã màu rời rạc trong JSX.
+  mã màu rời rạc trong JSX. Bản thiết kế chuẩn:
+  https://www.figma.com/design/Ciq91eTuCyaTRGcrWZGBGS/CycleGo — lệch Figma phải hỏi `HN01`/`HN02`.
+- Kiểm thử giao diện bắt buộc ở hai chiều rộng **390 px** và **1366 px** (`HN08`).
 - Bắt buộc: `label` cho input, `focus-visible` cho phần tử tương tác, vùng chạm ≥ 44 px, ảnh có `alt`.
 - Trạng thái bắt buộc cho mọi màn hình có dữ liệu: đang tải, rỗng, lỗi, thành công.
 
@@ -207,7 +263,7 @@ fe/
 
 | Lệnh | Kỳ vọng |
 | --- | --- |
-| `cd be && python -m pytest tests -q` | tất cả xanh |
+| `cd be && python -m pytest tests -q` | tất cả xanh (gồm `tests/integration_tests/test_rag.py` nếu có) |
 | `cd be && python -m alembic upgrade head` | không có revision treo |
 | `cd fe && npx tsc --noEmit` | không lỗi |
 | `cd fe && npm run lint` | không lỗi |
@@ -226,4 +282,9 @@ Chỉ chạy test liên quan trong lúc phát triển; chạy đủ bộ một l
 - [ ] Có test khẳng định trạng thái DB cho hành vi mới.
 - [ ] Có migration nếu đổi schema, kèm mô tả chạy trước/sau.
 - [ ] UI: đủ 4 trạng thái, responsive 390 px, không cuộn ngang, dùng token.
+- [ ] Route admin có kiểm tra `role == "admin"` và trả `403`.
+- [ ] OAuth tra cứu theo `(auth_provider, provider_subject)`, kiểm tra `state`.
+- [ ] Gửi email nằm ngoài giao dịch thanh toán, chống gửi lặp theo `order_code`.
+- [ ] Chatbot không sinh giá/size ngoài dữ liệu; có nhánh "thiếu dữ liệu".
 - [ ] Tài liệu trong `docs/` được cập nhật nếu hành vi/hợp đồng thay đổi.
+- [ ] Tiến độ **không** ghi vào docs — chỉ cập nhật Google Sheet.

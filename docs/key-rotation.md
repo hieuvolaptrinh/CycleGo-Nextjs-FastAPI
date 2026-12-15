@@ -4,7 +4,8 @@
 | --- | --- |
 | Áp dụng cho | Môi trường dev cục bộ, staging, production |
 | Trạng thái | Quy trình bắt buộc |
-| Cập nhật | 2026-01-15 |
+| Phụ trách | Võ Nguyễn Đại Hiếu `HI02` (deploy, cấu hình môi trường); người làm tính năng giữ khóa của phần mình |
+| Cập nhật | 15/12/2026 |
 | Liên quan | [`restore.md`](restore.md), [`PRD.md`](PRD.md) |
 
 Mục tiêu: đổi một bí mật mà **không mất dữ liệu, không làm sập đăng nhập ngoài dự kiến**, và luôn
@@ -19,9 +20,12 @@ biết chắc bí mật cũ đã bị thu hồi.
 | Khóa ký JWT | `SECRET_KEY` | `be/app/core/config.py` → `be/app/core/security.py` (HS256) | Toàn bộ token cũ mất hiệu lực, người dùng phải đăng nhập lại |
 | Mật khẩu DB | `DB_PASSWORD` (kèm `DB_USER`, `DB_NAME`, `DB_HOST`, `DB_PORT`) | ghép thành `DATABASE_URI` | Backend và Adminer mất kết nối nếu lệch |
 | Khóa MinIO | `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | `Configs` → `StorageService` | Không tải/đọc được ảnh đang lưu trên MinIO |
-| Khóa Stripe | `STRIPE_SECRET_KEY` (CG-04) | cổng thanh toán `payment/gateway.py` | Không tạo được phiên thanh toán |
-| Bí mật webhook | `STRIPE_WEBHOOK_SECRET` (CG-04) | xác minh chữ ký webhook | Mọi webhook bị từ chối `400`, đơn không được chốt |
-| Khóa Gemini (di sản) | `GEMINI_API_KEY` | `services/gemini_service.py` | Chỉ ảnh hưởng module OCR/RAG cũ |
+| Khóa Stripe | `STRIPE_SECRET_KEY` (`MH02`) | cổng thanh toán `payment/gateway.py` | Không tạo được phiên thanh toán |
+| Bí mật webhook | `STRIPE_WEBHOOK_SECRET` (`MH03`) | xác minh chữ ký webhook | Mọi webhook bị từ chối `400`, đơn không được chốt |
+| Google OAuth | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (`TK04`) | luồng đăng nhập Google | Khách không đăng nhập được bằng Google |
+| Facebook OAuth | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` (`TK05`) | luồng đăng nhập Facebook | Khách không đăng nhập được bằng Facebook |
+| Mật khẩu SMTP thử | `MAIL_PASSWORD` (Mailtrap, `MH06`–`MH08`) | gửi thư xác nhận đơn | Không gửi được thư; đơn vẫn phải giữ trạng thái đã thanh toán |
+| Khóa Gemini | `GEMINI_API_KEY` (`HI05`) | `rag/service.py` (chỉ mục + truy xuất) | Chatbot không trả lời được; danh mục vẫn chạy |
 | Bí mật CI/CD | `HOST`, `USERNAME`, `PASSWORD`, `PORT` (GitHub Actions secrets) | `.github/workflows/main.yml` | Pipeline không deploy được |
 
 Nơi lưu hợp lệ: `be/.env` cho môi trường chạy (đã bị ignore: `.env`, `.env.*`, ngoại lệ
@@ -132,7 +136,58 @@ docker exec -it minio mc admin user remove local minioadmin
 Kiểm tra thêm `MINIO_BUCKET` và `MINIO_PUBLIC_URL`: nếu URL công khai đổi miền, ảnh cũ trong DB vẫn
 trỏ URL cũ — phải cập nhật dữ liệu hoặc giữ miền cũ làm alias.
 
-## 6. Stripe (khi CG-04 hoàn thành)
+## 6. Google / Facebook OAuth (`TK04`, `TK05`)
+
+Khóa OAuth sống ở **hai nơi**: Google Cloud Console / Meta for Developers (Client secret) và `.env`
+của backend. Đổi khóa phải làm ở cả hai, và Redirect URI phải khớp **chính xác** với URL deploy.
+
+```bash
+# 1. Tạo Client secret mới ở console (giữ secret cũ trong lúc chuyển)
+#    Google: APIs & Services > Credentials > OAuth client > Add secret
+#    Facebook: App > Settings > Basic > App secret > Reset
+
+# 2. Cập nhật be/.env
+#    GOOGLE_CLIENT_ID=...
+#    GOOGLE_CLIENT_SECRET=<secret-mới>
+#    FACEBOOK_APP_ID=...
+#    FACEBOOK_APP_SECRET=<secret-mới>
+
+# 3. Khởi động lại backend rồi xác minh bằng một lần đăng nhập thật trên bản deploy
+
+# 4. Xóa secret cũ ở console (Google: xóa secret; Facebook: xoá app secret cũ nếu có)
+```
+
+Rủi ro riêng: Google cho phép nhiều secret song song nên chuyển được **không gián đoạn**; Facebook chỉ
+giữ một App secret, nên đổi là **mọi phiên đăng nhập dở bị hỏng** — làm ngoài giờ demo. Sai Redirect
+URI là lỗi phổ biến nhất (`redirect_uri_mismatch`), kiểm tra trước khi đổi khóa.
+
+## 7. Mailtrap (`MH06`–`MH08`)
+
+Mailtrap sandbox không phải hệ thống thật, nhưng vẫn là bí mật: đổi mật khẩu hộp thư khi chia sẻ tài
+khoản cho cả nhóm.
+
+```bash
+# 1. Mailtrap > Inbox > SMTP Settings > Reset password (hoặc tạo API token mới)
+# 2. Cập nhật be/.env: MAIL_USERNAME, MAIL_PASSWORD (và MAIL_HOST/MAIL_PORT nếu đổi)
+# 3. Khởi động lại backend, đặt một đơn thử, kiểm tra đúng một thư trong inbox
+```
+
+Gửi lỗi không được đổi trạng thái đơn (`MH08`) — nếu sau khi xoay khóa mà webhook trả lỗi, đó là bug
+cần sửa, không phải lý do để bỏ qua bước xác minh.
+
+## 8. Gemini (`HI05`–`HI07`)
+
+```bash
+# 1. Google AI Studio > API keys > Create key (giữ key cũ)
+# 2. Cập nhật be/.env: GEMINI_API_KEY=<khóa-mới>
+# 3. Khởi động lại backend, hỏi thử một câu trong khung chat, kiểm tra câu trả lời có trích dữ liệu
+# 4. Xóa key cũ trong AI Studio
+```
+
+Nếu phải lập lại chỉ mục sau khi đổi khóa (đổi model/embedding), xem mục 4 của
+[`restore.md`](restore.md) — dữ liệu `rag_documents` tái tạo được từ bộ tài liệu nguồn.
+
+## 9. Stripe
 
 | Khóa | Cách xoay | Cửa sổ rủi ro |
 | --- | --- | --- |
@@ -141,19 +196,19 @@ trỏ URL cũ — phải cập nhật dữ liệu hoặc giữ miền cũ làm a
 
 Với webhook, thứ tự an toàn là **hai endpoint song song**: Stripe gửi sự kiện tới cả hai, backend chỉ
 xác minh được một cái, cái còn lại ghi `payment_events` với `needs_review` — chấp nhận được trong một
-cửa sổ ngắn, sau đó xóa endpoint cũ. Nếu đã lỡ làm webhook hỏng: xem mục 8 (đối soát).
+cửa sổ ngắn, sau đó xóa endpoint cũ. Nếu đã lỡ làm webhook hỏng: xem mục 11 (đối soát).
 
 Khóa test và live tách biệt tuyệt đối; không dùng khóa live trên máy dev, không dán khóa vào `.env.example`.
 
-## 7. Biên bản xoay khóa (mẫu)
+## 10. Biên bản xoay khóa (mẫu)
 
 | Ngày | Bí mật | Người thực hiện | Lý do | Xác minh | Đã thu hồi cũ |
 | --- | --- | --- | --- | --- | --- |
-| 2026-01-15 | `SECRET_KEY` | | định kỳ | đăng nhập + `/auth/me` 200 | có |
+| 2026-12-16 | `SECRET_KEY` | | định kỳ | đăng nhập + `/auth/me` 200 | có |
 
 Lưu biên bản ở nơi nhóm truy cập được (không chứa giá trị khóa, chỉ chứa sự kiện).
 
-## 8. Xử lý khi nghi bị lộ
+## 11. Xử lý khi nghi bị lộ
 
 1. **Chặn thiệt hại trước:** thu hồi ngay bí mật bị lộ ở nhà cung cấp (Stripe dashboard, MinIO,
    Postgres), kể cả khi chưa có khóa thay thế — hệ thống hỏng còn hơn bị dùng tiếp.
@@ -164,9 +219,9 @@ Lưu biên bản ở nơi nhóm truy cập được (không chứa giá trị kh
    đối chiếu với bảng `payments`; sự kiện lạ ghi `needs_review` và xử lý tay.
 5. Rà lại nơi đã lộ (commit, log CI, ảnh chụp, chat) và xóa; nếu đã vào git history thì phải coi bí
    mật đó là vĩnh viễn công khai.
-6. Ghi biên bản mục 7 và một dòng trong PRD/nhật ký vận hành nếu ảnh hưởng người dùng.
+6. Ghi biên bản mục 10 và một dòng trong PRD/nhật ký vận hành nếu ảnh hưởng người dùng.
 
-## 9. Checklist nhanh
+## 12. Checklist nhanh
 
 - [ ] Giá trị mới sinh bằng `openssl rand`, ≥ 32 byte, không tái sử dụng từ hệ thống khác.
 - [ ] Chỉ cập nhật trong `be/.env` (và secret store CI nếu liên quan), không nơi nào khác.

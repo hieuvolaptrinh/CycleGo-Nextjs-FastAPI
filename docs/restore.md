@@ -4,7 +4,8 @@
 | --- | --- |
 | Áp dụng cho | PostgreSQL 16 (container `db`), MinIO (container `minio`), `be/.env` |
 | Trạng thái | Runbook vận hành |
-| Cập nhật | 2026-01-15 |
+| Phụ trách | Võ Nguyễn Đại Hiếu `HI01`–`HI03`, `HI09` (môi trường demo); Hồ Hữu Huy `HH02` (migration, seed) |
+| Cập nhật | 15/12/2026 |
 | Liên quan | [`key-rotation.md`](key-rotation.md), [`PRD.md`](PRD.md) |
 
 Nguyên tắc: **dựng lại được từ ba thứ — mã nguồn trên git, bản dump database, và bí mật trong secret
@@ -20,10 +21,15 @@ store.** Mọi thứ khác (volume, container, ảnh seed) đều tái tạo đ�
 | Dữ liệu nghiệp vụ | volume `postgres_data` | mất đơn, tồn kho, tài khoản | **chỉ từ bản dump** |
 | Ảnh trên MinIO | volume `minio_data` | mất ảnh người dùng tải lên | chỉ từ bản sao volume |
 | Ảnh seed | nhúng base64 trong `be/app/seed_shop.py` | không mất | có, chạy lại seed |
+| Chỉ mục chatbot | bảng `rag_documents` (nhánh RAG) | chatbot không trả lời được | có, nạp lại từ bộ tài liệu nguồn |
+| Tài khoản mẫu | `users` + seed | không đăng nhập được | có, chạy lại seed hoặc tạo tay |
+| Hộp thư thử | Mailtrap (bên ngoài) | không xem lại được thư cũ | không, chỉ ảnh hưởng minh chứng |
 | Bí mật | `be/.env` + secret store | không kết nối DB/Stripe được | có, từ secret store |
 | Cấu hình hạ tầng | `docker-compose.yml`, `nginx/nginx.conf` | không dựng được | có, từ git |
 
 Mục tiêu đề xuất: **RPO ≤ 24 giờ** (dump hằng ngày), **RTO ≤ 2 giờ** (dựng lại + restore + kiểm chứng).
+Trong tuần demo (04–11/01/2027), hạ RPO xuống **≤ 2 giờ** và giữ một bản dump ngay trước buổi thuyết
+trình để có thể quay lại trạng thái đã tập duyệt.
 Nếu chấp nhận mất dữ liệu lớn hơn, phải ghi rõ trong biên bản vận hành.
 
 ## 2. Lịch sao lưu
@@ -71,6 +77,10 @@ Nếu v1 chỉ dùng ảnh seed (base64 trong mã), mục này chưa bắt buộ
 ### 3.3 Bí mật và cấu hình
 
 - `be/.env` không đưa vào git. Lưu bản sao trong secret store của nhóm, đặt tên kèm ngày.
+- Danh sách biến tối thiểu để dựng lại: `DB_*`, `SECRET_KEY`, `MINIO_*`; thêm khi tính năng đã có:
+  `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `GOOGLE_CLIENT_*`, `FACEBOOK_APP_*`, `MAIL_*`,
+  `GEMINI_API_KEY`. Chi tiết xoay từng khóa: [`key-rotation.md`](key-rotation.md).
+- Tài khoản demo (`admin` và `customer`) phải được ghi lại trong README/gói nộp, không chỉ nằm trong DB.
 - `nginx/nginx.conf`, `docker-compose.yml`, `be/database/docker-compose.yml` nằm trong git — đủ.
 
 ## 4. Phục hồi
@@ -113,7 +123,7 @@ git clone <repo> && cd CycleGo-Nextjs-FastAPI
 
 # 1. Khôi phục be/.env từ secret store, kiểm tra các biến bắt buộc:
 #    DB_NAME DB_USER DB_PASSWORD DB_HOST DB_PORT SECRET_KEY
-#    (và STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET khi CG-04 đã có)
+#    (và STRIPE_*, GOOGLE_*/FACEBOOK_*, MAIL_*, GEMINI_API_KEY khi đã có tính năng)
 
 # 2. Dựng database + công cụ
 docker compose --env-file be/.env -f be/database/docker-compose.yml up -d --wait postgres adminer
@@ -127,7 +137,10 @@ cd be && python -m venv .venv
 .venv/bin/python -m alembic upgrade head
 .venv/bin/python -m app.seed_shop
 
-# 5. Chạy backend, xác minh
+# 5. Nếu đã merge nhánh RAG: nạp lại chỉ mục chatbot từ bộ tài liệu nguồn
+#    (chạy lại phải idempotent, không tạo bản ghi trùng)
+
+# 6. Chạy backend, xác minh
 .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 curl -s http://127.0.0.1:8000/api/v1/products?page_size=12
 ```
@@ -158,7 +171,10 @@ Chạy lần lượt, dừng ở lỗi đầu tiên:
 | 7 | `SELECT status, count(*) FROM orders GROUP BY 1;` | khớp báo cáo trước sự cố |
 | 8 | `SELECT count(*) FROM inventory_reservations WHERE status='held' AND expires_at <= now();` | chạy `python -m app.commerce.inventory.expire --limit 100` nếu > 0 |
 | 9 | Đối chiếu `payments` với Stripe Dashboard | không có đơn đã trả tiền mà thiếu payment |
-| 10 | `cd be && python -m pytest tests -q` | xanh trên môi trường đã phục hồi |
+| 10 | Đăng nhập tài khoản `admin`, mở trang quản trị | thấy menu sản phẩm/kho/đơn/ưu đãi |
+| 11 | `SELECT count(*) FROM rag_documents;` (nếu đã merge RAG) | khớp số tài liệu nguồn; hỏi thử một câu trong chat có câu trả lời kèm link sản phẩm |
+| 12 | Đặt một đơn thử trên bản demo | Mailtrap nhận đúng **một** thư xác nhận |
+| 13 | `cd be && python -m pytest tests -q` | xanh trên môi trường đã phục hồi |
 
 Lưu ý số 8: sau khi phục hồi, các lượt giữ hàng tạo trước sự cố có thể đã quá hạn nhưng vẫn ở trạng
 thái `held`. Chạy lệnh `expire` để nhả tồn, tránh việc SKU bị khóa vĩnh viễn.
@@ -191,4 +207,6 @@ Biên bản mẫu:
 - [ ] Chọn kịch bản A/B/C/D ở mục 4 và làm đúng thứ tự.
 - [ ] Chạy đủ 10 kiểm chứng ở mục 5.
 - [ ] Chạy `python -m app.commerce.inventory.expire --limit 100` nếu còn lượt giữ quá hạn.
+- [ ] Kiểm tra `SELECT count(*) FROM rag_documents;` nếu bản deploy có chatbot; nạp lại nếu thiếu.
+- [ ] Kiểm tra tài khoản `admin` mở được trang quản trị trên bản phục hồi.
 - [ ] Ghi biên bản mục 7, và ghi chú nguyên nhân để sửa gốc.

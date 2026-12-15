@@ -3,12 +3,19 @@
 | Mục | Giá trị |
 | --- | --- |
 | Áp dụng cho | `fe/` (Next.js 16.5.1 + Tailwind CSS 4.3.3) |
-| Trạng thái | v1 — dùng cho storefront (CG-06, CG-07) |
-| Cập nhật | 2026-01-15 |
+| Trạng thái | v2 — dùng cho cửa hàng, quản trị và khung chat |
+| Cập nhật | 15/12/2026 |
+| Bản thiết kế | Figma: https://www.figma.com/design/Ciq91eTuCyaTRGcrWZGBGS/CycleGo (`HN01`, `HN02`) |
 | Liên quan | [`PRD.md`](PRD.md), [`coding-standards.md`](coding-standards.md) |
 
 Nguyên tắc: **ảnh sản phẩm là nhân vật chính, giao diện im lặng**. Ưu tiên độ tương phản và khoảng
 thở hơn hiệu ứng. Không gradient trang trí, không bóng đổ nặng, không quá một màu nhấn trên mỗi màn.
+
+**Phạm vi áp dụng:** cửa hàng (`HN03`–`HN09`), trang quản trị (`VH01`–`VH05`), khung chat tư vấn
+(`HI06`). Ba bề mặt dùng **cùng** token ở mục 1; admin chỉ khác mật độ và cách bố cục.
+
+**Đầu ra `HN01` phải chốt được từ tài liệu này:** (a) bảng màu kèm mã màu, (b) cỡ chữ, (c) trạng thái
+nút mua, (d) quy tắc hiển thị giá gốc và giá giảm. Bốn mục đó nằm ở 1.1, 1.3, 2.1 và mục 5.
 
 ---
 
@@ -112,8 +119,10 @@ Không dùng bóng nhiều lớp, không `shadow-xl` cho thẻ sản phẩm.
 | `md` | 768 px | 2 cột | padding 24 px |
 | `lg` | 1024 px | 3 cột | tối đa 1024 px |
 | `xl` | 1280 px | 4 cột | tối đa 1280 px |
+| — | **1366 px** | 4 cột | Chiều rộng **bắt buộc kiểm thử** theo `HN08` (laptop phổ thông) |
 
 Khoảng cách giữa thẻ: 16 px (mobile) → 24 px (≥ md). Không có phần tử rộng quá container gây cuộn ngang.
+Hai chiều rộng nghiệm thu: **390 px** và **1366 px** — chụp ảnh cả hai cho mỗi màn (`HN08`, `HN10`).
 
 ### 1.6 Đoạn `@theme` để dán vào `globals.css`
 
@@ -285,7 +294,61 @@ Thông điệp lỗi nghiệp vụ phải ánh xạ từ mã lỗi API:
 - Thứ tự tiêu đề đúng cấp (một `h1`/trang); biểu mẫu có `label` liên kết thật.
 - Kiểm tra bàn phím: Tab qua toàn bộ luồng mua, Enter/Space kích hoạt, Esc đóng popover.
 
-## 5. Định nghĩa hoàn thành cho UI
+## 5. Quy tắc hiển thị giá
+
+Đây là phần `HN01` phải chốt cùng `DH01`/`DH02`, và `HN07` phải khớp với cấu hình admin đang áp dụng.
+Nguyên tắc: **khách luôn thấy giá gốc, giá phải trả và lý do chênh lệch**.
+
+| Tình huống | Cách hiển thị | Ghi chú |
+| --- | --- | --- |
+| Giá thường | `4.500.000 ₫`, `text-price`, `tabular-nums` | Không hiện gạch ngang |
+| Đang sale theo đợt | Giá gốc gạch ngang `text-caption text-neutral-400` + giá sale `text-accent-600` + badge `-10%` | Ngoài thời gian hiệu lực quay về giá gốc (`DH02`) |
+| Combo | Giá từng món như thường; ở giỏ và tóm tắt hiện dòng “Combo xe + mũ: −300.000 ₫” | Thiếu món trong bộ thì **không** hiện dòng combo (`DH03`) |
+| VIP | Giá phải trả + nhãn “Giá VIP {hạng}” cạnh giá | Hạng suy ra từ đơn đã hoàn tất (`DH04`) |
+| Nhiều ưu đãi cùng hợp lệ | Chỉ một ưu đãi được áp (mức giảm lớn nhất); hiện tên ưu đãi trong tóm tắt | Quy tắc do `DH01` chốt; không cộng dồn |
+| Khoảng giá nhiều SKU | `từ 4.500.000 ₫` trên thẻ danh sách | Bằng giá thấp nhất của SKU khớp bộ lọc |
+
+Quy tắc kỹ thuật: mọi số tiền đến từ API ở đơn vị nhỏ nhất; giao diện **không tự tính lại** tổng.
+Nếu tổng hiển thị lệch với `total_minor`, hiện cảnh báo “Giá đã thay đổi, vui lòng tải lại”.
+
+## 6. Trạng thái nút mua
+
+Nút chính trên trang chi tiết và trên thẻ sản phẩm. Trạng thái phải phân biệt được bằng **chữ**, không
+chỉ bằng màu.
+
+| Điều kiện | Nhãn nút | Kiểu | Hành vi |
+| --- | --- | --- | --- |
+| Chưa chọn đủ biến thể | `Chọn size và màu` | `secondary` | Cuộn tới `VariantPicker`, không gọi API |
+| Đã chọn, còn hàng | `Thêm vào giỏ` | `primary` | Gọi API giỏ, hiện toast, không rời trang |
+| Đang gửi | `Đang thêm…` + spinner | `primary`, vô hiệu | Chặn bấm lặp |
+| Đã thêm | `Đã thêm — Xem giỏ` | `secondary` trong 3 giây | Bấm để mở giỏ |
+| Biến thể hết hàng | `Hết hàng` | `secondary`, `aria-disabled` | Không gọi API, chú thích “Chọn size khác” |
+| Vượt tồn còn lại | `Chỉ còn N chiếc` | `secondary` | Không gọi API; gợi ý giảm số lượng |
+| Chưa đăng nhập | `Đăng nhập để mua` | `primary` | Chuyển `/sign-in`, quay lại đúng sản phẩm |
+| Lỗi mạng | `Thử lại` | `secondary` | Giữ nguyên lựa chọn biến thể |
+
+## 7. Bề mặt quản trị (`VH01`–`VH05`)
+
+- Bố cục: sidebar trái 240 px (menu Sản phẩm, Kho, Đơn hàng, Ưu đãi, Khách), vùng nội dung tối đa
+  1200 px, header có tên admin và nút đăng xuất.
+- Bảng dữ liệu: hàng cao 44 px, tiêu đề dính trên khi cuộn, cột số căn phải + `tabular-nums`, mỗi
+  bảng có ô tìm kiếm, phân trang và trạng thái rỗng (“Chưa có sản phẩm — Tạo sản phẩm đầu tiên”).
+- Hành động nguy hiểm (xóa, ẩn bán) dùng `danger`, luôn có hộp xác nhận nêu rõ đối tượng và hậu quả.
+- Danh mục còn sản phẩm: nút xóa vô hiệu và hiện lý do ngay tại chỗ (`VH02`).
+- Tồn kho: ô nhập số nguyên, chặn số âm ngay ở client và hiển thị lỗi từ API nguyên văn (`VH04`).
+- Trạng thái đơn: hiển thị bằng badge theo mục 2.3, chỉ cho chọn bước kế tiếp hợp lệ (`MC08`).
+
+## 8. Khung chat tư vấn (`HI06`, `HI07`)
+
+- Nút bong bóng cố định góc phải dưới (56 px), không che nút “Thêm vào giỏ” trên mobile.
+- Bong bóng tin nhắn: khách nền `brand-600` chữ trắng; bot nền `bg-subtle` chữ `fg`, bo `radius-md`.
+- Gợi ý sản phẩm trong câu trả lời là **thẻ nhỏ** có ảnh, tên, giá và nút mở trang chi tiết — không
+  dán URL trần.
+- Trạng thái: đang trả lời (ba chấm), thiếu dữ liệu (“Mình chưa có thông tin về…, bạn cho mình thêm
+  chiều cao/ngân sách nhé”), lỗi (nút “Thử lại”).
+- Không hiển thị giá/size do mô hình tự sinh: mọi con số lấy từ dữ liệu trả về của API.
+
+## 9. Định nghĩa hoàn thành cho UI
 
 - [ ] Chỉ dùng token ở mục 1; không mã hex rời trong component.
 - [ ] Đủ 4 trạng thái: đang tải, rỗng, lỗi, có dữ liệu.
@@ -293,4 +356,8 @@ Thông điệp lỗi nghiệp vụ phải ánh xạ từ mã lỗi API:
 - [ ] Tiền và số dùng `tabular-nums` + `Intl.NumberFormat("vi-VN")`.
 - [ ] Bàn phím đi hết luồng chính; focus luôn thấy.
 - [ ] Ảnh có `alt`; nút chỉ có icon có `aria-label`.
+- [ ] Khớp Figma ở các màn đã có thiết kế; lệch thì nêu lý do trong PR.
+- [ ] Giá hiển thị đúng quy tắc mục 5, không tự tính lại tổng ở client.
+- [ ] Nút mua phủ đủ 8 trạng thái ở mục 6.
+- [ ] Chụp ảnh 390 px và 1366 px cho màn mới.
 - [ ] `npx tsc --noEmit`, `npm run lint`, `npm run build` xanh.

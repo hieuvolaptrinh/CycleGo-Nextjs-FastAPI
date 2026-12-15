@@ -151,6 +151,16 @@ Sau khi xác minh thanh toán, module thanh toán sẽ gọi Inventory để ch�
 python -m app.commerce.inventory.expire --limit 100
 ```
 
-## PRD tổng quan
+## Tài liệu dự án
 
-[`docs/PRD.md`](docs/PRD.md) mô tả sản phẩm CycleGo ở mức tổng quan: mục tiêu, phạm vi v1.0, kiến trúc, 20 bảng dữ liệu, yêu cầu chức năng và phi chức năng, quy tắc nghiệp vụ, nợ kỹ thuật và định nghĩa hoàn thành.
+| Tài liệu | Nội dung |
+| --- | --- |
+| [`docs/PRD.md`](docs/PRD.md) | PRD tổng quan: mục tiêu, phạm vi, phân công 8 thành viên, 20 bảng dữ liệu, yêu cầu chức năng, lịch triển khai và định nghĩa hoàn thành |
+| [`docs/coding-standards.md`](docs/coding-standards.md) | Chuẩn git/commit, Python–FastAPI, Next.js, OAuth, email, API admin, RAG, kiểm thử |
+| [`docs/design-system.md`](docs/design-system.md) | Token màu/chữ/khoảng cách, đặc tả component, quy tắc hiển thị giá, trạng thái nút mua, giao diện quản trị và khung chat |
+| [`docs/key-rotation.md`](docs/key-rotation.md) | Xoay `SECRET_KEY`, mật khẩu DB, MinIO, Stripe, OAuth, Mailtrap, Gemini |
+| [`docs/restore.md`](docs/restore.md) | Sao lưu và phục hồi PostgreSQL, MinIO, chỉ mục chatbot, cấu hình |
+| [`docs/erd.mmd`](docs/erd.mmd) | Nguồn Mermaid của ERD |
+
+Tiến độ và phân công theo dõi ở Google Sheet của nhóm (90 việc, 8 tab thành viên); bản thiết kế ở
+Figma: https://www.figma.com/design/Ciq91eTuCyaTRGcrWZGBGS/CycleGo.

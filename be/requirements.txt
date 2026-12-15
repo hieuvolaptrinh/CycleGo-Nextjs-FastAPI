@@ -32,6 +32,13 @@ python-dotenv
 # HTTP / Gemini
 
 httpx==0.28.1
+google-genai
+
+
+# RAG
+
+docling==2.159.0
+pgvector==0.5.1
 
 
 # Dependency Injection
@@ -67,5 +74,3 @@ pytest
 pytest-cov
 
 pydantic-settings
-
-google-genai

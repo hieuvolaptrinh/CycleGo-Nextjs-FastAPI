@@ -4,8 +4,8 @@ from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Depends, Path, Query
 
 from app.core.container import Container
+from app.services.catalog_service import CatalogService
 
-from .repository import ProductRepository
 from .schemas import CatalogFilters, ProductDetail, ProductPage
 
 router = APIRouter(tags=["catalog"])
@@ -15,16 +15,16 @@ router = APIRouter(tags=["catalog"])
 @inject
 def list_products(
     filters: Annotated[CatalogFilters, Query()],
-    repository: Annotated[ProductRepository, Depends(Provide[Container.product_repository])],
+    service: Annotated[CatalogService, Depends(Provide[Container.catalog_service])],
 ) -> ProductPage:
-    return repository.list_products(filters)
+    return service.list_products(filters)
 
 
 @router.get("/products/{slug}", response_model=ProductDetail)
 @inject
 def get_product(
     slug: Annotated[str, Path(min_length=1, max_length=160)],
-    repository: Annotated[ProductRepository, Depends(Provide[Container.product_repository])],
+    service: Annotated[CatalogService, Depends(Provide[Container.catalog_service])],
     variant_id: Annotated[int | None, Query(gt=0, le=2_147_483_647)] = None,
 ) -> ProductDetail:
-    return repository.get_product(slug, variant_id)
+    return service.get_product(slug, variant_id)

@@ -7,6 +7,7 @@ from app.api.v1.endpoints.tag import router as tag_router
 from app.api.v1.endpoints.user import router as user_router
 from app.commerce.category.router import router as category_router
 from app.commerce.product.router import router as product_router
+from app.rag.router import router as rag_router
 
 routers = APIRouter()
 router_list = [
@@ -17,6 +18,7 @@ router_list = [
     user_router,
     category_router,
     product_router,
+    rag_router,
 ]
 
 for router in router_list:

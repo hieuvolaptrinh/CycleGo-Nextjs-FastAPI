@@ -151,6 +151,10 @@ Sau khi xác minh thanh toán, module thanh toán sẽ gọi Inventory để ch�
 python -m app.commerce.inventory.expire --limit 100
 ```
 
+## PRD tổng quan
+
+[`docs/PRD.md`](docs/PRD.md) mô tả sản phẩm CycleGo ở mức tổng quan: mục tiêu, phạm vi v1.0, kiến trúc, 20 bảng dữ liệu, yêu cầu chức năng và phi chức năng, quy tắc nghiệp vụ, nợ kỹ thuật và định nghĩa hoàn thành.
+
 ## Spec task còn lại
 
 Kế hoạch triển khai phần nghiệp vụ còn lại nằm trong [`docs/specs/`](docs/specs/README.md). Mỗi file là một spec một phiên làm việc, gồm hợp đồng API, phạm vi, tiêu chí nghiệm thu và thứ tự phụ thuộc.

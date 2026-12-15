@@ -1,80 +1,95 @@
-# fastapi-clean-architecture
+# CycleGo Backend
 
-## description
-Base FastAPI project for applying general RestAPI Application cases.
-![openapi-docs](./doc/images/openapi-docs-v2.png)
+FastAPI phục vụ API của CycleGo. Code dùng SQLModel và PostgreSQL, với Alembic quản lý schema. Phần đang phục vụ cửa hàng là API đọc danh mục và sản phẩm. Giữ, chốt và trả tồn kho đã có service nội bộ. Giỏ hàng, tạo đơn Checkout, Stripe và khuyến mãi hiện có schema/model để triển khai tiếp. Router của các luồng này chưa được đăng ký.
 
-## concept
-1. Minimal functionality.
-2. Convincing architecture.
-3. Easy to read.
-4. Compatibility.
-5. Versatility.
+## Chuẩn triển khai backend
 
-## base models
-1. user
-2. post [user (1 : n) post]
-3. tag [post (n : n) tag]
+Luồng chuẩn khi viết endpoint mới hoặc chỉnh luồng theo phạm vi đã chốt là `route → service → repository → PostgreSQL`. Schema API định nghĩa request và response ở ranh giới HTTP.
 
-## integrated with
-1. Python3.9+
-2. Fastapi 0.78.0
-3. Database
-   1. MySQL5.7+
-   2. Migration with alembic
-   3. pytest with real DB
-   4. Load with two ways (eager, lazy)
-   5. Modeling with schema (1:1, 1:n, n:n)
-4. dependency-injector
-   1. service-repository pattern
-5. JWT authentication
-   1. role separation each endpoint
-6. Deployment
-   1. container environment(k8s, docker)
-   2. raw WAS(Web Application Server)
+| Thành phần | Trách nhiệm |
+| --- | --- |
+| `router.py` | Khai báo endpoint, nhận dữ liệu đã được kiểm tra theo request schema, gọi service qua dependency injection và khai báo response schema, mã HTTP. |
+| `service.py` | Xử lý quy tắc nghiệp vụ, kiểm tra điều kiện nghiệp vụ và phối hợp repository hoặc dịch vụ ngoài. Khi một thao tác ghi qua nhiều repository, dùng chung session và đặt ranh giới commit/rollback ở bên điều phối. |
+| `repository.py` | Đọc và ghi dữ liệu qua SQLModel/SQLAlchemy. Tập trung query, cập nhật và khóa bản ghi tại đây. |
+| `schemas.py` hoặc `app/schema/` | Dùng Pydantic mô tả request, kiểm tra kiểu và định dạng, mô tả response API. |
+| `model.py` hoặc `app/model/` | Dùng SQLModel mô tả bảng, quan hệ và ràng buộc trong DB. |
 
-## commands
-1. db(alembic)
-   1. `alembic upgrade head`: apply every migrations
-   2. `alembic downgrade base`: rollback every migrations
-   3. `alembic revision --autogenerate -m "revision_name"`: create new migration 
-   4. `alembic history`: get alembic revision history
-2. How to migration
-   1. Create or modify models from `app/model/*.py`
-   2. `alembic -x ENV=[dev|stage|prod] revision --autogenerate -m "revision_name"`
-   3. Check auto generated migration file from `app/migrations/versions/*.py`
-   4. `alembic -x ENV=[dev|stage|prod] upgrade head`  
-      If ENV does not exist, it will be applied to the test.
-3. server
-   1. `uvicorn app.main:app --reload`: base
-   2. options
-      1. host: `--host 0.0.0.0`
-      2. port: `--port 8000`
-4. test
-   1. `pytest`: base 
-   2. `pytest --cov=app --cov-report=term-missing`: coverage with stdout
-   3. `pytest --cov=app --cov-report=html`: coverage with html
+- Đọc route, schema, service, repository và các nơi đang gọi trước khi sửa. Nếu chưa rõ yêu cầu, dữ liệu hoặc hành vi mong đợi, hỏi đúng chỗ vướng và chờ người dùng xác nhận trước khi viết phần code liên quan.
+- Với tính năng mới hoặc thay đổi luồng nghiệp vụ/API, tóm tắt `request → kiểm tra nghiệp vụ → đọc/ghi dữ liệu → response` và các trường hợp lỗi cần chốt. Chờ người dùng xác nhận luồng trước khi code.
+- Ưu tiên gọi lại hàm và dùng lại schema hiện có khi chúng đúng với hành vi cần dùng. Chỉ thêm hàm hoặc lớp khi phục vụ yêu cầu hiện tại. Giữ hợp đồng API, quyền truy cập, mã lỗi và hành vi hiện có ngoài phạm vi đã xác nhận.
+- Sau khi sửa, kiểm tra qua endpoint được thay đổi và các nơi phụ thuộc có thể bị ảnh hưởng. Ghi rõ đường dẫn đã kiểm tra và các trường hợp chưa chạy được.
 
-## sample env
-```dotenv
-# mysql case
-ENV=dev
-DB=mysql
-DB_USER=root
-DB_PASSWORD=qwer1234
-DB_HOST=localhost
-DB_PORT=3306
+## Lần theo request
 
-# postgres case
-ENV=dev
-DB=postgresql
-DB_USER=gyu
-DB_PASSWORD=
-DB_HOST=localhost
-DB_PORT=5432
+[app/main.py](app/main.py) khởi tạo FastAPI, gắn middleware và mount hai router tổng hợp [v1](app/api/v1/routes.py) và [v2](app/api/v2/routes.py). [Container](app/core/container.py) cấp repository, service và session PostgreSQL cho các endpoint đã wiring.
+
+Hai router catalog dùng chung [CatalogService](app/services/catalog_service.py). Router khai báo schema HTTP, còn service gọi repository tương ứng để đọc danh mục hoặc sản phẩm.
+
+| Luồng | Đọc theo thứ tự |
+| --- | --- |
+| Danh mục | [category/router.py](app/commerce/category/router.py) khai báo response bằng [category/schemas.py](app/commerce/category/schemas.py) → `CatalogService.list_categories()` → [category/repository.py](app/commerce/category/repository.py). |
+| Danh sách và chi tiết sản phẩm | [product/router.py](app/commerce/product/router.py) dùng [product/schemas.py](app/commerce/product/schemas.py) cho request và response → `CatalogService.list_products()` hoặc `get_product()` → [product/repository.py](app/commerce/product/repository.py) truy vấn sản phẩm, SKU, tồn và ảnh. |
+| Giữ, chốt và trả tồn kho | [inventory/service.py](app/commerce/inventory/service.py) → [inventory/repository.py](app/commerce/inventory/repository.py). Bên gọi truyền cùng một `Session` với đơn hàng và chịu trách nhiệm commit hoặc rollback. Service khóa đơn và các dòng tồn theo thứ tự SKU. |
+| Đăng nhập và hồ sơ | [v1/auth.py](app/api/v1/endpoints/auth.py) → [auth_service.py](app/services/auth_service.py) → [user_repository.py](app/repository/user_repository.py). [dependencies.py](app/core/dependencies.py) đọc JWT và lấy người dùng cho route yêu cầu đăng nhập. Đối chiếu schema của đúng phiên bản khi dùng route auth v2. |
+| Hóa đơn và OCR | [invoice.py](app/api/v1/endpoints/invoice.py) đi qua service/repository khi tạo hóa đơn. Route `/api/v1/invoice/process-image` xử lý ảnh, chạy PaddleOCR rồi dùng Gemini để phân tích văn bản. |
+
+Middleware bọc JSON thành công theo dạng `{success, message, data, errors}`. Exception handler dùng cùng cấu trúc với `success: false`, `data: null` và mã HTTP tương ứng. Validation trả `422`, với chi tiết theo trường trong `errors`. OpenAPI giữ cấu trúc chuẩn. Xem [middleware.py](app/core/middleware.py) và [exceptions_handler.py](app/core/exceptions_handler.py).
+
+## Hợp đồng API danh mục và sản phẩm
+
+| GET | Trường `data` |
+| --- | --- |
+| `/api/v1/categories` | Mảng danh mục gồm `id`, `name`, `slug`. |
+| `/api/v1/products` | `items`, `page`, `page_size`, `total`. Mỗi sản phẩm xuất hiện một lần, theo ID giảm dần. |
+| `/api/v1/products/{slug}` | Thông tin sản phẩm, thông số xe, ảnh chung, `variants` và `selected_variant_id`. Truyền `?variant_id=...` để chọn trước SKU. |
+
+- Danh sách nhận `q`, `category` (slug), `product_type` (`bicycle` hoặc `accessory`), `min_price`, `max_price`, `in_stock`, `page` và `page_size`. `page` bắt đầu từ 1, `page_size` mặc định 12 và tối đa 100. Giá lọc tính bằng VND, lấy cả hai đầu mút. Với `in_stock=true`, cùng một SKU phải vừa khớp giá vừa còn hàng.
+- Giá trên thẻ là khoảng giá của SKU khớp bộ lọc. `in_stock` xét toàn bộ SKU đang hiển thị của sản phẩm. `matching_in_stock` xét SKU khớp bộ lọc. Khi mở chi tiết từ thẻ, chuyển `matched_variant_id` thành query `variant_id`.
+- Chi tiết ưu tiên SKU còn bán rồi đến giá thấp hơn khi thiếu `variant_id`. `available_quantity = on_hand - reserved`. SKU hết hàng vẫn có trong danh sách với số lượng 0. ID SKU thuộc sản phẩm khác hoặc đã ẩn trả `404`.
+
+## Chạy local trên Windows
+
+Chạy các lệnh PowerShell từ thư mục `be/`. Kiểm tra `python --version` trả Python 3.11, sau đó dùng Docker Compose và [requirements.txt](requirements.txt). Lệnh khởi tạo local dùng `be/database/docker-compose.yml`.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-## references
-1. [FastAPI official docs](https://fastapi.tiangolo.com/)
-2. [alembic official tutorial](https://alembic.sqlalchemy.org/en/latest/tutorial.html)
-3. [Dependency Injector](https://python-dependency-injector.ets-labs.org/)
+Điền `DB_PASSWORD` trong `.env`. Nếu dùng lại volume có sẵn, điền đúng `DB_NAME`, `DB_USER` và `DB_PASSWORD` của volume. Xác nhận `DB_HOST` và `DB_NAME` trỏ tới database local trước khi chạy migration hoặc seed. Thêm `SECRET_KEY` khi kiểm tra JWT.
+
+```powershell
+docker compose --env-file .env -f database/docker-compose.yml up -d --wait postgres
+python -m venv .venv
+$bePython = ".\.venv\Scripts\python.exe"
+& $bePython -m pip install -r requirements.txt
+& $bePython -m alembic upgrade head
+& $bePython -m app.seed_shop
+& $bePython -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8888
+```
+
+Trên shell POSIX, dùng `test -f .env || cp .env.example .env`, tạo môi trường bằng `python3.11 -m venv .venv` và dùng `.venv/bin/python` thay cho `& $bePython` trong các lệnh trên. Các lệnh Docker Compose dùng cùng tham số.
+
+PostgreSQL local dùng cổng mặc định `15432`. Nếu cổng API `8888` đã được dùng, chọn cổng khác khi chạy Uvicorn và cập nhật URL kiểm tra. Tính năng upload logo cần MinIO, khởi động bằng `docker compose --env-file .env -f database/docker-compose.yml up -d minio`. OCR qua Gemini cần `GEMINI_API_KEY`.
+
+## RAG Playground
+
+Đặt `GEMINI_API_KEY` trong `.env` trước khi chạy FastAPI. Chạy migration trên PostgreSQL có pgvector. Mở `http://localhost:3333/RAG` để nạp văn bản hoặc JSON và hỏi đáp trên toàn bộ tài liệu đã lưu. Mỗi lần nạp tạo một tài liệu mới. Nếu đổi `RAG_EMBEDDING_MODEL`, cần tạo lại embedding cho các tài liệu cũ bằng cùng model.
+
+## Kiểm tra thay đổi
+
+Swagger UI ở `http://127.0.0.1:8888/docs`, OpenAPI JSON ở `/api/openapi.json`. Sau khi seed, kiểm tra lần lượt danh mục, danh sách và chi tiết từ terminal khác.
+
+```powershell
+$apiBase = "http://127.0.0.1:8888/api/v1"
+(Invoke-RestMethod "$apiBase/categories").data
+(Invoke-RestMethod "$apiBase/products?category=demo-mtb").data
+(Invoke-RestMethod "$apiBase/products/demo-trail-x1").data
+```
+
+Với dữ liệu seed mới, lọc `min_price=4550000&max_price=4650000` sẽ khớp SKU L đỏ của Trail X1. Kết quả có `in_stock=true` vì SKU M đen vẫn còn hàng, và `matching_in_stock=false` vì SKU L đỏ đã hết. Thêm `in_stock=true` vào cùng bộ lọc thì danh sách rỗng.
+
+- Schema DB đi qua model trong [app/commerce/](app/commerce/) hoặc [app/model/](app/model/), đăng ký metadata trong [app/model/shop/__init__.py](app/model/shop/__init__.py) hoặc [migrations/env.py](migrations/env.py), rồi tạo và rà soát revision mới trong [migrations/versions/](migrations/versions/). Kiểm tra revision bằng `& $bePython -m alembic heads` và `& $bePython -m alembic current`.
+- Với tồn kho, kiểm tra thiếu hàng, gọi lại cùng đơn và lượt giữ hết hạn. Chạy `& $bePython -m app.commerce.inventory.expire --limit 100` trên DB dev để giải phóng lượt giữ hết hạn. Mỗi giao dịch của lệnh xử lý một đơn.
+- Khi dùng `pytest`, kiểm tra `DB_HOST` và đặt `DB_NAME` thành database test local riêng đã tạo sẵn, ví dụ `cyclego_test`. Thiết lập này chỉ dùng cho phiên chạy test. [tests/conftest.py](tests/conftest.py) có fixture drop và tạo lại bảng. Một số test auth còn dùng payload cũ, nên đối chiếu với schema và response hiện tại khi kiểm tra lỗi.
+
+[README dự án](../README.md) và [ERD](../docs/erd.mmd) ghi các quy tắc nghiệp vụ dự kiến cho Checkout, thanh toán và ưu đãi.

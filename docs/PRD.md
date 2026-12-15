@@ -7,11 +7,10 @@
 | Trạng thái | Draft để nhóm review |
 | Cập nhật | 2026-01-15 |
 | Phạm vi | Bản phát hành v1.0 (khách mua hàng online) |
-| Tài liệu liên quan | [`README.md`](../README.md), [`erd.mmd`](erd.mmd), [`coding-standards.md`](coding-standards.md), [`design-system.md`](design-system.md), [`key-rotation.md`](key-rotation.md), [`restore.md`](restore.md), [`specs/`](specs/README.md) |
+| Tài liệu liên quan | [`README.md`](../README.md), [`erd.mmd`](erd.mmd), [`coding-standards.md`](coding-standards.md), [`design-system.md`](design-system.md), [`key-rotation.md`](key-rotation.md), [`restore.md`](restore.md) |
 | Nguồn sự thật kỹ thuật | Code trên nhánh `main`, commit `2af503f` |
 
-Tài liệu này mô tả **cái gì** và **vì sao**; đặc tả thi công từng hạng mục nằm trong
-`docs/specs/CG-01…CG-07`. Khi PRD và code khác nhau, code đang chạy là chuẩn, PRD phải sửa theo.
+Tài liệu này mô tả **cái gì** và **vì sao**. Khi PRD và code khác nhau, code đang chạy là chuẩn, PRD phải sửa theo.
 
 ### Bộ tài liệu dự án
 
@@ -21,7 +20,6 @@ Tài liệu này mô tả **cái gì** và **vì sao**; đặc tả thi công t�
 | `docs/PRD.md` | Tài liệu này — mục tiêu, phạm vi, yêu cầu, định nghĩa hoàn thành v1.0 | Cả nhóm |
 | `docs/coding-standards.md` | Chuẩn git, Python/FastAPI, Next.js, kiểm thử, checklist review | Lập trình viên |
 | `docs/design-system.md` | Token màu/chữ/khoảng cách, đặc tả component, khả năng tiếp cận | Frontend, thiết kế |
-| `docs/specs/` | Đặc tả thi công CG-01…CG-07 kèm tiêu chí nghiệm thu | Người nhận việc |
 | `docs/key-rotation.md` | Quy trình xoay `SECRET_KEY`, mật khẩu DB, MinIO, Stripe | Người vận hành |
 | `docs/restore.md` | Sao lưu và phục hồi PostgreSQL/MinIO/cấu hình | Người vận hành |
 | `docs/erd.mmd` | Nguồn Mermaid của ERD | Ai sửa schema |
@@ -144,7 +142,7 @@ Trình duyệt ──► Next.js 16.5.1 (fe/, App Router, React 19.3.1, Tailwind
 
 ## 8. Yêu cầu chức năng
 
-Trạng thái: **Đã có** = đang chạy trên `main`; **Spec** = đã có đặc tả, chưa code.
+Trạng thái: **Đã có** = đang chạy trên `main`; **Chưa làm** = mới ở mức yêu cầu, chưa có code.
 
 ### FR-1 Tài khoản và phiên đăng nhập — Đã có
 
@@ -164,20 +162,20 @@ Trạng thái: **Đã có** = đang chạy trên `main`; **Spec** = đã có đ�
   `selected_variant_id`; `available_quantity = on_hand − reserved`; SKU hết hàng vẫn hiển thị với số lượng 0.
 - FR-2.4 SKU của mẫu khác hoặc đã ẩn trả `404`.
 
-### FR-3 Giỏ hàng — Spec CG-01
-
+### FR-3 Giỏ hàng — Chưa làm · CG-01
+)
 - FR-3.1 Xem giỏ, thêm SKU, đổi số lượng, xóa dòng, xóa giỏ.
 - FR-3.2 Cùng SKU cộng dồn vào một dòng; số lượng 1–99.
 - FR-3.3 Giá và tồn đọc trực tiếp từ sản phẩm/tồn kho, không lưu trên giỏ.
 
-### FR-4 Sổ địa chỉ — Spec CG-02
-
+### FR-4 Sổ địa chỉ — Chưa làm · CG-02
+)
 - FR-4.1 CRUD địa chỉ nhận hàng; địa chỉ đầu tiên tự thành mặc định.
 - FR-4.2 Chỉ một địa chỉ mặc định/người dùng; đổi mặc định trong một giao dịch.
 - FR-4.3 Không truy cập được địa chỉ của người khác (`404`, không lộ sự tồn tại).
 
-### FR-5 Đặt hàng — Spec CG-03
-
+### FR-5 Đặt hàng — Chưa làm · CG-03
+)
 - FR-5.1 Tạo đơn `pending_payment` từ giỏ: giá đọc lại phía server, địa chỉ chụp lại vào đơn.
 - FR-5.2 Idempotency: cùng `checkout_key` + cùng nội dung trả lại đơn cũ; cùng khóa khác nội dung
   bị từ chối `409 checkout_key_reused`.
@@ -186,23 +184,23 @@ Trạng thái: **Đã có** = đang chạy trên `main`; **Spec** = đã có đ�
 - FR-5.4 Giữ hàng 15 phút; hủy đơn hoặc hết hạn thì nhả tồn.
 - FR-5.5 Xem danh sách đơn (mới nhất trước) và chi tiết đơn của chính mình.
 
-### FR-6 Thanh toán — Spec CG-04
-
+### FR-6 Thanh toán — Chưa làm · CG-04
+)
 - FR-6.1 Tạo phiên Stripe Checkout cho đơn, lưu `payments` với `method = stripe`, `status = pending`.
 - FR-6.2 Webhook xác minh chữ ký, ghi `payment_events` idempotent theo `(method, external_event_id)`.
 - FR-6.3 Thanh toán hợp lệ: chốt tồn (`capture`) và đổi trạng thái đơn trong một giao dịch.
 - FR-6.4 Sự kiện đến sau khi hết hạn giữ hàng: ghi nhận `needs_review`, không tự đổi trạng thái đơn.
 - FR-6.5 Sai số tiền/tiền tệ so với đơn: `needs_review`.
 
-### FR-7 Ưu đãi và hạng VIP — Spec CG-05
-
+### FR-7 Ưu đãi và hạng VIP — Chưa làm · CG-05
+)
 - FR-7.1 Áp ưu đãi `sale` theo sản phẩm + số lượng tối thiểu, `combo` theo nhóm sản phẩm, `vip` theo hạng.
 - FR-7.2 Percent lưu bằng điểm cơ bản (500 = 5%); không vượt quá tiền hàng; làm tròn xuống.
 - FR-7.3 Mặc định chỉ áp **một** ưu đãi có mức giảm cao nhất (đề xuất `DH01`), cấu hình ở một hàm duy nhất.
 - FR-7.4 Lưu vết từng ưu đãi đã áp vào `order_discounts` (tên/loại/số tiền tại thời điểm mua).
 - FR-7.5 Hạng VIP suy ra từ tổng chi tiêu các đơn đã hoàn tất, không lưu cứng trên người dùng.
 
-### FR-8 Giao diện mua hàng — Spec CG-06, CG-07
+### FR-8 Giao diện mua hàng — Chưa làm · CG-06, CG-07
 
 - FR-8.1 Trang chủ danh mục, danh sách sản phẩm có bộ lọc trên URL, trang chi tiết chọn biến thể.
 - FR-8.2 Trang giỏ hàng, đăng nhập/đăng xuất, trang Checkout chọn địa chỉ và đặt hàng.
@@ -275,16 +273,15 @@ Mọi phản hồi thành công bọc trong `data`; lỗi trả `{success: false
 | HH01 | ERD và thiết kế schema | Xong |
 | HH02 | Migration, seed, PostgreSQL + Adminer | Xong |
 | — | API danh mục, sản phẩm, tồn kho có giữ hàng | Xong |
-| CG-01, CG-02 | Giỏ hàng, sổ địa chỉ | Đã có spec |
-| CG-03 | Checkout tạo đơn + giữ tồn | Đã có spec |
-| CG-04 | Stripe + webhook | Đã có spec |
-| CG-05 | Ưu đãi và VIP | Đã có spec |
-| CG-06 | Storefront danh mục + giỏ | Đã có spec |
-| CG-07 | Storefront đăng nhập + Checkout + Stripe | Đã có spec |
+| CG-01, CG-02 | Giỏ hàng, sổ địa chỉ | Chưa làm |
+| CG-03 | Checkout tạo đơn + giữ tồn | Chưa làm |
+| CG-04 | Stripe + webhook | Chưa làm |
+| CG-05 | Ưu đãi và VIP | Chưa làm |
+| CG-06 | Storefront danh mục + giỏ | Chưa làm |
+| CG-07 | Storefront đăng nhập + Checkout + Stripe | Chưa làm |
 | v1.0 | Định nghĩa hoàn thành ở mục 14 | Chưa |
 
 Thứ tự thi công đề xuất: CG-02 → CG-01 → CG-03 → (CG-04 ‖ CG-05 ‖ CG-06) → CG-07.
-Chi tiết và tiêu chí nghiệm thu: [`docs/specs/README.md`](specs/README.md).
 
 ## 14. Định nghĩa hoàn thành v1.0
 
@@ -327,4 +324,3 @@ Giá trị mặc định đang dùng khi chưa chốt: trạng thái `pending_pa
 | Nhả tồn (release/expire) | Giảm `reserved` khi hủy đơn hoặc hết hạn giữ |
 | `checkout_key` | Khóa do client sinh để một lần đặt hàng chỉ tạo một đơn |
 | `needs_review` | Trạng thái xử lý sự kiện thanh toán cần người đối soát |
-| Spec | Tài liệu thi công một phiên trong `docs/specs/` |

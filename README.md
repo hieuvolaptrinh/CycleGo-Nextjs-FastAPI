@@ -154,17 +154,3 @@ python -m app.commerce.inventory.expire --limit 100
 ## PRD tổng quan
 
 [`docs/PRD.md`](docs/PRD.md) mô tả sản phẩm CycleGo ở mức tổng quan: mục tiêu, phạm vi v1.0, kiến trúc, 20 bảng dữ liệu, yêu cầu chức năng và phi chức năng, quy tắc nghiệp vụ, nợ kỹ thuật và định nghĩa hoàn thành.
-
-## Spec task còn lại
-
-Kế hoạch triển khai phần nghiệp vụ còn lại nằm trong [`docs/specs/`](docs/specs/README.md). Mỗi file là một spec một phiên làm việc, gồm hợp đồng API, phạm vi, tiêu chí nghiệm thu và thứ tự phụ thuộc.
-
-| Mã | Nội dung | Phụ thuộc |
-| --- | --- | --- |
-| `CG-01` | API giỏ hàng | — |
-| `CG-02` | API sổ địa chỉ | — |
-| `CG-03` | Checkout tạo đơn `pending_payment` và giữ tồn | CG-01, CG-02 |
-| `CG-04` | Thanh toán Stripe và webhook | CG-03 |
-| `CG-05` | Ưu đãi, hạng VIP và giảm giá đơn | CG-03 |
-| `CG-06` | Giao diện danh mục và giỏ hàng | CG-01 |
-| `CG-07` | Giao diện đăng nhập, Checkout và chuyển sang Stripe | CG-03, CG-04, CG-06 |

@@ -5,7 +5,7 @@
 | Áp dụng cho | `be/` (FastAPI), `fe/` (Next.js), `docs/`, hạ tầng |
 | Trạng thái | Bắt buộc cho mọi PR vào `main` |
 | Cập nhật | 2026-01-15 |
-| Liên quan | [`PRD.md`](PRD.md), [`design-system.md`](design-system.md), [`docs/specs/`](specs/README.md) |
+| Liên quan | [`PRD.md`](PRD.md), [`design-system.md`](design-system.md) |
 
 Tài liệu này là mức tối thiểu, không phải gợi ý. Khi chuẩn này xung đột với code đang chạy, sửa
 một trong hai trong cùng PR — đừng để lệch âm thầm.

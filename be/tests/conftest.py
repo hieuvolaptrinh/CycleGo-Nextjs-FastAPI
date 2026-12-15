@@ -54,6 +54,7 @@ def reset_db():
     logger.info(engine)
     with engine.begin() as conn:
         if "test" in configs.DATABASE_URI:
+            conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS vector")
             SQLModel.metadata.drop_all(conn)
             SQLModel.metadata.create_all(conn)
             insert_default_data(conn)

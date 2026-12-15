@@ -4,8 +4,8 @@ from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Depends
 
 from app.core.container import Container
+from app.services.catalog_service import CatalogService
 
-from .repository import CategoryRepository
 from .schemas import CategoryInfo
 
 router = APIRouter(tags=["catalog"])
@@ -14,6 +14,6 @@ router = APIRouter(tags=["catalog"])
 @router.get("/categories", response_model=list[CategoryInfo])
 @inject
 def list_categories(
-    repository: Annotated[CategoryRepository, Depends(Provide[Container.category_repository])],
+    service: Annotated[CatalogService, Depends(Provide[Container.catalog_service])],
 ) -> list[CategoryInfo]:
-    return repository.list_categories()
+    return service.list_categories()

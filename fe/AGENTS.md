@@ -36,3 +36,13 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+## Frontend
+
+Follow the [repository instructions](../AGENTS.md) for clarification, implementation, and verification.
+
+- Trace pages through the Next.js App Router. Start at the relevant `app/**/page.tsx` and its nearest layout. The root layout loads fonts and global styles from [app/globals.css](app/globals.css).
+- Use Server Components for server-side data access. Add `"use client"` where the component needs client state, event handlers, or browser APIs. Keep secrets on the server.
+- For data loading or caching changes, review [next.config.ts](next.config.ts) and the installed Next.js docs for the active cache and prefetch settings.
+- When integrating an API, check its backend router and request and response schemas. Preserve the API's status and error handling. Use the [backend README](../be/README.md) for the current API contract and local setup.
+- Use the [frontend setup and checks](README.md) to install dependencies, start the app, and verify the change.

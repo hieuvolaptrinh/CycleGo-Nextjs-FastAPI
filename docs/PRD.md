@@ -7,11 +7,24 @@
 | Trạng thái | Draft để nhóm review |
 | Cập nhật | 2026-01-15 |
 | Phạm vi | Bản phát hành v1.0 (khách mua hàng online) |
-| Tài liệu liên quan | [`README.md`](../README.md), [`docs/erd.mmd`](erd.mmd), [`docs/specs/`](specs/README.md) |
+| Tài liệu liên quan | [`README.md`](../README.md), [`erd.mmd`](erd.mmd), [`coding-standards.md`](coding-standards.md), [`design-system.md`](design-system.md), [`key-rotation.md`](key-rotation.md), [`restore.md`](restore.md), [`specs/`](specs/README.md) |
 | Nguồn sự thật kỹ thuật | Code trên nhánh `main`, commit `2af503f` |
 
 Tài liệu này mô tả **cái gì** và **vì sao**; đặc tả thi công từng hạng mục nằm trong
 `docs/specs/CG-01…CG-07`. Khi PRD và code khác nhau, code đang chạy là chuẩn, PRD phải sửa theo.
+
+### Bộ tài liệu dự án
+
+| Tài liệu | Nội dung | Đối tượng đọc |
+| --- | --- | --- |
+| `README.md` | Hướng dẫn dựng môi trường, seed, API danh mục, cấu trúc package | Mọi người |
+| `docs/PRD.md` | Tài liệu này — mục tiêu, phạm vi, yêu cầu, định nghĩa hoàn thành v1.0 | Cả nhóm |
+| `docs/coding-standards.md` | Chuẩn git, Python/FastAPI, Next.js, kiểm thử, checklist review | Lập trình viên |
+| `docs/design-system.md` | Token màu/chữ/khoảng cách, đặc tả component, khả năng tiếp cận | Frontend, thiết kế |
+| `docs/specs/` | Đặc tả thi công CG-01…CG-07 kèm tiêu chí nghiệm thu | Người nhận việc |
+| `docs/key-rotation.md` | Quy trình xoay `SECRET_KEY`, mật khẩu DB, MinIO, Stripe | Người vận hành |
+| `docs/restore.md` | Sao lưu và phục hồi PostgreSQL/MinIO/cấu hình | Người vận hành |
+| `docs/erd.mmd` | Nguồn Mermaid của ERD | Ai sửa schema |
 
 ---
 

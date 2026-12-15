@@ -67,13 +67,22 @@ Ví dụ SKU xe size M còn **1 chiếc**. Ban đầu tồn thực là 1, đang 
 
 ## Khởi tạo PostgreSQL và dữ liệu mẫu · HH02
 
-Từ thư mục gốc, tạo `be/.env` từ mẫu nếu chưa có, rồi điền `DB_PASSWORD` trong file đó. Nếu dùng lại volume PostgreSQL đã khởi tạo, điền đúng tên database, tài khoản và mật khẩu hiện có.
+Dùng PostgreSQL 16 và Adminer để thao tác trên database qua trình duyệt. Từ thư mục gốc, tạo `be/.env` từ mẫu nếu chưa có, rồi điền `DB_PASSWORD` trong file đó. Nếu dùng lại volume PostgreSQL đã khởi tạo, điền đúng tên database, tài khoản và mật khẩu hiện có.
 
 ```powershell
 if (-not (Test-Path be/.env)) { Copy-Item be/.env.example be/.env }
 # Sau khi điền DB_PASSWORD trong be/.env
-docker compose --env-file be/.env -f be/database/docker-compose.yml up -d --wait postgres
+docker compose --env-file be/.env -f be/database/docker-compose.yml up -d --wait postgres adminer
 ```
+
+Mở [Adminer trên cổng 9118](http://127.0.0.1:9118). Nếu bạn đặt `ADMINER_BIND_HOST` hoặc `ADMINER_PORT` trong `be/.env`, dùng địa chỉ và cổng tương ứng.
+
+| Ô đăng nhập Adminer | Giá trị |
+| --- | --- |
+| Server | `CycleGo PostgreSQL` được chọn sẵn |
+| Username | `DB_USER` trong `be/.env` |
+| Password | `DB_PASSWORD` trong `be/.env` |
+| Database | `DB_NAME` trong `be/.env` |
 
 Sau khi PostgreSQL sẵn sàng, chạy lệnh dưới đây từ thư mục gốc của repo. Alembic và seed đọc cấu hình từ cùng file `be/.env`. Nếu đã có môi trường Python của backend thì có thể chạy hai lệnh cuối trong môi trường đó.
 

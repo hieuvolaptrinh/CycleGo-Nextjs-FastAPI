@@ -18,7 +18,6 @@ from app.model.tag import Tag
 from app.model.template_invoice import TemplateInvoice
 from app.model.upcoming_payment import UpcomingPayment
 from app.model.user import User
-from app.rag import model as rag_model  # noqa: F401
 
 cmd_kwargs = context.get_x_argument(as_dictionary=True)
 if "ENV" in cmd_kwargs:

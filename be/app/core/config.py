@@ -38,7 +38,7 @@ class Configs(BaseSettings):
     # database
     DB: str = os.getenv("DB", "postgresql")
     DB_HOST: str = os.getenv("DB_HOST", "localhost")
-    DB_PORT: int = int(os.getenv("DB_PORT", "15432"))
+    DB_PORT: int = int(os.getenv("DB_PORT", "5432"))
     DB_NAME: str = os.getenv("DB_NAME", "ai-invoice")
     DB_USER: str = os.getenv("DB_USER", "root")
     DB_PASSWORD: str = os.getenv("DB_PASSWORD", "")
@@ -47,11 +47,11 @@ class Configs(BaseSettings):
     DATABASE_URI: str = ""
 
     # MinIO / S3-compatible storage
-    MINIO_ENDPOINT: str = os.getenv("MINIO_ENDPOINT", "localhost:9100")
+    MINIO_ENDPOINT: str = os.getenv("MINIO_ENDPOINT", "localhost:9000")
     MINIO_ACCESS_KEY: str = os.getenv("MINIO_ACCESS_KEY", "minioadmin")
     MINIO_SECRET_KEY: str = os.getenv("MINIO_SECRET_KEY", "minioadmin")
     MINIO_BUCKET: str = os.getenv("MINIO_BUCKET", "ai-invoice")
-    MINIO_PUBLIC_URL: str = os.getenv("MINIO_PUBLIC_URL", "http://localhost:9100")
+    MINIO_PUBLIC_URL: str = os.getenv("MINIO_PUBLIC_URL", "http://localhost:9000")
     MINIO_SECURE: bool = os.getenv("MINIO_SECURE", "false").lower() == "true"
 
     # find query
@@ -60,8 +60,6 @@ class Configs(BaseSettings):
     ORDERING: ClassVar[str] = "-id"
 
     # Gemini
-    RAG_EMBEDDING_MODEL: str = "gemini-embedding-2"
-    RAG_CHAT_MODEL: str = "gemini-3.5-flash"
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY") or os.getenv("GEMINI-KEY", "")
     GEMINI_MODEL: str = os.getenv("GEMINI_MODEL") or os.getenv(
         "GEMINI-MODEL", "gemini-1.5-flash"

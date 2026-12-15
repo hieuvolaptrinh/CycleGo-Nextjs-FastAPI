@@ -1,8 +1,7 @@
-name: cyclego-database
-
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: postgres:16-alpine
+    container_name: db
     environment:
       POSTGRES_DB: ${DB_NAME:-ai-invoice}
       POSTGRES_USER: ${DB_USER:-root}
@@ -10,7 +9,7 @@ services:
       TZ: UTC
       PGTZ: UTC
     ports:
-      - "127.0.0.1:${DB_PORT:-15432}:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
@@ -20,15 +19,27 @@ services:
       timeout: 3s
       retries: 10
 
+  adminer:
+    image: adminer:6.3.2
+    volumes:
+      - ./adminer-cyclego.php:/var/www/html/plugins-enabled/cyclego.php:ro
+    ports:
+      - "${ADMINER_BIND_HOST:-127.0.0.1}:${ADMINER_PORT:-9118}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
   minio:
-    image: cgr.dev/chainguard/minio:latest
+    image: minio/minio:latest
+    container_name: minio
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
     ports:
-      - "127.0.0.1:9100:9000"
-      - "127.0.0.1:9101:9001"
+      - "9000:9000"
+      - "9001:9001"
     volumes:
       - minio_data:/data
     restart: unless-stopped

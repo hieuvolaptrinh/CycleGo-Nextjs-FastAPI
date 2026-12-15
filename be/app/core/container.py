@@ -4,17 +4,13 @@ from app.commerce.category.repository import CategoryRepository
 from app.commerce.product.repository import ProductRepository
 from app.core.config import configs
 from app.core.database import Database
-from app.rag.repository import RagRepository
-from app.rag.service import RagService
 from app.repository import *
 from app.services import *
-from app.services.catalog_service import CatalogService
 
 
 class Container(containers.DeclarativeContainer):
     wiring_config = containers.WiringConfiguration(
         modules=[
-            "app.rag.router",
             "app.api.v1.endpoints.auth",
             "app.commerce.category.router",
             "app.commerce.product.router",
@@ -28,15 +24,8 @@ class Container(containers.DeclarativeContainer):
     )
 
     db = providers.Singleton(Database, db_url=configs.DATABASE_URI)
-    rag_repository = providers.Factory(RagRepository, session_factory=db.provided.session)
-    rag_service = providers.Factory(RagService, repository=rag_repository)
     category_repository = providers.Factory(CategoryRepository, session_factory=db.provided.session)
     product_repository = providers.Factory(ProductRepository, session_factory=db.provided.session)
-    catalog_service = providers.Factory(
-        CatalogService,
-        category_repository=category_repository,
-        product_repository=product_repository,
-    )
 
     post_repository = providers.Factory(
         PostRepository, session_factory=db.provided.session

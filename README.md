@@ -161,6 +161,7 @@ python -m app.commerce.inventory.expire --limit 100
 | [`docs/key-rotation.md`](docs/key-rotation.md) | Xoay `SECRET_KEY`, mật khẩu DB, MinIO, Stripe, OAuth, Mailtrap, Gemini |
 | [`docs/restore.md`](docs/restore.md) | Sao lưu và phục hồi PostgreSQL, MinIO, chỉ mục chatbot, cấu hình |
 | [`docs/erd.mmd`](docs/erd.mmd) | Nguồn Mermaid của ERD |
+| [`docs/focusproject-tickets.md`](docs/focusproject-tickets.md) | Bản đồ milestone/epic trên FocusProject ↔ 90 mã việc trong Sheet |
 
 Tiến độ và phân công theo dõi ở Google Sheet của nhóm (90 việc, 8 tab thành viên); bản thiết kế ở
 Figma: https://www.figma.com/design/Ciq91eTuCyaTRGcrWZGBGS/CycleGo.

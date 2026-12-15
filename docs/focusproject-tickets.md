@@ -42,6 +42,7 @@ vẫn theo Google Sheet**.
 - Mỗi ticket ghi rõ: mục tiêu, mô tả, yêu cầu, tiêu chí nghiệm thu, phạm vi/ngoài phạm vi, việc cần làm, tham chiếu `file:line`.
 - Hạn chót của epic = hạn muộn nhất trong các mã việc thuộc module đó.
 - Việc liên quan ở module khác được ghi thành mục riêng, không nhân bản mã việc sang hai epic.
+- Mẫu ticket dùng khi tạo mới: [`docs/ticket-templates/`](ticket-templates/README.md) (`milestone`, `epic`, `feature`, `task`, `bug`, `qa-clarification`).
 
 ## Bảng module → mã việc
 

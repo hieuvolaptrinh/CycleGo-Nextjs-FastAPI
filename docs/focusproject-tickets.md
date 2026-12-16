@@ -14,6 +14,15 @@ Ticket trên FocusProject theo đúng quy ước trong [`ticket-templates/README
 loại ticket là **label** (`MILESTONE`, `EPIC`, `FEATURE`, `TASK`, `BUG`), cấp cha dùng quan hệ subtask,
 phụ thuộc dùng "blocked by", và **mỗi Epic là một module**. Trạng thái tiến độ vẫn theo Google Sheet.
 
+**Hiện trạng nội dung:** toàn bộ body của 186 ticket đã được làm sạch, chỉ còn dòng `Milestone: CycleGo v1.0`.
+Cấu trúc (milestone → epic → feature → task), quan hệ phụ thuộc, label loại, priority số và hạn chót vẫn giữ
+nguyên. Nội dung đặc tả cũ lưu ở Agent Drive
+`/CycleGo-Nextjs-FastAPI/archive/focusproject-tickets-full-backup-2026-12-15.json`.
+
+**Ràng buộc của FocusProject:** mỗi ticket chỉ giữ **một** label (gắn label thứ hai sẽ gỡ label cũ), nên
+loại ticket dùng label `MILESTONE/EPIC/FEATURE/TASK`, còn priority dùng trường số (`P0` = 4–5, `P1` = 3,
+`P2` = 2) và triage ghi bằng dòng `Triage: agent-ready|specified` trong body khi cần.
+
 ## Milestone
 
 `#18 · Milestone: CycleGo v1.0` — mô tả gồm một đoạn tổng quan và **Exit conditions** (8 điều kiện
@@ -63,6 +72,15 @@ Các ticket cũ nằm trong **thùng rác** của FocusProject, chưa xoá vĩnh
 chúng (yêu cầu + tiêu chí nghiệm thu từng module) đã lưu ở Agent Drive:
 `/CycleGo-Nextjs-FastAPI/archive/epic-spec-full-before-templates.json` — dùng làm nguồn khi tách
 Feature/Task.
+
+## Cây ticket
+
+| Cấp | Số lượng | Ghi chú |
+| --- | --- | --- |
+| Milestone | 1 | `#18 Milestone: CycleGo v1.0` |
+| Epic | 16 | `#34`–`#49`, mỗi Epic một module; 15 Epic cũ `#19`–`#33` nằm trong thùng rác |
+| Feature | 63 | `#50`–`#113`, key `<prefix>-<n>`; `#87` là bản tạo lặp của `UI-6` đã đánh dấu done và liên kết `duplicates` tới `#88` |
+| Task | 90 | `#114`–`#203`, key `<prefix>-<n><chữ>`, mỗi Task ứng với một mã việc trong Sheet |
 
 ## Tham chiếu
 

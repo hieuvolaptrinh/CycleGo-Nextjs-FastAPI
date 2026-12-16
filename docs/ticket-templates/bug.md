@@ -2,12 +2,14 @@
 
 Dùng cho lỗi ở hành vi đã phát hành: trước đây chạy đúng, hoặc đã được đặc tả là đúng, nhưng giờ thì không. Hành vi mới hoặc còn thiếu là Task. Bug có thêm ba mục dưới đây trước Scope.
 
-Tiêu đề: `<prefix>-B<n> Fix <điều sai, bằng lời người dùng>`, ví dụ `AU-B1 Fix session not expiring after logout`.
+Tiêu đề: `Fix <điều sai, bằng lời người dùng>`, ví dụ `Fix timesheet total ignoring half days`.
 Labels: `bug`, một label priority.
 Milestone: `<tên milestone>`.
 Sub-issue của: `#<n Feature>` hoặc `#<n Epic>` nếu có.
 
 ---
+
+## Mô tả
 
 <Một đoạn: người dùng thấy gì sai, ở đâu, ai bị ảnh hưởng.>
 

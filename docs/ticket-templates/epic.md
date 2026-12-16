@@ -1,18 +1,19 @@
 # Template: Epic (label `epic`)
 
-Dùng cho một module chức năng. Mỗi module chỉ có một Epic nên ít khi phải tạo. Epic không có acceptance criteria và không có `Done when`. Agent không nhận Epic.
+Dùng cho một khu vực chức năng. Mỗi khu vực chỉ có một Epic nên ít khi phải tạo. Epic không có acceptance criteria và không có `Done when`.
 
-Tiêu đề: `Epic: <Tên module>`, ví dụ `Epic: Auth`.
-Key: `<prefix>`, ví dụ `AU`. Epic không có số.
+Tiêu đề: `Epic: <Tên khu vực>`, ví dụ `Epic: Projects`.
 Labels: `epic`. Không có cấp cha.
 
 ---
 
-<Một đoạn: module này bao gồm gì và ai dùng.>
+## Mô tả
+
+<Một đoạn: khu vực này bao gồm gì và ai dùng.>
 
 ## Scope
-- <Năng lực module này sở hữu>
-- <Năng lực module này sở hữu>
+- <Năng lực khu vực này sở hữu>
+- <Năng lực khu vực này sở hữu>
 
 ## Out of scope
 - <Việc thuộc Epic khác, và Epic nào>

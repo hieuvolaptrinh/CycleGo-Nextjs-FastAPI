@@ -27,9 +27,9 @@ Hai router catalog dùng chung [CatalogService](app/services/catalog_service.py)
 
 | Luồng | Đọc theo thứ tự |
 | --- | --- |
-| Danh mục | [category/router.py](app/commerce/category/router.py) khai báo response bằng [category/schemas.py](app/commerce/category/schemas.py) → `CatalogService.list_categories()` → [category/repository.py](app/commerce/category/repository.py). |
-| Danh sách và chi tiết sản phẩm | [product/router.py](app/commerce/product/router.py) dùng [product/schemas.py](app/commerce/product/schemas.py) cho request và response → `CatalogService.list_products()` hoặc `get_product()` → [product/repository.py](app/commerce/product/repository.py) truy vấn sản phẩm, SKU, tồn và ảnh. |
-| Giữ, chốt và trả tồn kho | [inventory/service.py](app/commerce/inventory/service.py) → [inventory/repository.py](app/commerce/inventory/repository.py). Bên gọi truyền cùng một `Session` với đơn hàng và chịu trách nhiệm commit hoặc rollback. Service khóa đơn và các dòng tồn theo thứ tự SKU. |
+| Danh mục | [category.py](app/api/v1/endpoints/category.py) khai báo response bằng [category_schema.py](app/schema/category_schema.py) → `CatalogService.list_categories()` → [category_repository.py](app/repository/category_repository.py). |
+| Danh sách và chi tiết sản phẩm | [product.py](app/api/v1/endpoints/product.py) dùng [product_schema.py](app/schema/product_schema.py) cho request và response → `CatalogService.list_products()` hoặc `get_product()` → [product_repository.py](app/repository/product_repository.py) truy vấn sản phẩm, SKU, tồn và ảnh. |
+| Giữ, chốt và trả tồn kho | [inventory_service.py](app/services/inventory_service.py) → [inventory_repository.py](app/repository/inventory_repository.py). Bên gọi truyền cùng một `Session` với đơn hàng và chịu trách nhiệm commit hoặc rollback. Service khóa đơn và các dòng tồn theo thứ tự SKU. |
 | Đăng nhập và hồ sơ | [v1/auth.py](app/api/v1/endpoints/auth.py) → [auth_service.py](app/services/auth_service.py) → [user_repository.py](app/repository/user_repository.py). [dependencies.py](app/core/dependencies.py) đọc JWT và lấy người dùng cho route yêu cầu đăng nhập. Đối chiếu schema của đúng phiên bản khi dùng route auth v2. |
 | Hóa đơn và OCR | [invoice.py](app/api/v1/endpoints/invoice.py) đi qua service/repository khi tạo hóa đơn. Route `/api/v1/invoice/process-image` xử lý ảnh, chạy PaddleOCR rồi dùng Gemini để phân tích văn bản. |
 
@@ -88,8 +88,8 @@ $apiBase = "http://127.0.0.1:8888/api/v1"
 
 Với dữ liệu seed mới, lọc `min_price=4550000&max_price=4650000` sẽ khớp SKU L đỏ của Trail X1. Kết quả có `in_stock=true` vì SKU M đen vẫn còn hàng, và `matching_in_stock=false` vì SKU L đỏ đã hết. Thêm `in_stock=true` vào cùng bộ lọc thì danh sách rỗng.
 
-- Schema DB đi qua model trong [app/commerce/](app/commerce/) hoặc [app/model/](app/model/), đăng ký metadata trong [app/model/shop/__init__.py](app/model/shop/__init__.py) hoặc [migrations/env.py](migrations/env.py), rồi tạo và rà soát revision mới trong [migrations/versions/](migrations/versions/). Kiểm tra revision bằng `& $bePython -m alembic heads` và `& $bePython -m alembic current`.
-- Với tồn kho, kiểm tra thiếu hàng, gọi lại cùng đơn và lượt giữ hết hạn. Chạy `& $bePython -m app.commerce.inventory.expire --limit 100` trên DB dev để giải phóng lượt giữ hết hạn. Mỗi giao dịch của lệnh xử lý một đơn.
+- Để đổi schema DB của shop, sửa model trong [app/model/](app/model/), đăng ký model mới trong [app/model/shop.py](app/model/shop.py), rồi tạo và rà soát revision mới trong [migrations/versions/](migrations/versions/). Kiểm tra revision bằng `& $bePython -m alembic heads` và `& $bePython -m alembic current`.
+- Với tồn kho, kiểm tra thiếu hàng, gọi lại cùng đơn và lượt giữ hết hạn. Chạy `& $bePython -m app.expire_inventory --limit 100` trên DB dev để giải phóng lượt giữ hết hạn. Mỗi giao dịch của lệnh xử lý một đơn.
 - Khi dùng `pytest`, kiểm tra `DB_HOST` và đặt `DB_NAME` thành database test local riêng đã tạo sẵn, ví dụ `cyclego_test`. Thiết lập này chỉ dùng cho phiên chạy test. [tests/conftest.py](tests/conftest.py) có fixture drop và tạo lại bảng. Một số test auth còn dùng payload cũ, nên đối chiếu với schema và response hiện tại khi kiểm tra lỗi.
 
 [README dự án](../README.md) và [ERD](../docs/erd.mmd) ghi các quy tắc nghiệp vụ dự kiến cho Checkout, thanh toán và ưu đãi.

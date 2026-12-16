@@ -1,1 +1,0 @@
-"""PaymentEvent package."""

@@ -182,7 +182,7 @@ Trình duyệt ──► Next.js 16.5.1 (fe/, App Router, React 19.3.1, Tailwind
 
 ## 7. Mô hình dữ liệu
 
-**20 bảng trên `main`:** 19 bảng nghiệp vụ trong `be/app/commerce/<package>/model.py` + `users` ở
+**20 bảng của shop:** 19 bảng nghiệp vụ đăng ký qua `be/app/model/shop.py` và bảng `users` ở
 `be/app/model/user.py`. ERD đầy đủ: [`erd.mmd`](erd.mmd).
 
 | Nhóm | Bảng | Quy tắc đáng nhớ |
@@ -249,7 +249,7 @@ trong Google Sheet ngày 15/12/2026. Chênh lệch giữa hai cột là việc c
 | Mã | Yêu cầu | Code | Sheet |
 | --- | --- | --- | --- |
 | HH05 | Hai khách cùng mua món cuối chỉ một người giữ được; giỏ vượt tồn nhận lý do rõ ràng | **Đã có** `InventoryService.reserve` (khóa SKU theo thứ tự, trả `InsufficientStock` kèm `variant_id/requested/available`) — chưa nối vào API | Chưa làm |
-| HH06 | Thanh toán thành công trừ đúng một lần; hủy hoặc hết hạn giữ thì trả lại số lượng | **Đã có** `capture`/`release`/`expire_next` + CLI `python -m app.commerce.inventory.expire --limit 100` | Chưa làm |
+| HH06 | Thanh toán thành công trừ đúng một lần; hủy hoặc hết hạn giữ thì trả lại số lượng | **Đã có** `capture`/`release`/`expire_next` + CLI `python -m app.expire_inventory --limit 100` | Chưa làm |
 
 ### FR-6 Thanh toán Stripe · `MH01`–`MH05`
 
@@ -437,7 +437,7 @@ Một người chưa từng dùng, trên URL demo công khai, làm được:
 5. Quay lại thấy đơn `đã thanh toán`, nhận đúng **một** thư xác nhận trong Mailtrap, và tồn kho giảm
    đúng số lượng.
 6. Bấm đặt hàng hai lần không sinh đơn thứ hai; thanh toán lại không trừ tồn lần hai.
-7. Bỏ dở một đơn: sau 15 phút, `python -m app.commerce.inventory.expire --limit 100` nhả tồn.
+7. Bỏ dở một đơn: sau 15 phút, `python -m app.expire_inventory --limit 100` nhả tồn.
 8. Admin đăng nhập, thấy đơn trong danh sách, chuyển sang đang giao rồi hoàn tất; thao tác sai bị chặn.
 9. Admin tạo được một đợt sale và một combo, cửa hàng phản ánh đúng giá mới.
 

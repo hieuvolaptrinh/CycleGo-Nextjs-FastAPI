@@ -6,7 +6,10 @@ from app.core.middleware import inject
 from app.model.user import User
 from app.schema.invoice_schema import CreateInvoiceResponse
 from app.schema.response.scanbill_response import ScanBillResponse
-from app.services import GeminiService, ImageProcessorService, InvoiceService, OrcService
+from app.services.gemini_service import GeminiService
+from app.services.image_processor_service import ImageProcessorService
+from app.services.invoice_service import InvoiceService
+from app.services.orc_service import OrcService
 
 router = APIRouter(prefix="/invoice", tags=["invoice"])
 

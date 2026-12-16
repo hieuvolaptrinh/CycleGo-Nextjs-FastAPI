@@ -16,7 +16,7 @@ một trong hai trong cùng PR — đừng để lệch âm thầm.
 ## 1. Nguyên tắc chung
 
 1. **Đọc trước khi viết.** Đọc package gần nhất cùng loại trong repo (ví dụ muốn thêm router thì đọc
-   `be/app/commerce/product/router.py`) rồi mới viết code mới.
+   `be/app/api/v1/endpoints/product.py`) rồi mới viết code mới.
 2. **Một thay đổi một mục đích.** Không trộn refactor định dạng với thay đổi hành vi trong một PR.
 3. **Không bịa hợp đồng API.** Mọi endpoint, trường dữ liệu, mã lỗi phải đối chiếu với code hoặc
    `/api/openapi.json` trước khi dùng.
@@ -80,18 +80,13 @@ Bắt buộc có:
 
 ### 3.1 Tổ chức thư mục
 
-Một package cho mỗi model nghiệp vụ dưới `be/app/commerce/<domain>/`:
-
-```
-be/app/commerce/cart/
-├── model.py       # SQLModel, table=True, ràng buộc DB
-├── schemas.py     # Pydantic vào/ra
-├── repository.py  # truy vấn
-└── router.py      # HTTP + phụ thuộc
-```
-
-- Package mới **phải** được thêm vào hai chỗ: `router_list` trong `be/app/api/v1/routes.py` và
-  `Container.wiring_config.modules` trong `be/app/core/container.py` khi router dùng `Provide[...]`.
+- Model của shop nằm trong `be/app/model/<domain>.py` và đăng ký qua `be/app/model/shop.py`.
+- Repository và service của shop đặt lần lượt trong `be/app/repository/<domain>_repository.py` và
+  `be/app/services/<domain>_service.py`.
+- Router catalog nằm trong `be/app/api/v1/endpoints/<domain>.py` và schema nằm trong
+  `be/app/schema/<domain>_schema.py`.
+- Đăng ký router mới trong `router_list` của `be/app/api/v1/routes.py`. Nếu router dùng
+  `Provide[...]`, thêm module vào `Container.wiring_config.modules` trong `be/app/core/container.py`.
 - Code di sản (`app/api/v2`, `invoice`, `post`, `tag`, `services/gemini_service.py`…) không mở rộng
   thêm; nếu phải sửa, ghi rõ lý do trong PR.
 
@@ -105,7 +100,7 @@ be/app/commerce/cart/
 | `model.py` | cột, ràng buộc | logic nghiệp vụ |
 
 Quy tắc giao dịch: **ai tạo `Session` thì người đó commit**. `InventoryService`
-(`be/app/commerce/inventory/service.py`) cố ý không commit — Checkout gọi nó trong giao dịch của
+(`be/app/services/inventory_service.py`) cố ý không commit — Checkout gọi nó trong giao dịch của
 mình. Không thêm `commit()` vào service dùng chung.
 
 ### 3.3 Đặt tên
@@ -192,8 +187,8 @@ Mã lỗi nghiệp vụ dùng chuỗi ổn định trong `errors`/`message`: `in
 
 ### 3.10 Chatbot RAG · `HI04`–`HI07`
 
-- Module riêng `be/app/rag/` (`model`, `repository`, `schemas`, `service`, `router`); không trộn vào
-  `commerce/`. Nhánh tham chiếu: `feat/CycleGo_01_Implement_Chatbot_Rag` (chưa merge).
+- RAG dùng module riêng `be/app/rag/` gồm `model`, `repository`, `schemas`, `service` và `router`.
+  Nhánh tham chiếu: `feat/CycleGo_01_Implement_Chatbot_Rag` (chưa merge).
 - Câu trả lời chỉ dựa trên tài liệu đã lập chỉ mục; mỗi gợi ý sản phẩm phải kèm `slug`/`variant_id`
   lấy từ DB, không sinh giá hay size.
 - Thiếu dữ liệu: trả lời "chưa có thông tin" hoặc hỏi thêm; không suy đoán.

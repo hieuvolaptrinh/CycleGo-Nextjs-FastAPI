@@ -1,7 +1,7 @@
-from app.commerce.category.repository import CategoryRepository
-from app.commerce.category.schemas import CategoryInfo
-from app.commerce.product.repository import ProductRepository
-from app.commerce.product.schemas import CatalogFilters, ProductDetail, ProductPage
+from app.repository.category_repository import CategoryRepository
+from app.repository.product_repository import ProductRepository
+from app.schema.category_schema import CategoryInfo
+from app.schema.product_schema import CatalogFilters, ProductDetail, ProductPage
 
 
 class CatalogService:

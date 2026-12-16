@@ -116,30 +116,18 @@ Thẻ sản phẩm trả khoảng giá của **các SKU khớp bộ lọc**. `in
 
 Giao diện chuyển `matched_variant_id` sang `variant_id` khi gọi chi tiết để mở đúng bản đã thấy trong danh sách. Nếu mở chi tiết trực tiếp, API ưu tiên chọn SKU còn bán, sau đó ưu tiên giá thấp hơn. `available_quantity` là tồn thực trừ số đang giữ. Mỗi SKU dùng ảnh riêng nếu có, rồi dùng ảnh chung của mẫu. SKU hết hàng vẫn có trong danh sách biến thể với số lượng 0. ID của SKU thuộc mẫu khác hoặc đã ẩn trả `404`.
 
-## Package theo model
+## Cấu trúc backend của shop
 
-19 model của shop có 19 package riêng trong `be/app/commerce/`. Mỗi package chứa `model.py` và các file cần cho nghiệp vụ đã triển khai.
-
-| Package | File chính |
-| --- | --- |
-| `product/`, `category/` | `model.py`, `schemas.py`, `repository.py`, `router.py` phục vụ API sản phẩm và danh mục. |
-| `inventory/` | `model.py`, `repository.py`, `service.py`, `expire.py` quản lý tồn và thực thi giữ, chốt, trả hàng. |
-| `product_variant/`, `brand/`, `bicycle_specs/` | Model và schema dùng trong phản hồi chi tiết sản phẩm. |
-| `product_image/`, `inventory_reservation/` | Model ảnh sản phẩm và lượt giữ hàng. |
-| `cart/`, `cart_item/` | Model giỏ hàng và từng dòng trong giỏ. |
-| `order/`, `order_item/`, `order_discount/` | Model đơn hàng, dòng đơn và khoản giảm giá đã áp dụng. |
-| `payment/`, `payment_event/` | Model giao dịch thanh toán và sự kiện thanh toán. |
-| `promotion/`, `promotion_product/` | Model chương trình khuyến mãi và sản phẩm áp dụng. |
-| `user_address/`, `vip_tier/` | Model địa chỉ khách hàng và hạng thành viên. |
-
-`be/app/model/shop/__init__.py` đăng ký tập model của shop cho Alembic và giữ đường import chung cho các nơi đang dùng.
+- 19 model SQLModel nằm trong [be/app/model/](be/app/model/), mỗi model có một file như `product.py` và `inventory.py`. [shop.py](be/app/model/shop.py) đăng ký các bảng cho FastAPI, Alembic và lệnh hết hạn giữ tồn.
+- [be/app/repository/](be/app/repository/) chứa các truy vấn danh mục, sản phẩm và tồn kho. [be/app/services/](be/app/services/) chứa `CatalogService` và `InventoryService`.
+- Router catalog nằm trong [be/app/api/v1/endpoints/](be/app/api/v1/endpoints/), schema nằm trong [be/app/schema/](be/app/schema/) và lệnh hết hạn giữ tồn nằm trong [expire_inventory.py](be/app/expire_inventory.py).
 
 Checkout sẽ tạo đơn `pending_payment` và các dòng đơn, sau đó gọi Inventory bằng cùng session PostgreSQL. Inventory lấy số lượng từ dòng đơn, khóa các SKU theo thứ tự ID và giữ đủ hàng cho toàn bộ đơn trong giao dịch của bên gọi. Lỗi thiếu hàng trả danh sách SKU, số lượng yêu cầu và số lượng còn bán. Gọi lại với cùng đơn khi lượt giữ vẫn còn hiệu lực trả hạn giữ ban đầu.
 
 Sau khi xác minh thanh toán, module thanh toán sẽ gọi Inventory để chốt tồn trước khi đổi trạng thái đơn, trong cùng giao dịch. Thanh toán đến sau hạn giữ cần đối soát. Từ thư mục `be`, có thể chạy lệnh dưới đây để giải phóng các lượt giữ đã hết hạn. Mỗi giao dịch xử lý một đơn.
 
 ```powershell
-python -m app.commerce.inventory.expire --limit 100
+python -m app.expire_inventory --limit 100
 ```
 
 ## Tài liệu dự án

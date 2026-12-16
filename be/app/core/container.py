@@ -1,14 +1,25 @@
 from dependency_injector import containers, providers
 
-from app.commerce.category.repository import CategoryRepository
-from app.commerce.product.repository import ProductRepository
 from app.core.config import configs
 from app.core.database import Database
 from app.rag.repository import RagRepository
 from app.rag.service import RagService
-from app.repository import *
-from app.services import *
+from app.repository.category_repository import CategoryRepository
+from app.repository.invoice_repository import InvoiceRepository
+from app.repository.post_repository import PostRepository
+from app.repository.product_repository import ProductRepository
+from app.repository.tag_repository import TagRepository
+from app.repository.user_repository import UserRepository
+from app.services.auth_service import AuthService
 from app.services.catalog_service import CatalogService
+from app.services.gemini_service import GeminiService
+from app.services.image_processor_service import ImageProcessorService
+from app.services.invoice_service import InvoiceService
+from app.services.orc_service import OrcService
+from app.services.post_service import PostService
+from app.services.storage_service import StorageService
+from app.services.tag_service import TagService
+from app.services.user_service import UserService
 
 
 class Container(containers.DeclarativeContainer):
@@ -16,8 +27,8 @@ class Container(containers.DeclarativeContainer):
         modules=[
             "app.rag.router",
             "app.api.v1.endpoints.auth",
-            "app.commerce.category.router",
-            "app.commerce.product.router",
+            "app.api.v1.endpoints.category",
+            "app.api.v1.endpoints.product",
             "app.api.v1.endpoints.post",
             "app.api.v1.endpoints.tag",
             "app.api.v1.endpoints.user",

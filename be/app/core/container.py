@@ -5,20 +5,11 @@ from app.core.database import Database
 from app.rag.repository import RagRepository
 from app.rag.service import RagService
 from app.repository.category_repository import CategoryRepository
-from app.repository.invoice_repository import InvoiceRepository
-from app.repository.post_repository import PostRepository
 from app.repository.product_repository import ProductRepository
-from app.repository.tag_repository import TagRepository
 from app.repository.user_repository import UserRepository
 from app.services.auth_service import AuthService
 from app.services.catalog_service import CatalogService
-from app.services.gemini_service import GeminiService
-from app.services.image_processor_service import ImageProcessorService
-from app.services.invoice_service import InvoiceService
-from app.services.orc_service import OrcService
-from app.services.post_service import PostService
 from app.services.storage_service import StorageService
-from app.services.tag_service import TagService
 from app.services.user_service import UserService
 
 
@@ -29,12 +20,9 @@ class Container(containers.DeclarativeContainer):
             "app.api.v1.endpoints.auth",
             "app.api.v1.endpoints.category",
             "app.api.v1.endpoints.product",
-            "app.api.v1.endpoints.post",
-            "app.api.v1.endpoints.tag",
             "app.api.v1.endpoints.user",
             "app.api.v2.endpoints.auth",
             "app.core.dependencies",
-            "app.api.v1.endpoints.invoice",
         ]
     )
 
@@ -49,17 +37,8 @@ class Container(containers.DeclarativeContainer):
         product_repository=product_repository,
     )
 
-    post_repository = providers.Factory(
-        PostRepository, session_factory=db.provided.session
-    )
-    tag_repository = providers.Factory(
-        TagRepository, session_factory=db.provided.session
-    )
     user_repository = providers.Factory(
         UserRepository, session_factory=db.provided.session
-    )
-    invoice_repository = providers.Factory(
-        InvoiceRepository, session_factory=db.provided.session
     )
 
     storage_service = providers.Singleton(
@@ -77,16 +56,4 @@ class Container(containers.DeclarativeContainer):
         user_repository=user_repository,
         storage_service=storage_service,
     )
-    post_service = providers.Factory(
-        PostService, post_repository=post_repository, tag_repository=tag_repository
-    )
-    tag_service = providers.Factory(TagService, tag_repository=tag_repository)
     user_service = providers.Factory(UserService, user_repository=user_repository)
-    invoice_service = providers.Factory(
-        InvoiceService, invoice_repository=invoice_repository
-    )
-
-    # invoice
-    image_processor_service = providers.Factory(ImageProcessorService)
-    orc_service = providers.Singleton(OrcService) #singleton để khởi tạo 1 lần đỡ tốn resource
-    gemini_service = providers.Factory(GeminiService)

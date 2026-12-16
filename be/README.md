@@ -31,7 +31,6 @@ Hai router catalog dùng chung [CatalogService](app/services/catalog_service.py)
 | Danh sách và chi tiết sản phẩm | [product.py](app/api/v1/endpoints/product.py) dùng [product_schema.py](app/schema/product_schema.py) cho request và response → `CatalogService.list_products()` hoặc `get_product()` → [product_repository.py](app/repository/product_repository.py) truy vấn sản phẩm, SKU, tồn và ảnh. |
 | Giữ, chốt và trả tồn kho | [inventory_service.py](app/services/inventory_service.py) → [inventory_repository.py](app/repository/inventory_repository.py). Bên gọi truyền cùng một `Session` với đơn hàng và chịu trách nhiệm commit hoặc rollback. Service khóa đơn và các dòng tồn theo thứ tự SKU. |
 | Đăng nhập và hồ sơ | [v1/auth.py](app/api/v1/endpoints/auth.py) → [auth_service.py](app/services/auth_service.py) → [user_repository.py](app/repository/user_repository.py). [dependencies.py](app/core/dependencies.py) đọc JWT và lấy người dùng cho route yêu cầu đăng nhập. Đối chiếu schema của đúng phiên bản khi dùng route auth v2. |
-| Hóa đơn và OCR | [invoice.py](app/api/v1/endpoints/invoice.py) đi qua service/repository khi tạo hóa đơn. Route `/api/v1/invoice/process-image` xử lý ảnh, chạy PaddleOCR rồi dùng Gemini để phân tích văn bản. |
 
 Middleware bọc JSON thành công theo dạng `{success, message, data, errors}`. Exception handler dùng cùng cấu trúc với `success: false`, `data: null` và mã HTTP tương ứng. Validation trả `422`, với chi tiết theo trường trong `errors`. OpenAPI giữ cấu trúc chuẩn. Xem [middleware.py](app/core/middleware.py) và [exceptions_handler.py](app/core/exceptions_handler.py).
 
@@ -69,7 +68,7 @@ $bePython = ".\.venv\Scripts\python.exe"
 
 Trên shell POSIX, dùng `test -f .env || cp .env.example .env`, tạo môi trường bằng `python3.11 -m venv .venv` và dùng `.venv/bin/python` thay cho `& $bePython` trong các lệnh trên. Các lệnh Docker Compose dùng cùng tham số.
 
-PostgreSQL local dùng cổng mặc định `15432`. Nếu cổng API `8888` đã được dùng, chọn cổng khác khi chạy Uvicorn và cập nhật URL kiểm tra. Tính năng upload logo cần MinIO, khởi động bằng `docker compose --env-file .env -f database/docker-compose.yml up -d minio`. OCR qua Gemini cần `GEMINI_API_KEY`.
+PostgreSQL local dùng cổng mặc định `15432`. Nếu cổng API `8888` đã được dùng, chọn cổng khác khi chạy Uvicorn và cập nhật URL kiểm tra. Tính năng upload logo cần MinIO, khởi động bằng `docker compose --env-file .env -f database/docker-compose.yml up -d minio`.
 
 ## RAG Playground
 
@@ -90,6 +89,6 @@ Với dữ liệu seed mới, lọc `min_price=4550000&max_price=4650000` sẽ k
 
 - Để đổi schema DB của shop, sửa model trong [app/model/](app/model/), đăng ký model mới trong [app/model/shop.py](app/model/shop.py), rồi tạo và rà soát revision mới trong [migrations/versions/](migrations/versions/). Kiểm tra revision bằng `& $bePython -m alembic heads` và `& $bePython -m alembic current`.
 - Với tồn kho, kiểm tra thiếu hàng, gọi lại cùng đơn và lượt giữ hết hạn. Chạy `& $bePython -m app.expire_inventory --limit 100` trên DB dev để giải phóng lượt giữ hết hạn. Mỗi giao dịch của lệnh xử lý một đơn.
-- Khi dùng `pytest`, kiểm tra `DB_HOST` và đặt `DB_NAME` thành database test local riêng đã tạo sẵn, ví dụ `cyclego_test`. Thiết lập này chỉ dùng cho phiên chạy test. [tests/conftest.py](tests/conftest.py) có fixture drop và tạo lại bảng. Một số test auth còn dùng payload cũ, nên đối chiếu với schema và response hiện tại khi kiểm tra lỗi.
+- Khi dùng `pytest`, kiểm tra `DB_HOST` và đặt `DB_NAME` thành database test local riêng đã tạo sẵn, ví dụ `cyclego_test`. Thiết lập này chỉ dùng cho phiên chạy test. [tests/conftest.py](tests/conftest.py) có fixture drop và tạo lại bảng.
 
 [README dự án](../README.md) và [ERD](../docs/erd.mmd) ghi các quy tắc nghiệp vụ dự kiến cho Checkout, thanh toán và ưu đãi.

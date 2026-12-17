@@ -22,7 +22,7 @@ const contentId = "storefront-content";
 
 export function StorefrontLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-1 flex-col bg-white [font-family:var(--font-geist-sans,Arial),sans-serif] text-zinc-950">
+    <div className="flex min-h-screen flex-1 flex-col bg-white font-sans text-zinc-950">
       <StorefrontHeader />
       <div id={contentId} tabIndex={-1} className="flex flex-1 scroll-mt-28 flex-col">
         {children}

@@ -63,7 +63,10 @@ function Receipt({ order, selectPendingOrder }: { order: Order; selectPendingOrd
               {error && <p className={`${styles.error} mt-2 text-sm`} role="alert">{error}</p>}
             </div>
           </div>
-          {order.paid ? <Link href="/products" className={styles.secondary}>Continue shopping</Link> : (
+          {order.paid ? <div className="flex flex-wrap gap-2">
+            <Link href={`/account/orders/${order.code}`} className={styles.primary}>View order</Link>
+            <Link href="/products" className={styles.secondary}>Continue shopping</Link>
+          </div> : (
             <button type="button" className={styles.primary} disabled={retrying} onClick={retry}>
               <RotateCcw className="size-4" aria-hidden="true" />
               {retrying ? "Opening payment…" : failed ? "Retry payment" : "Continue to payment"}
@@ -75,7 +78,7 @@ function Receipt({ order, selectPendingOrder }: { order: Order; selectPendingOrd
           {!Number.isNaN(orderDate.getTime()) && (
             <div><dt className={styles.muted}>Placed on</dt><dd className="mt-1 font-semibold"><time dateTime={order.date}>{orderDate.toLocaleDateString("en-GB", { dateStyle: "medium" })}</time></dd></div>
           )}
-          <div><dt className={styles.muted}>{order.paid ? "Simulated amount paid" : "Order total"}</dt><dd className={`${styles.heading} mt-1 font-semibold tabular-nums`}>{formatPrice(order.total)}</dd></div>
+          <div><dt className={styles.muted}>{order.paid ? "Simulated amount paid" : "Order total"}</dt><dd className={`${styles.heading} mt-1 font-semibold tabular-nums`}>{formatPrice(order.total.grandTotal)}</dd></div>
         </dl>
       </section>
 

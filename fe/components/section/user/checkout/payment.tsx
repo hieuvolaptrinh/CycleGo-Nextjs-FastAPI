@@ -50,7 +50,7 @@ function PaymentForm({ order, payOrder }: { order: Order; payOrder: ReturnType<t
         <p className={`${styles.muted} mt-1 break-words font-mono text-sm`}>{order.code}</p>
         <div className="mt-3"><OrderItems order={order} /></div>
         <div className="mt-1 flex items-center justify-between gap-3 border-t border-zinc-100 pt-4 text-sm font-semibold">
-          <span>Amount due</span><strong className={`${styles.heading} text-xl tabular-nums`}>{formatPrice(order.total)}</strong>
+          <span>Amount due</span><strong className={`${styles.heading} text-xl tabular-nums`}>{formatPrice(order.total.grandTotal)}</strong>
         </div>
       </section>
 

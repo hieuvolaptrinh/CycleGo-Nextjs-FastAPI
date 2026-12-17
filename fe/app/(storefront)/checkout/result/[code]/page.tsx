@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { CheckoutFrame, CheckoutLoading } from "@/components/section/user/checkout/checkout-ui";
 import { CheckoutResult } from "@/components/section/user/checkout/result";
 
-export const metadata: Metadata = { title: "Order receipt | CycleGo" };
+export const metadata: Metadata = { title: "Order receipt" };
 
 async function Receipt({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;

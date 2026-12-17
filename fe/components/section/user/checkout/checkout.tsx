@@ -3,7 +3,8 @@
 import { ArrowRight, LockKeyhole, MapPin, Plus, ShoppingBag, Truck, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition } from "react";
+import { useForm } from "react-hook-form";
 import { formatPrice } from "@/lib/storefront/catalog";
 import { getTotals, shippingFees, useShop, type Address, type Order } from "@/lib/storefront/store";
 import {
@@ -32,7 +33,18 @@ const addressFields = [
 ] as const;
 
 type AddressField = (typeof addressFields)[number]["name"];
-type AddressErrors = Partial<Record<AddressField, string>>;
+type AddressFields = Record<AddressField, string>;
+
+const validators: Record<AddressField, (value: string) => boolean | string> = {
+  name: (value) => (value.length >= 2 && /\p{L}/u.test(value)) || "Enter the recipient’s full name.",
+  phone: (value) => {
+    const digits = value.replace(/\D/g, "").length;
+    return (/^\+?[\d ().-]+$/.test(value) && digits >= 8 && digits <= 15) || "Enter a valid phone number with 8 to 15 digits.";
+  },
+  line1: (value) => value.length >= 5 || "Enter the street address, including the house or building number.",
+  city: (value) => (value.length >= 2 && /\p{L}/u.test(value)) || "Enter a city or province.",
+  postalCode: (value) => (!value || /^[a-z\d][a-z\d -]{1,8}[a-z\d]$/i.test(value)) || "Enter a valid postal code or leave this field empty.",
+};
 
 export function Checkout() {
   const shop = useShop();
@@ -53,9 +65,11 @@ function CheckoutForm({ shop }: { shop: ReturnType<typeof useShop> }) {
   const router = useRouter();
   const [addressChoice, setAddressChoice] = useState<string | null>(null);
   const [delivery, setDelivery] = useState<Delivery>("standard");
-  const [errors, setErrors] = useState<AddressErrors>({});
   const [orderError, setOrderError] = useState("");
   const [submitting, startTransition] = useTransition();
+  const { register, handleSubmit, formState: { errors } } = useForm<AddressFields>({
+    defaultValues: { name: "", phone: "", line1: "", city: "", postalCode: "" },
+  });
 
   const addresses = shop.state.addresses.length ? shop.state.addresses : [demoAddress];
   const savedAddress = addresses.find((address) => address.id === addressChoice) ??
@@ -63,44 +77,15 @@ function CheckoutForm({ shop }: { shop: ReturnType<typeof useShop> }) {
   const total = getTotals(shop.lines, delivery);
   const itemCount = shop.lines.reduce((count, line) => count + line.quantity, 0);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const submit = handleSubmit((fields) => {
     if (submitting) return;
     setOrderError("");
 
     let shippingAddress = savedAddress;
     if (!shippingAddress) {
-      const form = event.currentTarget;
-      const fields = new FormData(form);
-      const name = String(fields.get("name") ?? "").trim();
-      const phone = String(fields.get("phone") ?? "").trim();
-      const line1 = String(fields.get("line1") ?? "").trim();
-      const city = String(fields.get("city") ?? "").trim();
-      const postalCode = String(fields.get("postalCode") ?? "").trim();
-      const phoneDigits = phone.replace(/\D/g, "");
-      const nextErrors: AddressErrors = {};
-
-      if (name.length < 2 || !/\p{L}/u.test(name)) nextErrors.name = "Enter the recipient’s full name.";
-      if (!/^\+?[\d ().-]+$/.test(phone) || phoneDigits.length < 8 || phoneDigits.length > 15) {
-        nextErrors.phone = "Enter a valid phone number with 8 to 15 digits.";
-      }
-      if (line1.length < 5) nextErrors.line1 = "Enter the street address, including the house or building number.";
-      if (city.length < 2 || !/\p{L}/u.test(city)) nextErrors.city = "Enter a city or province.";
-      if (postalCode && !/^[a-z\d][a-z\d -]{1,8}[a-z\d]$/i.test(postalCode)) {
-        nextErrors.postalCode = "Enter a valid postal code or leave this field empty.";
-      }
-
-      setErrors(nextErrors);
-      const firstInvalidField = addressFields.find(({ name }) => nextErrors[name]);
-      if (firstInvalidField) {
-        const input = form.elements.namedItem(firstInvalidField.name);
-        if (input instanceof HTMLInputElement) input.focus();
-        return;
-      }
-
       shippingAddress = {
-        id: crypto.randomUUID(), label: "Shipping address", name, phone, line1, city,
-        postalCode: postalCode || undefined, isDefault: false,
+        id: crypto.randomUUID(), label: "Shipping address", ...fields,
+        postalCode: fields.postalCode || undefined, isDefault: false,
       };
     }
 
@@ -110,7 +95,7 @@ function CheckoutForm({ shop }: { shop: ReturnType<typeof useShop> }) {
       return;
     }
     startTransition(() => router.push("/checkout/payment"));
-  }
+  });
 
   return (
     <form noValidate onSubmit={submit} className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,25rem)] lg:items-start lg:gap-7">
@@ -143,17 +128,21 @@ function CheckoutForm({ shop }: { shop: ReturnType<typeof useShop> }) {
               {addressFields.map((field) => {
                 const id = `checkout-${field.name}`;
                 const required = field.name !== "postalCode";
-                const error = errors[field.name];
+                const error = errors[field.name]?.message;
 
                 return (
                   <div key={field.name} className={field.name === "line1" ? "sm:col-span-2" : undefined}>
                     <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
                       {field.label} {required ? <span className={styles.error} aria-hidden="true">*</span> : <span className={`${styles.muted} text-xs`}>(optional)</span>}
                     </label>
-                    <input id={id} name={field.name} type={field.type} autoComplete={field.autoComplete} maxLength={field.maxLength}
+                    <input id={id} type={field.type} autoComplete={field.autoComplete} maxLength={field.maxLength}
                       required={required} aria-invalid={Boolean(error)}
                       aria-describedby={error ? `${id}-error` : undefined} className={styles.field}
-                      onChange={() => { if (error) setErrors((previous) => ({ ...previous, [field.name]: undefined })); }} />
+                      {...register(field.name, {
+                        disabled: Boolean(savedAddress),
+                        setValueAs: (value: string) => value.trim(),
+                        validate: validators[field.name],
+                      })} />
                     {error && <p id={`${id}-error`} role="alert" className={`${styles.error} mt-1 text-xs`}>{error}</p>}
                   </div>
                 );
@@ -193,13 +182,14 @@ function CheckoutForm({ shop }: { shop: ReturnType<typeof useShop> }) {
         <p className={`${styles.muted} mt-1 text-sm`}>{itemCount} {itemCount === 1 ? "item" : "items"}</p>
         <div className="mt-3">
           <ReviewItems items={shop.lines.map(({ product, variant, quantity, lineTotal }) => ({
-            id: variant.id, name: product.name, size: variant.size, color: variant.color, quantity, price: lineTotal,
+            id: variant.id, name: product.name, size: variant.size, color: variant.color,
+            image: variant.image ?? product.image, quantity, price: lineTotal,
           }))} />
         </div>
         <dl className="grid gap-2.5 border-t border-zinc-100 pt-4 text-sm tabular-nums">
           <div className="flex justify-between gap-3"><dt className={styles.muted}>Subtotal</dt><dd>{formatPrice(total.subtotal)}</dd></div>
           {total.discount > 0 && (
-            <div className={`${styles.heading} flex justify-between gap-3`}><dt>Discount</dt><dd>−{formatPrice(total.discount)}</dd></div>
+            <div className={`${styles.heading} flex justify-between gap-3`}><dt>{total.promotion ?? "Discount"}</dt><dd>−{formatPrice(total.discount)}</dd></div>
           )}
           <div className="flex justify-between gap-3"><dt className={styles.muted}>Delivery</dt><dd>{formatPrice(total.shipping)}</dd></div>
           <div className="mt-1 flex items-center justify-between gap-3 border-t border-zinc-100 pt-3 font-semibold">

@@ -239,10 +239,11 @@ function payOrder(code: string, success: boolean): boolean {
   return true;
 }
 
-function selectPendingOrder(code: string) {
-  update((state) => state.orders.some((order) => order.code === code && !order.paid)
-    ? { ...state, pendingOrderCode: code }
-    : state);
+function selectPendingOrder(code: string): boolean {
+  const state = getStoreSnapshot();
+  if (!state.profile || !state.orders.some((order) => order.code === code && !order.paid)) return false;
+  update((previous) => ({ ...previous, pendingOrderCode: code }));
+  return true;
 }
 
 function advanceOrder(code: string) {

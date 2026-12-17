@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -12,6 +12,7 @@ CAPTURED = "captured"
 RELEASED = "released"
 EXPIRED = "expired"
 PENDING_PAYMENT = "pending_payment"
+DEFAULT_HOLD_DURATION = timedelta(minutes=15)
 
 
 @dataclass(frozen=True)
@@ -37,8 +38,9 @@ class InventoryService:
     def __init__(self, session: Session):
         self.repository = InventoryRepository(session)
 
-    def reserve(self, order_id: int, *, expires_at: datetime) -> datetime:
-        if expires_at.utcoffset() is None:
+    def reserve(self, order_id: int, *, expires_at: datetime | None = None) -> datetime:
+        """Start a hold after locking stock, or return the existing live deadline."""
+        if expires_at is not None and expires_at.utcoffset() is None:
             raise ValueError("expires_at must be timezone-aware")
         order = self._require_order(order_id)
         self._require_pending_payment(order)
@@ -58,7 +60,10 @@ class InventoryService:
             raise ReservationConflict("This order already has a different or closed reservation")
 
         stocks = self.repository.lock_stock(list(requested))
-        if expires_at <= self.repository.database_time():
+        now = self.repository.database_time()
+        if expires_at is None:
+            expires_at = now + DEFAULT_HOLD_DURATION
+        elif expires_at <= now:
             raise ReservationConflict("Stock reservation deadline has passed")
 
         shortages = []

@@ -26,14 +26,14 @@ export async function generateMetadata({
 
   if (!product) {
     return {
-      title: "Product Not Found | CycleGo",
+      title: "Product Not Found",
       description:
         "The requested bike or component could not be found in the CycleGo catalog.",
     };
   }
 
   return {
-    title: `${product.name} | CycleGo`,
+    title: product.name,
     description: product.description,
   };
 }

@@ -4,7 +4,7 @@ import { CatalogSection } from "@/components/section/user/catalog/catalog-sectio
 import { CatalogSkeleton } from "@/components/section/user/catalog/catalog-skeleton";
 
 export const metadata: Metadata = {
-  title: "Shop Bikes & Parts | CycleGo",
+  title: "Shop Bikes & Parts",
   description:
     "Browse CycleGo's Trail Emerald catalog of complete bikes and precision components with search, filtering, and instant sorting.",
 };

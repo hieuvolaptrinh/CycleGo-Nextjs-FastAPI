@@ -1,5 +1,6 @@
 import { ArrowRight, ArrowUpRight, CircleHelp, Tag } from "lucide-react";
 import Image from "next/image";
+import { GravelFeatureImage } from "./gravel-feature-image";
 import Link from "next/link";
 
 import { formatPrice, products } from "@/lib/storefront/catalog";
@@ -188,15 +189,7 @@ function GravelFeature() {
       aria-labelledby="gravel-feature-title"
       className="grid overflow-hidden rounded-2xl border border-emerald-100 bg-emerald-50 sm:rounded-3xl md:grid-cols-2"
     >
-      <div className="relative min-h-56 bg-emerald-100 sm:min-h-70">
-        <Image
-          src={gravel.image}
-          alt=""
-          fill
-          sizes="(min-width: 1280px) 608px, (min-width: 768px) 50vw, 100vw"
-          className="object-cover"
-        />
-      </div>
+      <GravelFeatureImage src={gravel.image} />
       <div className="flex flex-col items-start justify-center p-6 sm:p-9 lg:p-13">
         <h2
           id="gravel-feature-title"

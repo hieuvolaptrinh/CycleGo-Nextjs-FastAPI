@@ -104,7 +104,10 @@ function StorefrontFooter() {
             <FooterLinks links={helpLinks} label="Help links" />
           </div>
         </div>
-        <p className="border-t border-emerald-100 py-5 text-xs text-zinc-600">© CycleGo</p>
+        <div className="flex items-center justify-between gap-3 border-t border-emerald-100 py-5 text-xs text-zinc-600">
+          <p>© CycleGo</p>
+          <Link href="/admin" className="hover:text-emerald-800 hover:underline">Admin demo</Link>
+        </div>
       </div>
     </footer>
   );

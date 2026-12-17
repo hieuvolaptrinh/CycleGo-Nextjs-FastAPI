@@ -84,16 +84,17 @@ erDiagram
     orders {
         integer id PK
         integer user_id FK
-        string order_code UK
+        string order_code UK "CG-ddmmyyyy-XXXXXX (ví dụ CG-17122026-K7M3QX), XXXXXX thuộc ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
         string checkout_key
         string checkout_fingerprint
-        string status
+        string status "PENDING_PAYMENT|PAID|PROCESSING|SHIPPING|COMPLETED|CANCELLED"
+        string payment_status "UNPAID|PAID|FAILED|EXPIRED|REFUNDED, mặc định UNPAID"
         timestamptz created_at
         timestamptz completed_at "nullable"
         string recipient_name
         string recipient_phone
         string shipping_address_text
-        string currency
+        string currency "chỉ VND, CHECK (currency = 'VND')"
         bigint subtotal_minor
         bigint discount_minor
         bigint shipping_fee_minor
@@ -129,9 +130,9 @@ erDiagram
         string method "e.g. stripe for international online payment"
         string external_session_id "nullable"
         string external_transaction_id "nullable"
-        string status
+        string status "PENDING|PAID|FAILED|EXPIRED|REFUNDED"
         bigint amount_minor
-        string currency
+        string currency "chỉ VND, CHECK (currency = 'VND')"
     }
     payment_events {
         integer id PK

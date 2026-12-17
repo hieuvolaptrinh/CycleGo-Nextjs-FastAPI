@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { products, type Product, type Variant } from "./catalog";
+import { getPromotionProgress } from "./promotions";
 
 export type Profile = { name: string; email: string; phone?: string };
 
@@ -115,13 +116,7 @@ export const shippingFees = { standard: 60000, express: 120000 };
 
 export function getTotals(lines: CartLine[], delivery?: Delivery): Totals {
   const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
-  const qualifying = lines.filter((line) => line.product.promotionEligible);
-  const quantity = qualifying.reduce((sum, line) => sum + line.quantity, 0);
-  const partsDiscount = quantity >= 2
-    ? Math.round(qualifying.reduce((sum, line) => sum + line.lineTotal, 0) * 0.1)
-    : 0;
-  const bikeBundle = lines.some(({ product }) => product.type === "bike") &&
-    lines.some(({ product }) => product.slug === "trailgrip-platform-pedals") ? 200000 : 0;
+  const { estimatedPartsSavings: partsDiscount, estimatedComboSavings: bikeBundle } = getPromotionProgress(lines);
   const discount = Math.max(partsDiscount, bikeBundle);
   const promotion = discount === 0 ? null : bikeBundle >= partsDiscount ? "Bike + TrailGrip pedals" : "Buy 2 parts, save 10%";
   const shipping = delivery && lines.length ? shippingFees[delivery] : 0;

@@ -96,7 +96,7 @@ const COMPATIBILITY_SPEC_PATTERN =
 export function ProductDetailSection({ product }: ProductDetailSectionProps) {
   const { addItem, ready } = useShop();
 
-  const variants = product.variants ?? [];
+  const variants = product.variants;
   const defaultVariant = React.useMemo(
     () => getDefaultVariant(product),
     [product]

@@ -39,8 +39,8 @@ Prefix dùng để đặt key cho Feature/Task/Bug: Feature `AU-1`, Task `AU-1a`
 | [INV](https://focusproject.manhhuy.io.vn/tasks/36) | `INV` | Inventory | #36 | 2 | Hồ Hữu Huy | `HH05 HH06` |
 | [CHK](https://focusproject.manhhuy.io.vn/tasks/37) | `CHK` | Checkout | #37 | 3 | Hồ Hữu Huy | `HH07 HH08 HH09` |
 | [AU](https://focusproject.manhhuy.io.vn/tasks/38) | `AU` | Auth | #38 | 9 | Trần Đặng Tuấn Khanh | `TK01 TK02 TK03 TK04 TK05 TK06 TK07 TK08 TK09` |
-| [CART](https://focusproject.manhhuy.io.vn/tasks/39) | `CART` | Cart | #39 | 3 | Trần Minh Chiến | `MC02 MC03 MC09` |
-| [ORD](https://focusproject.manhhuy.io.vn/tasks/40) | `ORD` | Order | #40 | 6 | Trần Minh Chiến | `MC01 MC04 MC05 MC06 MC07 MC08` |
+| [CART](https://focusproject.manhhuy.io.vn/tasks/39) | `CART` | Cart & Order (gộp ORD) | #39 | 9 | Trần Minh Chiến | `MC01 MC02 MC03 MC04 MC05 MC06 MC07 MC08 MC09` |
+| ~~ORD~~ | — | Đã gộp vào CART #39 | #40 (thùng rác) | — | — | — |
 | [PAY](https://focusproject.manhhuy.io.vn/tasks/41) | `PAY` | Payment | #41 | 5 | Võ Minh Hoàng | `MH01 MH02 MH03 MH04 MH05` |
 | [MAIL](https://focusproject.manhhuy.io.vn/tasks/42) | `MAIL` | Email | #42 | 3 | Võ Minh Hoàng | `MH06 MH07 MH08` |
 | [PROMO](https://focusproject.manhhuy.io.vn/tasks/43) | `PROMO` | Promotion | #43 | 5 | Trần Đình Mạnh Huy | `DH01 DH02 DH03 DH04 DH05` |

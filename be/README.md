@@ -88,7 +88,9 @@ $apiBase = "http://127.0.0.1:8888/api/v1"
 Với dữ liệu seed mới, lọc `min_price=4550000&max_price=4650000` sẽ khớp SKU L đỏ của Trail X1. Kết quả có `in_stock=true` vì SKU M đen vẫn còn hàng, và `matching_in_stock=false` vì SKU L đỏ đã hết. Thêm `in_stock=true` vào cùng bộ lọc thì danh sách rỗng.
 
 - Để đổi schema DB của shop, sửa model trong [app/model/](app/model/), đăng ký model mới trong [app/model/shop.py](app/model/shop.py), rồi tạo và rà soát revision mới trong [migrations/versions/](migrations/versions/). Kiểm tra revision bằng `& $bePython -m alembic heads` và `& $bePython -m alembic current`.
-- Với tồn kho, kiểm tra thiếu hàng, gọi lại cùng đơn và lượt giữ hết hạn. Chạy `& $bePython -m app.expire_inventory --limit 100` trên DB dev để giải phóng lượt giữ hết hạn. Mỗi giao dịch của lệnh xử lý một đơn.
+- Khi tạo đơn `pending_payment`, gọi `InventoryService(session).reserve(order_id)` trong cùng giao dịch với đơn và các dòng đơn. Hạn mặc định là 15 phút tính theo giờ PostgreSQL sau khi khóa tồn kho. Bên gọi vẫn có thể truyền `expires_at` kèm múi giờ. Gọi lại cùng đơn và số lượng khi lượt giữ còn hiệu lực trả về hạn cũ.
+- Chạy `& $bePython -m app.expire_inventory --limit 100` trên DB dev để giải phóng lượt giữ hết hạn. Mỗi giao dịch của lệnh xử lý một đơn.
+- Để kiểm tra riêng tồn kho, trỏ cấu hình DB tới PostgreSQL test có tên kết thúc bằng `_test` rồi chạy `& $bePython -m pytest --noconftest -q tests/integration_tests/test_inventory_service.py` từ `be/`. Mỗi ca tạo và dọn một schema riêng, không cần seed hay fixture của ứng dụng.
 - Khi dùng `pytest`, kiểm tra `DB_HOST` và đặt `DB_NAME` thành database test local riêng đã tạo sẵn, ví dụ `cyclego_test`. Thiết lập này chỉ dùng cho phiên chạy test. [tests/conftest.py](tests/conftest.py) có fixture drop và tạo lại bảng.
 
 [README dự án](../README.md) và [ERD](../docs/erd.mmd) ghi các quy tắc nghiệp vụ dự kiến cho Checkout, thanh toán và ưu đãi.

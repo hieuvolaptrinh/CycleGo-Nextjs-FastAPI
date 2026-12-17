@@ -7,17 +7,7 @@ from sqlmodel import SQLModel
 
 from app.core.config import configs
 from app.model import shop  # noqa: F401 -- register the CycleGo tables in SQLModel.metadata
-from app.model.client import Client
-from app.model.invoice import Invoice
-from app.model.invoice_item import InvoiceItem
-from app.model.payment_history import PaymentHistory
-from app.model.post import Post
-from app.model.post_tag import PostTag
-from app.model.sent_history import SentHistory
-from app.model.tag import Tag
-from app.model.template_invoice import TemplateInvoice
-from app.model.upcoming_payment import UpcomingPayment
-from app.model.user import User
+from app.rag import model as rag_model  # noqa: F401
 
 cmd_kwargs = context.get_x_argument(as_dictionary=True)
 if "ENV" in cmd_kwargs:
@@ -42,6 +32,26 @@ if config.config_file_name is not None:
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
 target_metadata = SQLModel.metadata
+
+LEGACY_TABLES = {
+    "client",
+    "invoice",
+    "invoice_item",
+    "payment_history",
+    "post",
+    "post_tag",
+    "sent_history",
+    "tag",
+    "template_invoice",
+    "upcoming_payment",
+}
+
+
+def include_object(obj, name, type_, reflected, compare_to):
+    # Retired modules no longer declare these tables. Preserve their data.
+    return not (
+        type_ == "table" and reflected and compare_to is None and name in LEGACY_TABLES
+    )
 
 
 # other values from the config, defined by the needs of env.py,
@@ -97,6 +107,7 @@ def run_migrations_online():
             connection=connection,
             target_metadata=target_metadata,
             include_schemas=True,
+            include_object=include_object,
             dialect_opts={"paramstyle": "named"},
         )
 

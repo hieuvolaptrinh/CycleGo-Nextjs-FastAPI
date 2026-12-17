@@ -169,7 +169,7 @@ Chạy lần lượt, dừng ở lỗi đầu tiên:
 | 5 | `GET /api/v1/products/demo-trail-x1` | trả 2 SKU, `available_quantity` 1 và 0 |
 | 6 | Đăng nhập một tài khoản có thật | `200`, gọi `/api/v1/auth/me` được |
 | 7 | `SELECT status, count(*) FROM orders GROUP BY 1;` | khớp báo cáo trước sự cố |
-| 8 | `SELECT count(*) FROM inventory_reservations WHERE status='held' AND expires_at <= now();` | chạy `python -m app.commerce.inventory.expire --limit 100` nếu > 0 |
+| 8 | `SELECT count(*) FROM inventory_reservations WHERE status='held' AND expires_at <= now();` | chạy `python -m app.expire_inventory --limit 100` nếu > 0 |
 | 9 | Đối chiếu `payments` với Stripe Dashboard | không có đơn đã trả tiền mà thiếu payment |
 | 10 | Đăng nhập tài khoản `admin`, mở trang quản trị | thấy menu sản phẩm/kho/đơn/ưu đãi |
 | 11 | `SELECT count(*) FROM rag_documents;` (nếu đã merge RAG) | khớp số tài liệu nguồn; hỏi thử một câu trong chat có câu trả lời kèm link sản phẩm |
@@ -206,7 +206,7 @@ Biên bản mẫu:
 - [ ] Dump hiện trạng trước khi sửa bất cứ thứ gì.
 - [ ] Chọn kịch bản A/B/C/D ở mục 4 và làm đúng thứ tự.
 - [ ] Chạy đủ 10 kiểm chứng ở mục 5.
-- [ ] Chạy `python -m app.commerce.inventory.expire --limit 100` nếu còn lượt giữ quá hạn.
+- [ ] Chạy `python -m app.expire_inventory --limit 100` nếu còn lượt giữ quá hạn.
 - [ ] Kiểm tra `SELECT count(*) FROM rag_documents;` nếu bản deploy có chatbot; nạp lại nếu thiếu.
 - [ ] Kiểm tra tài khoản `admin` mở được trang quản trị trên bản phục hồi.
 - [ ] Ghi biên bản mục 7, và ghi chú nguyên nhân để sửa gốc.

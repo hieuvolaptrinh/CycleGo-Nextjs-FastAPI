@@ -1,1 +1,0 @@
-"""OrderDiscount package."""

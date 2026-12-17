@@ -1,1 +1,0 @@
-"""ProductImage package."""

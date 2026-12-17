@@ -1,12 +1,7 @@
-from app.core.exceptions import NotFoundError
+from app.services.auth_service import AuthService
+from app.services.catalog_service import CatalogService
 
 
-# It must raise an error
-def test_container_with_intended_exception(container):
-    auth_service = container.auth_service()
-    try:
-        found_user = auth_service.get_by_id(1)
-    except NotFoundError as e:
-        assert True
-        return
-    # assert False
+def test_container_builds_api_services(container):
+    assert isinstance(container.auth_service(), AuthService)
+    assert isinstance(container.catalog_service(), CatalogService)

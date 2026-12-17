@@ -1,4 +1,3 @@
-import json
 import os
 
 import pytest
@@ -10,56 +9,24 @@ if os.getenv("ENV") not in ["test"]:
     pytest.exit(msg)
 
 from fastapi.testclient import TestClient
-from loguru import logger
 from sqlmodel import SQLModel, create_engine
 
 from app.core.config import configs
 from app.core.container import Container
 from app.main import AppCreator
-from app.model.post import Post
-from app.model.user import User
-
-
-def insert_default_data(conn):
-    user_default_file = open("./tests/test_data/users.json", "r")
-    user_default_data = json.load(user_default_file)
-    for user in user_default_data:
-        conn.execute(
-            User.__table__.insert(),
-            {
-                "email": user["email"],
-                "password": user["password"],
-                "user_token": user["user_token"],
-                "name": user["name"],
-                "is_active": user["is_active"],
-                "is_superuser": user["is_superuser"],
-            },
-        )
-    post_default_file = open("./tests/test_data/posts.json", "r")
-    post_default_data = json.load(post_default_file)
-    for post in post_default_data:
-        conn.execute(
-            Post.__table__.insert(),
-            {
-                "title": post["title"],
-                "content": post["content"],
-                "user_token": post["user_token"],
-                "is_published": post["is_published"],
-            },
-        )
 
 
 def reset_db():
+    if "test" not in configs.DB_NAME:
+        pytest.skip("Set DB_NAME to a dedicated test database")
     engine = create_engine(configs.DATABASE_URI)
-    logger.info(engine)
-    with engine.begin() as conn:
-        if "test" in configs.DATABASE_URI:
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS vector")
             SQLModel.metadata.drop_all(conn)
             SQLModel.metadata.create_all(conn)
-            insert_default_data(conn)
-        else:
-            raise Exception("Not in test environment")
-    return engine
+    finally:
+        engine.dispose()
 
 
 @pytest.fixture

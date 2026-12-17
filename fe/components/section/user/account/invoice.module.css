@@ -1,0 +1,20 @@
+@media print {
+  :global(body):has(.invoice) *:not(:has(.invoice), .invoice, .invoice *) {
+    display: none !important;
+  }
+
+  :global(body):has(.invoice),
+  :global(body) *:has(.invoice) {
+    display: block;
+    min-height: 0;
+  }
+
+  .invoice {
+    color: black;
+    background: white;
+  }
+
+  .invoice tr {
+    break-inside: avoid;
+  }
+}

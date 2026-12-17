@@ -1,0 +1,278 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { products, type Product, type Variant } from "./catalog";
+
+export type Profile = { name: string; email: string; phone?: string };
+
+export type Address = {
+  id: string;
+  label: string;
+  name: string;
+  phone: string;
+  line1: string;
+  city: string;
+  postalCode?: string;
+  isDefault: boolean;
+};
+
+export type Delivery = "standard" | "express";
+export type OrderStatus = "pending" | "failed" | "confirmed" | "shipped" | "delivered";
+
+export type Totals = {
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  grandTotal: number;
+  promotion: string | null;
+};
+
+export type OrderLine = {
+  variantId: string;
+  slug: string;
+  name: string;
+  image: string;
+  size?: string;
+  color?: string;
+  unitPrice: number;
+  quantity: number;
+};
+
+export type Order = {
+  code: string;
+  date: string;
+  lines: OrderLine[];
+  total: Totals;
+  address: Address;
+  delivery: Delivery;
+  status: OrderStatus;
+  paid: boolean;
+};
+
+export type CartLine = {
+  product: Product;
+  variant: Variant;
+  quantity: number;
+  lineTotal: number;
+};
+
+type ShopState = {
+  profile: Profile | null;
+  addresses: Address[];
+  orders: Order[];
+  pendingOrderCode: string | null;
+  cart: Record<string, number>;
+};
+
+const storageKey = "cyclego.shop.v1";
+const defaultState: ShopState = { profile: null, addresses: [], orders: [], pendingOrderCode: null, cart: {} };
+const subscriptions = new Set<() => void>();
+let browserState: ShopState | undefined;
+
+function getStoreSnapshot(): ShopState {
+  if (typeof window === "undefined") return defaultState;
+  if (!browserState) {
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      browserState = saved ? { ...defaultState, ...JSON.parse(saved) } : defaultState;
+    } catch {
+      browserState = defaultState;
+    }
+  }
+  return browserState!;
+}
+
+function subscribe(listener: () => void) {
+  subscriptions.add(listener);
+  return () => subscriptions.delete(listener);
+}
+
+function update(updater: (state: ShopState) => ShopState) {
+  const previous = getStoreSnapshot();
+  const next = updater(previous);
+  if (previous === next) return;
+  browserState = next;
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(next));
+  } catch {
+    // The demo continues in memory when browser storage is unavailable.
+  }
+  subscriptions.forEach((listener) => listener());
+}
+
+const catalogVariants = new Map(
+  products.flatMap((product) => product.variants.map((variant) => [variant.id, { product, variant }] as const)),
+);
+
+function getCartLines(cart: ShopState["cart"]): CartLine[] {
+  return Object.entries(cart).flatMap(([id, quantity]) => {
+    const item = catalogVariants.get(id);
+    return item ? [{ ...item, quantity, lineTotal: item.variant.price * quantity }] : [];
+  });
+}
+
+export const shippingFees = { standard: 60000, express: 120000 };
+
+export function getTotals(lines: CartLine[], delivery?: Delivery): Totals {
+  const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
+  const qualifying = lines.filter((line) => line.product.promotionEligible);
+  const quantity = qualifying.reduce((sum, line) => sum + line.quantity, 0);
+  const partsDiscount = quantity >= 2
+    ? Math.round(qualifying.reduce((sum, line) => sum + line.lineTotal, 0) * 0.1)
+    : 0;
+  const bikeBundle = lines.some(({ product }) => product.type === "bike") &&
+    lines.some(({ product }) => product.slug === "trailgrip-platform-pedals") ? 200000 : 0;
+  const discount = Math.max(partsDiscount, bikeBundle);
+  const promotion = discount === 0 ? null : bikeBundle >= partsDiscount ? "Bike + TrailGrip pedals" : "Buy 2 parts, save 10%";
+  const shipping = delivery && lines.length ? shippingFees[delivery] : 0;
+  return { subtotal, discount, shipping, grandTotal: subtotal - discount + shipping, promotion };
+}
+
+function setQuantity(variantId: string, quantity: number): boolean {
+  const item = catalogVariants.get(variantId);
+  if (!item || !Number.isInteger(quantity) || quantity < 0 || quantity > item.variant.stock) return false;
+  update((state) => {
+    const cart = { ...state.cart };
+    if (quantity === 0) delete cart[variantId];
+    else cart[variantId] = quantity;
+    return { ...state, cart };
+  });
+  return true;
+}
+
+function addItem(variantId: string, quantity = 1) {
+  if (quantity < 1) return false;
+  return setQuantity(variantId, (getStoreSnapshot().cart[variantId] ?? 0) + quantity);
+}
+
+function removeItem(variantId: string) {
+  return setQuantity(variantId, 0);
+}
+
+function signIn(profile: Profile) {
+  update((state) => ({ ...state, profile }));
+}
+
+function signOut() {
+  update((state) => ({ ...state, profile: null }));
+}
+
+function saveAddress(address: Address) {
+  update((state) => {
+    const existing = state.addresses.find((entry) => entry.id === address.id);
+    const next = { ...address, isDefault: address.isDefault || !state.addresses.length };
+    const addresses = existing
+      ? state.addresses.map((entry) => entry.id === next.id ? next : entry)
+      : [...state.addresses, next];
+    if (next.isDefault) return { ...state, addresses: addresses.map((entry) => ({ ...entry, isDefault: entry.id === next.id })) };
+    if (addresses.some((entry) => entry.isDefault)) return { ...state, addresses };
+    return { ...state, addresses: addresses.map((entry, index) => ({ ...entry, isDefault: index === 0 })) };
+  });
+}
+
+function setDefaultAddress(id: string) {
+  update((state) => state.addresses.some((address) => address.id === id)
+    ? { ...state, addresses: state.addresses.map((address) => ({ ...address, isDefault: address.id === id })) }
+    : state);
+}
+
+function removeAddress(id: string) {
+  update((state) => {
+    const remaining = state.addresses.filter((address) => address.id !== id);
+    if (remaining.some((address) => address.isDefault)) return { ...state, addresses: remaining };
+    return { ...state, addresses: remaining.map((address, index) => ({ ...address, isDefault: index === 0 })) };
+  });
+}
+
+function createOrder(address: Address, delivery: Delivery): string | null {
+  const state = getStoreSnapshot();
+  const lines = getCartLines(state.cart);
+  if (!state.profile || !lines.length || !address.name.trim() || !address.phone.trim() || !address.line1.trim() || !address.city.trim()) return null;
+  const orderLines = lines.map(({ product, variant, quantity }) => ({
+    variantId: variant.id,
+    slug: product.slug,
+    name: product.name,
+    image: variant.image ?? product.image,
+    size: variant.size,
+    color: variant.color,
+    unitPrice: variant.price,
+    quantity,
+  }));
+  const pending = state.orders.find((order) => order.code === state.pendingOrderCode);
+  if (pending && !pending.paid && pending.delivery === delivery &&
+    pending.address.name === address.name && pending.address.phone === address.phone &&
+    pending.address.line1 === address.line1 && pending.address.city === address.city &&
+    pending.address.postalCode === address.postalCode &&
+    pending.lines.length === orderLines.length && pending.lines.every((line) =>
+      orderLines.some((next) => next.variantId === line.variantId && next.quantity === line.quantity))) {
+    return pending.code;
+  }
+  const code = "CG-" + crypto.randomUUID().slice(0, 8).toUpperCase();
+  const order: Order = {
+    code,
+    date: new Date().toISOString(),
+    lines: orderLines,
+    total: getTotals(lines, delivery),
+    address: { ...address },
+    delivery,
+    status: "pending",
+    paid: false,
+  };
+  update((previous) => ({ ...previous, orders: [order, ...previous.orders], pendingOrderCode: code }));
+  return code;
+}
+
+function payOrder(code: string, success: boolean): boolean {
+  const state = getStoreSnapshot();
+  const order = state.orders.find((entry) => entry.code === code);
+  if (!order || !state.profile) return false;
+  if (order.paid) return success;
+  update((previous) => {
+    const status = success ? "confirmed" : "failed";
+    const orders = previous.orders.map((entry): Order => entry.code === code ? { ...entry, status, paid: success } : entry);
+    const cart = { ...previous.cart };
+    if (success) {
+      for (const line of order.lines) {
+        const remaining = (cart[line.variantId] ?? 0) - line.quantity;
+        if (remaining > 0) cart[line.variantId] = remaining;
+        else delete cart[line.variantId];
+      }
+    }
+    const pendingOrderCode = success && previous.pendingOrderCode === code ? null : previous.pendingOrderCode;
+    return { ...previous, cart, orders, pendingOrderCode };
+  });
+  return true;
+}
+
+function selectPendingOrder(code: string) {
+  update((state) => state.orders.some((order) => order.code === code && !order.paid)
+    ? { ...state, pendingOrderCode: code }
+    : state);
+}
+
+function advanceOrder(code: string) {
+  update((state) => ({
+    ...state,
+    orders: state.orders.map((order): Order => {
+      if (order.code !== code || !order.paid) return order;
+      if (order.status === "confirmed") return { ...order, status: "shipped" };
+      if (order.status === "shipped") return { ...order, status: "delivered" };
+      return order;
+    }),
+  }));
+}
+
+const getServerSnapshot = () => defaultState;
+const isReady = () => true;
+const isServer = () => false;
+
+export function useShop() {
+  const state = useSyncExternalStore(subscribe, getStoreSnapshot, getServerSnapshot);
+  const ready = useSyncExternalStore(subscribe, isReady, isServer);
+  const lines = getCartLines(state.cart);
+  return {
+    state, ready, lines, total: getTotals(lines), count: lines.reduce((sum, line) => sum + line.quantity, 0),
+    addItem, setQuantity, removeItem, signIn, signOut, updateProfile: signIn,
+    saveAddress, setDefaultAddress, removeAddress, createOrder, payOrder, selectPendingOrder, advanceOrder,
+  };
+}

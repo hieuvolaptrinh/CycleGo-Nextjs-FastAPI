@@ -23,6 +23,7 @@ store.** Mọi thứ khác (volume, container, ảnh seed) đều tái tạo đ�
 | Ảnh seed | nhúng base64 trong `be/app/seed_shop.py` | không mất | có, chạy lại seed |
 | Chỉ mục chatbot | bảng `rag_documents` (nhánh RAG) | chatbot không trả lời được | có, nạp lại từ bộ tài liệu nguồn |
 | Tài khoản mẫu | `users` + seed | không đăng nhập được | có, chạy lại seed hoặc tạo tay |
+| Ưu đãi mẫu | `vip_tiers`, `promotions`, `promotion_products` + seed | không có ưu đãi để thử Checkout | có, chạy lại seed (không nhân đôi) |
 | Hộp thư thử | Mailtrap (bên ngoài) | không xem lại được thư cũ | không, chỉ ảnh hưởng minh chứng |
 | Bí mật | `be/.env` + secret store | không kết nối DB/Stripe được | có, từ secret store |
 | Cấu hình hạ tầng | `docker-compose.yml`, `nginx/nginx.conf` | không dựng được | có, từ git |
@@ -164,7 +165,7 @@ Chạy lần lượt, dừng ở lỗi đầu tiên:
 | --- | --- | --- |
 | 1 | `python -m alembic current` | in revision trùng head, không lỗi |
 | 2 | `psql -c "\dt"` | đủ 20 bảng nghiệp vụ + bảng `alembic_version` |
-| 3 | `SELECT count(*) FROM products;` | khớp dữ liệu mong đợi (seed: 2 sản phẩm, 3 SKU) |
+| 3 | `SELECT count(*) FROM products;` | khớp dữ liệu mong đợi (seed: 2 sản phẩm, 3 SKU; `promotions` 3, `promotion_products` 3, `vip_tiers` 1) |
 | 4 | `GET /api/v1/products?page_size=12` | `data.items` đúng số lượng, giá là số nguyên |
 | 5 | `GET /api/v1/products/demo-trail-x1` | trả 2 SKU, `available_quantity` 1 và 0 |
 | 6 | Đăng nhập một tài khoản có thật | `200`, gọi `/api/v1/auth/me` được |

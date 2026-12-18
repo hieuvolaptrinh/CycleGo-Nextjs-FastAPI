@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.api.v1.endpoints.auth import router as auth_router
 from app.api.v1.endpoints.category import router as category_router
 from app.api.v1.endpoints.product import router as product_router
+from app.api.v1.endpoints.promotion import router as promotion_router
 from app.api.v1.endpoints.user import router as user_router
 from app.rag.router import router as rag_router
 
@@ -12,6 +13,7 @@ router_list = [
     user_router,
     category_router,
     product_router,
+    promotion_router,
     rag_router,
 ]
 

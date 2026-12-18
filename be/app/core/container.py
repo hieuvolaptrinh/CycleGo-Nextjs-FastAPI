@@ -6,9 +6,11 @@ from app.rag.repository import RagRepository
 from app.rag.service import RagService
 from app.repository.category_repository import CategoryRepository
 from app.repository.product_repository import ProductRepository
+from app.repository.promotion_repository import PromotionRepository
 from app.repository.user_repository import UserRepository
 from app.services.auth_service import AuthService
 from app.services.catalog_service import CatalogService
+from app.services.promotion_service import PromotionService
 from app.services.storage_service import StorageService
 from app.services.user_service import UserService
 
@@ -20,6 +22,7 @@ class Container(containers.DeclarativeContainer):
             "app.api.v1.endpoints.auth",
             "app.api.v1.endpoints.category",
             "app.api.v1.endpoints.product",
+            "app.api.v1.endpoints.promotion",
             "app.api.v1.endpoints.user",
             "app.api.v2.endpoints.auth",
             "app.core.dependencies",
@@ -35,6 +38,13 @@ class Container(containers.DeclarativeContainer):
         CatalogService,
         category_repository=category_repository,
         product_repository=product_repository,
+    )
+
+    promotion_repository = providers.Factory(
+        PromotionRepository, session_factory=db.provided.session
+    )
+    promotion_service = providers.Factory(
+        PromotionService, repository=promotion_repository
     )
 
     user_repository = providers.Factory(

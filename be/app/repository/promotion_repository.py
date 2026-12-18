@@ -1,0 +1,141 @@
+from collections import defaultdict
+from collections.abc import Callable
+from contextlib import AbstractContextManager
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from app.model.order_discount import OrderDiscount
+from app.model.product import Product
+from app.model.product_variant import ProductVariant
+from app.model.promotion import Promotion
+from app.model.promotion_product import PromotionProduct
+
+
+class PromotionRepository:
+    def __init__(self, session_factory: Callable[[], AbstractContextManager[Session]]):
+        self.session_factory = session_factory
+
+    @staticmethod
+    def _product_ids(session: Session, promotion_ids: list[int]) -> dict[int, list[int]]:
+        grouped: dict[int, list[int]] = defaultdict(list)
+        if not promotion_ids:
+            return grouped
+        rows = session.execute(
+            select(PromotionProduct.promotion_id, PromotionProduct.product_id)
+            .where(PromotionProduct.promotion_id.in_(promotion_ids))
+            .order_by(PromotionProduct.product_id)
+        )
+        for promotion_id, product_id in rows:
+            grouped[promotion_id].append(product_id)
+        return grouped
+
+    def list_admin(self, page: int, page_size: int) -> tuple[list[Promotion], dict[int, list[int]], int]:
+        with self.session_factory() as session:
+            total = session.scalar(select(func.count()).select_from(Promotion)) or 0
+            promotions = list(
+                session.scalars(
+                    select(Promotion)
+                    .order_by(Promotion.id.desc())
+                    .offset((page - 1) * page_size)
+                    .limit(page_size)
+                )
+            )
+            product_map = self._product_ids(session, [p.id for p in promotions])
+            return promotions, product_map, total
+
+    def get(self, promotion_id: int) -> tuple[Promotion, list[int]] | None:
+        with self.session_factory() as session:
+            promotion = session.get(Promotion, promotion_id)
+            if promotion is None:
+                return None
+            return promotion, self._product_ids(session, [promotion_id]).get(promotion_id, [])
+
+    def existing_product_ids(self, product_ids: list[int]) -> set[int]:
+        with self.session_factory() as session:
+            return set(
+                session.scalars(select(Product.id).where(Product.id.in_(product_ids))).all()
+            )
+
+    def create(self, values: dict[str, Any], product_ids: list[int]) -> int:
+        with self.session_factory() as session:
+            promotion = Promotion(**values, kind="sale")
+            session.add(promotion)
+            session.flush()
+            session.add_all(
+                PromotionProduct(promotion_id=promotion.id, product_id=pid, min_quantity=1)
+                for pid in product_ids
+            )
+            session.commit()
+            return promotion.id
+
+    def update(self, promotion_id: int, values: dict[str, Any], product_ids: list[int] | None) -> None:
+        with self.session_factory() as session:
+            promotion = session.get(Promotion, promotion_id)
+            for key, value in values.items():
+                setattr(promotion, key, value)
+            if product_ids is not None:
+                session.execute(
+                    delete(PromotionProduct).where(PromotionProduct.promotion_id == promotion_id)
+                )
+                session.add_all(
+                    PromotionProduct(promotion_id=promotion_id, product_id=pid, min_quantity=1)
+                    for pid in product_ids
+                )
+            session.commit()
+
+    def count_order_discounts(self, promotion_id: int) -> int:
+        with self.session_factory() as session:
+            return (
+                session.scalar(
+                    select(func.count())
+                    .select_from(OrderDiscount)
+                    .where(OrderDiscount.promotion_id == promotion_id)
+                )
+                or 0
+            )
+
+    def delete(self, promotion_id: int) -> None:
+        with self.session_factory() as session:
+            promotion = session.get(Promotion, promotion_id)
+            if promotion is not None:
+                session.delete(promotion)
+                session.commit()
+
+    def active_sales_for_product(self, product_id: int, now: datetime) -> list[Promotion]:
+        with self.session_factory() as session:
+            return list(
+                session.scalars(
+                    select(Promotion)
+                    .join(PromotionProduct, PromotionProduct.promotion_id == Promotion.id)
+                    .where(
+                        PromotionProduct.product_id == product_id,
+                        Promotion.kind == "sale",
+                        Promotion.is_active.is_(True),
+                        Promotion.starts_at <= now,
+                        Promotion.ends_at >= now,
+                    )
+                    .order_by(Promotion.id)
+                ).all()
+            )
+
+    def active_sale_variants(self, now: datetime) -> list[tuple[Promotion, ProductVariant]]:
+        with self.session_factory() as session:
+            rows = session.execute(
+                select(Promotion, ProductVariant)
+                .join(PromotionProduct, PromotionProduct.promotion_id == Promotion.id)
+                .join(Product, Product.id == PromotionProduct.product_id)
+                .join(ProductVariant, ProductVariant.product_id == Product.id)
+                .where(
+                    Promotion.kind == "sale",
+                    Promotion.is_active.is_(True),
+                    Promotion.starts_at <= now,
+                    Promotion.ends_at >= now,
+                    Product.is_active.is_(True),
+                    ProductVariant.is_active.is_(True),
+                )
+                .order_by(Promotion.id, ProductVariant.id)
+            ).all()
+            return [(promotion, variant) for promotion, variant in rows]

@@ -78,6 +78,11 @@ class DuplicatedError(AppError):
         super().__init__(status.HTTP_400_BAD_REQUEST, "DUPLICATED_ERROR", detail)
 
 
+class UnauthorizedError(AppError):
+    def __init__(self, detail: str = "Authentication required") -> None:
+        super().__init__(status.HTTP_401_UNAUTHORIZED, "UNAUTHORIZED", detail)
+
+
 class AuthError(AppError):
     def __init__(self, detail: str = "Authentication failed") -> None:
         super().__init__(status.HTTP_403_FORBIDDEN, "AUTH_ERROR", detail)
@@ -88,6 +93,16 @@ class NotFoundError(AppError):
         super().__init__(status.HTTP_404_NOT_FOUND, "NOT_FOUND", detail)
 
 
+class ConflictError(AppError):
+    def __init__(self, detail: str = "Conflict") -> None:
+        super().__init__(status.HTTP_409_CONFLICT, "CONFLICT", detail)
+
+
 class ValidationError(AppError):
-    def __init__(self, detail: str = "Invalid request data") -> None:
+    def __init__(
+        self,
+        detail: str = "Invalid request data",
+        errors: list[dict[str, Any]] | None = None,
+    ) -> None:
         super().__init__(status.HTTP_422_UNPROCESSABLE_ENTITY, "VALIDATION_ERROR", detail)
+        self.errors = errors

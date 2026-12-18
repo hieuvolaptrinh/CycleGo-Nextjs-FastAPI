@@ -59,8 +59,8 @@ export function CartDrawer({ className }: CartDrawerProps = {}) {
 
   const triggerLabel =
     ready && count > 0
-      ? `Open shopping cart, ${count} ${count === 1 ? "item" : "items"}`
-      : "Open shopping cart"
+      ? `Xem nhanh giỏ hàng, ${count} sản phẩm`
+      : "Xem nhanh giỏ hàng"
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -79,7 +79,7 @@ export function CartDrawer({ className }: CartDrawerProps = {}) {
         }
       >
         <ShoppingBag className="size-4 text-[#047857]" aria-hidden="true" />
-        <span className="hidden text-xs font-semibold sm:inline">Cart</span>
+        <span className="hidden text-xs font-semibold sm:inline">Xem nhanh</span>
         <span
           className={cn(
             "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] leading-none font-bold tabular-nums transition-colors",

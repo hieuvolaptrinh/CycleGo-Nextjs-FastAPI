@@ -139,7 +139,17 @@ Seed tạo hãng Trail Demo có ảnh đại diện, mẫu xe Trail X1 có thôn
 | `DEMO-X1-L-RED` | Trail X1 size L màu đỏ | 4.600.000 ₫ | 0 |
 | `DEMO-HELMET` | Mũ Trail | 300.000 ₫ | 8 |
 
-Chạy lại seed sẽ bổ sung bản ghi mẫu còn thiếu và giữ giá, tồn của các SKU đã có. Migration `f4a2c6e81b30` nối tiếp lịch sử Alembic hiện tại, giữ dữ liệu hóa đơn và chuyển tài khoản cũ sang nhóm `local`. Nếu database cũ có email trùng sau khi bỏ khoảng trắng và chuẩn hóa chữ thường, migration dừng để nhóm xử lý từng tài khoản trước khi chạy lại.
+Seed cũng tạo hạng khách hàng `VIP1` (tổng chi tiêu hoàn tất từ 10.000.000 ₫) và ba ưu đãi mẫu để thử Checkout. Quy tắc chọn ưu đãi nằm trong [docs/promotion-rules.md](docs/promotion-rules.md).
+
+| Ưu đãi | Loại | Mức giảm | Áp dụng cho |
+| --- | --- | --- | --- |
+| `Sale 10% Trail X1` | sale | 10% | `DEMO-X1-M-BLK` |
+| `Combo xe + mũ Trail` | combo | 200.000 ₫ | `DEMO-X1-M-BLK` + `DEMO-HELMET` |
+| `VIP1 giảm 5%` | vip (`VIP1`) | 5% | Toàn giỏ |
+
+Ưu đãi có hiệu lực từ 01/01/2026 đến hết 31/12/2027 (UTC).
+
+Chạy lại seed sẽ bổ sung bản ghi mẫu còn thiếu và giữ giá, tồn, ưu đãi của các mục đã có. Migration `f4a2c6e81b30` nối tiếp lịch sử Alembic hiện tại, giữ dữ liệu hóa đơn và chuyển tài khoản cũ sang nhóm `local`. Nếu database cũ có email trùng sau khi bỏ khoảng trắng và chuẩn hóa chữ thường, migration dừng để nhóm xử lý từng tài khoản trước khi chạy lại.
 
 ## API danh mục và sản phẩm
 

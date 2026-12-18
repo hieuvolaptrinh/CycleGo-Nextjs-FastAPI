@@ -7,3 +7,6 @@
 **/dist/
 *.tsbuildinfo
 ~$*.docx
+
+# Freepi agent workspace (screenshots, artifacts — không đưa vào repo)
+.freepi/

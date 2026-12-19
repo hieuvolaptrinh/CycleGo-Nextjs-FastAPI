@@ -5,11 +5,13 @@ from app.core.database import Database
 from app.rag.repository import RagRepository
 from app.rag.service import RagService
 from app.repository.category_repository import CategoryRepository
+from app.repository.cart_repository import CartRepository
 from app.repository.product_repository import ProductRepository
 from app.repository.promotion_repository import PromotionRepository
 from app.repository.user_repository import UserRepository
 from app.services.auth_service import AuthService
 from app.services.catalog_service import CatalogService
+from app.services.cart_service import CartService
 from app.services.promotion_service import PromotionService
 from app.services.storage_service import StorageService
 from app.services.user_service import UserService
@@ -21,6 +23,7 @@ class Container(containers.DeclarativeContainer):
             "app.rag.router",
             "app.api.v1.endpoints.auth",
             "app.api.v1.endpoints.category",
+            "app.api.v1.endpoints.cart",
             "app.api.v1.endpoints.product",
             "app.api.v1.endpoints.promotion",
             "app.api.v1.endpoints.user",
@@ -34,6 +37,12 @@ class Container(containers.DeclarativeContainer):
     rag_service = providers.Factory(RagService, repository=rag_repository)
     category_repository = providers.Factory(CategoryRepository, session_factory=db.provided.session)
     product_repository = providers.Factory(ProductRepository, session_factory=db.provided.session)
+    cart_repository = providers.Factory(CartRepository)
+    cart_service = providers.Factory(
+        CartService,
+        repository=cart_repository,
+        session_factory=db.provided.session,
+    )
     catalog_service = providers.Factory(
         CatalogService,
         category_repository=category_repository,

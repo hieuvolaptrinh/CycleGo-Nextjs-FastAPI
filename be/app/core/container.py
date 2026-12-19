@@ -5,10 +5,16 @@ from app.core.database import Database
 from app.rag.repository import RagRepository
 from app.rag.service import RagService
 from app.repository.category_repository import CategoryRepository
+from app.repository.cart_repository import CartRepository
+from app.repository.order_repository import OrderRepository
 from app.repository.product_repository import ProductRepository
+from app.repository.promotion_repository import PromotionRepository
 from app.repository.user_repository import UserRepository
 from app.services.auth_service import AuthService
 from app.services.catalog_service import CatalogService
+from app.services.cart_service import CartService
+from app.services.order_service import OrderSnapshotService
+from app.services.promotion_service import PromotionService
 from app.services.storage_service import StorageService
 from app.services.user_service import UserService
 
@@ -19,7 +25,9 @@ class Container(containers.DeclarativeContainer):
             "app.rag.router",
             "app.api.v1.endpoints.auth",
             "app.api.v1.endpoints.category",
+            "app.api.v1.endpoints.cart",
             "app.api.v1.endpoints.product",
+            "app.api.v1.endpoints.promotion",
             "app.api.v1.endpoints.user",
             "app.api.v2.endpoints.auth",
             "app.core.dependencies",
@@ -30,11 +38,28 @@ class Container(containers.DeclarativeContainer):
     rag_repository = providers.Factory(RagRepository, session_factory=db.provided.session)
     rag_service = providers.Factory(RagService, repository=rag_repository)
     category_repository = providers.Factory(CategoryRepository, session_factory=db.provided.session)
+    order_repository = providers.Factory(OrderRepository, session_factory=db.provided.session)
     product_repository = providers.Factory(ProductRepository, session_factory=db.provided.session)
+    cart_repository = providers.Factory(CartRepository)
+    cart_service = providers.Factory(
+        CartService,
+        repository=cart_repository,
+        session_factory=db.provided.session,
+    )
     catalog_service = providers.Factory(
         CatalogService,
         category_repository=category_repository,
         product_repository=product_repository,
+    )
+    order_snapshot_service = providers.Factory(
+        OrderSnapshotService, repository=order_repository
+    )
+
+    promotion_repository = providers.Factory(
+        PromotionRepository, session_factory=db.provided.session
+    )
+    promotion_service = providers.Factory(
+        PromotionService, repository=promotion_repository
     )
 
     user_repository = providers.Factory(

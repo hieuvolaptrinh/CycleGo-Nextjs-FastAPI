@@ -1,0 +1,180 @@
+from dataclasses import dataclass
+from datetime import datetime
+
+from app.core.exceptions_handler import ConflictError, NotFoundError, ValidationError
+from app.model.promotion import Promotion
+from app.model.product_variant import ProductVariant
+from app.repository.promotion_repository import PromotionRepository
+from app.schema.promotion_schema import (
+    PromotionAdminInfo,
+    PromotionAdminPage,
+    PromotionCreate,
+    PromotionPatch,
+    PromotionStatus,
+    PublicPromotion,
+    VariantPrice,
+    window_error,
+)
+
+BASIS_POINTS_DIVISOR = 10_000
+
+
+@dataclass(frozen=True)
+class PriceQuote:
+    original_price_minor: int
+    discount_minor: int
+    final_price_minor: int
+    promotion_id: int | None
+    promotion_name: str | None
+
+
+def discount_minor(unit_price_minor: int, discount_value: int) -> int:
+    return unit_price_minor * discount_value // BASIS_POINTS_DIVISOR
+
+
+def pick_best_sale(
+    unit_price_minor: int, promotions: list[Promotion]
+) -> tuple[Promotion, int] | None:
+    """Largest discount wins; on a tie the lower promotion id wins."""
+    best: tuple[Promotion, int] | None = None
+    for promotion in sorted(promotions, key=lambda p: p.id):
+        amount = discount_minor(unit_price_minor, promotion.discount_value)
+        if amount > 0 and (best is None or amount > best[1]):
+            best = (promotion, amount)
+    return best
+
+
+def promotion_status(promotion: Promotion, now: datetime) -> PromotionStatus:
+    if not promotion.is_active:
+        return "inactive"
+    if now < promotion.starts_at:
+        return "upcoming"
+    if now > promotion.ends_at:
+        return "expired"
+    return "active"
+
+
+def to_admin_info(
+    promotion: Promotion, product_ids: list[int], now: datetime
+) -> PromotionAdminInfo:
+    return PromotionAdminInfo(
+        id=promotion.id,
+        name=promotion.name,
+        discount_type=promotion.discount_type,
+        discount_value=promotion.discount_value,
+        starts_at=promotion.starts_at,
+        ends_at=promotion.ends_at,
+        is_active=promotion.is_active,
+        product_ids=product_ids,
+        status=promotion_status(promotion, now),
+    )
+
+
+class PromotionService:
+    def __init__(self, repository: PromotionRepository) -> None:
+        self.repository = repository
+
+    # Shared pricing entry point.
+    def sale_quote(self, variant: ProductVariant, now: datetime) -> PriceQuote:
+        price = variant.unit_price_minor
+        promotions = self.repository.active_sales_for_product(variant.product_id, now)
+        best = pick_best_sale(price, promotions)
+        if best is None:
+            return PriceQuote(price, 0, price, None, None)
+        promotion, amount = best
+        return PriceQuote(price, amount, price - amount, promotion.id, promotion.name)
+
+    def list_public_sales(self, now: datetime) -> list[PublicPromotion]:
+        promotions_by_variant: dict[int, tuple[ProductVariant, list[Promotion]]] = {}
+        promotion_by_id: dict[int, Promotion] = {}
+        for promotion, variant in self.repository.active_sale_variants(now):
+            promotion_by_id[promotion.id] = promotion
+            entry = promotions_by_variant.setdefault(variant.id, (variant, []))
+            entry[1].append(promotion)
+
+        grouped: dict[int, list[VariantPrice]] = {}
+        for variant, promotions in promotions_by_variant.values():
+            best = pick_best_sale(variant.unit_price_minor, promotions)
+            if best is None:
+                continue
+            promotion, amount = best
+            grouped.setdefault(promotion.id, []).append(
+                VariantPrice(
+                    product_id=variant.product_id,
+                    variant_id=variant.id,
+                    sku=variant.sku,
+                    original_price_minor=variant.unit_price_minor,
+                    discount_minor=amount,
+                    final_price_minor=variant.unit_price_minor - amount,
+                )
+            )
+
+        result = []
+        for promotion_id in sorted(grouped):
+            promotion = promotion_by_id[promotion_id]
+            result.append(
+                PublicPromotion(
+                    id=promotion.id,
+                    name=promotion.name,
+                    starts_at=promotion.starts_at,
+                    ends_at=promotion.ends_at,
+                    variants=grouped[promotion_id],
+                )
+            )
+        return result
+
+    def list_admin(self, page: int, page_size: int, now: datetime) -> PromotionAdminPage:
+        promotions, product_map, total = self.repository.list_admin(page, page_size)
+        items = [to_admin_info(p, product_map.get(p.id, []), now) for p in promotions]
+        return PromotionAdminPage(items=items, page=page, page_size=page_size, total=total)
+
+    def get_admin(self, promotion_id: int, now: datetime) -> PromotionAdminInfo:
+        found = self.repository.get(promotion_id)
+        if found is None:
+            raise NotFoundError(detail=f"Promotion {promotion_id} not found")
+        promotion, product_ids = found
+        return to_admin_info(promotion, product_ids, now)
+
+    def create(self, payload: PromotionCreate, now: datetime) -> PromotionAdminInfo:
+        self._ensure_products_exist(payload.product_ids)
+        values = payload.model_dump(exclude={"product_ids"})
+        promotion_id = self.repository.create(values, payload.product_ids)
+        return self.get_admin(promotion_id, now)
+
+    def update(self, promotion_id: int, patch: PromotionPatch, now: datetime) -> PromotionAdminInfo:
+        found = self.repository.get(promotion_id)
+        if found is None:
+            raise NotFoundError(detail=f"Promotion {promotion_id} not found")
+        current, _ = found
+        changes = patch.model_dump(exclude_unset=True, exclude_none=True)
+        product_ids = changes.pop("product_ids", None)
+
+        starts_at = changes.get("starts_at", current.starts_at)
+        ends_at = changes.get("ends_at", current.ends_at)
+        message = window_error(starts_at, ends_at)
+        if message:
+            raise ValidationError(
+                detail="Invalid request data",
+                errors=[{"field": "ends_at", "message": message}],
+            )
+        if product_ids is not None:
+            self._ensure_products_exist(product_ids)
+
+        self.repository.update(promotion_id, changes, product_ids)
+        return self.get_admin(promotion_id, now)
+
+    def delete(self, promotion_id: int) -> None:
+        if self.repository.get(promotion_id) is None:
+            raise NotFoundError(detail=f"Promotion {promotion_id} not found")
+        used = self.repository.count_order_discounts(promotion_id)
+        if used:
+            raise ConflictError(detail=f"Ưu đãi đã áp dụng cho {used} đơn, không thể xóa")
+        self.repository.delete(promotion_id)
+
+    def _ensure_products_exist(self, product_ids: list[int]) -> None:
+        missing = sorted(set(product_ids) - self.repository.existing_product_ids(product_ids))
+        if missing:
+            raise ValidationError(
+                detail="Invalid request data",
+                errors=[{"field": "product_ids", "message": f"Product not found: {missing}"}],
+            )

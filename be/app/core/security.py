@@ -7,7 +7,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import jwt
 
 from app.core.config import configs
-from app.core.exceptions_handler import AppError, AuthError
+from app.core.exceptions_handler import AppError, UnauthorizedError
 
 ALGORITHM = "HS256"
 
@@ -59,8 +59,10 @@ def decode_jwt(token: str) -> dict:
 
 
 class JWTBearer(HTTPBearer):
-    def __init__(self, auto_error: bool = True):
-        super(JWTBearer, self).__init__(auto_error=auto_error)
+    def __init__(self):
+        # Handle a missing credential ourselves so protected APIs consistently
+        # return 401 instead of HTTPBearer's default 403.
+        super(JWTBearer, self).__init__(auto_error=False)
 
     async def __call__(self, request: Request):
         credentials: HTTPAuthorizationCredentials = await super(
@@ -68,12 +70,12 @@ class JWTBearer(HTTPBearer):
         ).__call__(request)
         if credentials:
             if not credentials.scheme == "Bearer":
-                raise AuthError(detail="Invalid authentication scheme.")
+                raise UnauthorizedError(detail="Invalid authentication scheme.")
             if not self.verify_jwt(credentials.credentials):
-                raise AuthError(detail="Invalid token or expired token.")
+                raise UnauthorizedError(detail="Invalid token or expired token.")
             return credentials.credentials
         else:
-            raise AuthError(detail="Invalid authorization code.")
+            raise UnauthorizedError(detail="Authentication required")
 
     def verify_jwt(self, jwt_token: str) -> bool:
         is_token_valid: bool = False

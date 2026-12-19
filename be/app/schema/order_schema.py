@@ -1,0 +1,69 @@
+"""Internal contracts for persisting an immutable order snapshot (MC04)."""
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+
+MAX_IDENTIFIER = 2_147_483_647
+MAX_QUANTITY = 10_000
+MAX_MONEY_MINOR = 9_223_372_036_854_775_807
+
+
+class OrderSnapshotItemCreate(BaseModel):
+    """A selected SKU and its quantity; prices are always read from the database."""
+
+    variant_id: int = Field(gt=0, le=MAX_IDENTIFIER)
+    quantity: int = Field(gt=0, le=MAX_QUANTITY)
+
+
+class OrderSnapshotCreate(BaseModel):
+    """Trusted server-side input for MC04, before a Checkout HTTP endpoint exists."""
+
+    checkout_key: str = Field(min_length=1, max_length=128)
+    recipient_name: str = Field(min_length=1, max_length=160)
+    recipient_phone: str = Field(min_length=1, max_length=40)
+    shipping_address_text: str = Field(min_length=1, max_length=1_000)
+    discount_minor: int = Field(default=0, ge=0, le=MAX_MONEY_MINOR)
+    shipping_fee_minor: int = Field(default=0, ge=0, le=MAX_MONEY_MINOR)
+    items: list[OrderSnapshotItemCreate] = Field(min_length=1)
+
+    @field_validator(
+        "checkout_key", "recipient_name", "recipient_phone", "shipping_address_text", mode="before"
+    )
+    @classmethod
+    def strip_required_text(cls, value: str) -> str:
+        if not isinstance(value, str) or not (text := value.strip()):
+            raise ValueError("must not be blank")
+        return text
+
+    @model_validator(mode="after")
+    def require_unique_variants(self) -> "OrderSnapshotCreate":
+        variant_ids = [item.variant_id for item in self.items]
+        if len(set(variant_ids)) != len(variant_ids):
+            raise ValueError("items must not repeat a variant_id")
+        return self
+
+
+class OrderSnapshotItemResponse(BaseModel):
+    variant_id: int
+    sku_at_purchase: str
+    product_name_at_purchase: str
+    size_at_purchase: str | None
+    color_at_purchase: str | None
+    unit_price_minor: int
+    quantity: int
+    line_subtotal_minor: int
+
+
+class OrderSnapshotResponse(BaseModel):
+    id: int
+    order_code: str
+    status: str
+    currency: str
+    recipient_name: str
+    recipient_phone: str
+    shipping_address_text: str
+    subtotal_minor: int
+    discount_minor: int
+    shipping_fee_minor: int
+    total_minor: int
+    items: list[OrderSnapshotItemResponse]

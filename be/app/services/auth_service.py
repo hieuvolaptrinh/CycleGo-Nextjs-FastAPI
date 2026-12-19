@@ -1,9 +1,10 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
+from uuid import uuid4
 
 from fastapi import UploadFile
 
 from app.core.config import configs
-from app.core.exceptions_handler import AuthError
+from app.core.exceptions_handler import AppError, AuthError, DuplicatedError
 from app.core.security import create_access_token, get_password_hash, verify_password
 from app.model.user import User
 from app.repository.user_repository import UserRepository
@@ -13,6 +14,8 @@ from app.services.storage_service import StorageService
 
 def to_user_response(user: User) -> dict:
     return {
+        "role": user.role,
+        "full_name": user.full_name,
         "id": user.id,
         "created_at": user.created_at,
         "updated_at": user.updated_at,
@@ -52,9 +55,13 @@ class AuthService:
 
     def _create_auth_response(self, user: User) -> dict:
         token_lifespan = timedelta(minutes=configs.ACCESS_TOKEN_EXPIRE_MINUTES)
+        session_id = uuid4().hex
         access_token, expiration = create_access_token(
-            {"id": user.id, "email": user.email},
+            {"id": user.id, "email": user.email, "sid": session_id},
             token_lifespan,
+        )
+        self.user_repository.create_session(
+            session_id, user.id, datetime.strptime(expiration, configs.DATETIME_FORMAT)
         )
         return {
             "access_token": access_token,
@@ -63,7 +70,12 @@ class AuthService:
         }
 
     def sign_up(self, user_info: SignUp, logo_file: UploadFile | None = None) -> dict:
+        if not configs.SECRET_KEY:
+            raise AppError(503, "AUTH_NOT_CONFIGURED", "Authentication is not configured")
+        if self.user_repository.find_by_email(user_info.email):
+            raise DuplicatedError("Email is already registered")
         user_data = user_info.model_dump(exclude={"password"})
+        user_data["email"] = str(user_info.email).strip().lower()
         if logo_file:
             user_data["logo_img_url"] = self.storage_service.upload_image(
                 logo_file, "users/logos"
@@ -72,7 +84,10 @@ class AuthService:
             **user_data,
             password=get_password_hash(user_info.password),
         )
-        created_user = self.user_repository.create(user)
+        try:
+            created_user = self.user_repository.create(user)
+        except DuplicatedError:
+            raise DuplicatedError("Email is already registered") from None
         return self._create_auth_response(created_user)
 
     def update_profile(
@@ -90,3 +105,6 @@ class AuthService:
         updated_user = self.user_repository.update_profile(user_id, data=update_data)
 
         return to_user_response(updated_user)
+
+    def sign_out(self, session_id: str, user_id: int) -> None:
+        self.user_repository.revoke_session(session_id, user_id)

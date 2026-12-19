@@ -22,7 +22,7 @@ def get_current_user(
         token_data = Payload(**payload)
     except (JWTError, ValidationError):
         raise AuthError(detail="Could not validate credentials")
-    current_user: User = service.get_by_id(token_data.id)
+    current_user: User = service.get_session_user(token_data.sid, token_data.id)
     if not current_user:
         raise AuthError(detail="User not found")
     return current_user
@@ -32,6 +32,7 @@ def get_current_active_user(current_user: User = Depends(get_current_user)) -> U
     return current_user
 
 
+@inject
 def get_current_user_with_no_exception(
     token: str = Depends(JWTBearer()),
     service: UserService = Depends(Provide[Container.user_service]),
@@ -41,11 +42,13 @@ def get_current_user_with_no_exception(
         token_data = Payload(**payload)
     except (JWTError, ValidationError):
         return None
-    current_user: User = service.get_by_id(token_data.id)
+    current_user: User = service.get_session_user(token_data.sid, token_data.id)
     if not current_user:
         return None
     return current_user
 
 
 def get_current_super_user(current_user: User = Depends(get_current_user)) -> User:
-    raise AuthError("Super user role is not configured")
+    if current_user.role != "admin":
+        raise AuthError("Admin access required")
+    return current_user

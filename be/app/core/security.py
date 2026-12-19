@@ -7,7 +7,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import jwt
 
 from app.core.config import configs
-from app.core.exceptions_handler import AuthError
+from app.core.exceptions_handler import AppError, AuthError
 
 ALGORITHM = "HS256"
 
@@ -15,6 +15,8 @@ ALGORITHM = "HS256"
 def create_access_token(
     subject: dict, expires_delta: timedelta = None
 ) -> Tuple[str, str]:
+    if not configs.SECRET_KEY:
+        raise AppError(503, "AUTH_NOT_CONFIGURED", "Authentication is not configured")
     if expires_delta:
         expire = datetime.utcnow() + expires_delta
     else:
@@ -40,19 +42,19 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 def get_password_hash(password: str) -> str:
     password_bytes = password.encode("utf-8")
     if len(password_bytes) > 72:
-        raise ValueError("Password must not exceed 72 UTF-8 h")
+        raise ValueError("Password must not exceed 72 UTF-8 bytes")
     return bcrypt.hashpw(password_bytes, bcrypt.gensalt()).decode("utf-8")
 
 
 def decode_jwt(token: str) -> dict:
+    if not configs.SECRET_KEY:
+        return {}
     try:
-        decoded_token = jwt.decode(token, configs.SECRET_KEY, algorithms=ALGORITHM)
-        return (
-            decoded_token
-            if decoded_token["exp"] >= int(round(datetime.utcnow().timestamp()))
-            else None
+        return jwt.decode(
+            token, configs.SECRET_KEY, algorithms=ALGORITHM,
+            options={"require_exp": True},
         )
-    except Exception as e:
+    except (jwt.JWTError, ValueError, TypeError):
         return {}
 
 

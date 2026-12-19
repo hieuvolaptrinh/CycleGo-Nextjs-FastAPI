@@ -4,7 +4,8 @@ from dependency_injector.wiring import Provide
 from fastapi import APIRouter, Depends, File, UploadFile
 
 from app.core.container import Container
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, get_current_super_user
+from app.core.security import JWTBearer, decode_jwt
 from app.core.middleware import inject
 from app.model.user import User
 from app.schema.auth_schema import (
@@ -57,3 +58,19 @@ def update_me(
     return service.update_profile(
         user_id=current_user.id, user_info=user_info, logo_file=logo_file
     )
+
+
+@router.post("/sign-out")
+@inject
+def sign_out(
+    current_user: User = Depends(get_current_user),
+    token: str = Depends(JWTBearer()),
+    service: AuthService = Depends(Provide[Container.auth_service]),
+):
+    service.sign_out(decode_jwt(token)["sid"], current_user.id)
+    return {"signed_out": True}
+
+
+@router.get("/admin/me", response_model=UserResponse)
+def get_admin_me(current_user: User = Depends(get_current_super_user)):
+    return to_user_response(current_user)

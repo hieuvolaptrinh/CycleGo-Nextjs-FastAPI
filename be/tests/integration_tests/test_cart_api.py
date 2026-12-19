@@ -1,0 +1,222 @@
+import pytest
+
+from app.core.config import configs
+from app.core.security import create_access_token
+from app.main import db
+from app.model.category import Category
+from app.model.inventory import Inventory
+from app.model.product import Product
+from app.model.product_image import ProductImage
+from app.model.product_variant import ProductVariant
+from app.model.user import User
+
+
+@pytest.fixture
+def cart_seed(client, monkeypatch):
+    monkeypatch.setattr(configs, "SECRET_KEY", "cart-api-test-secret")
+    with db.session() as session:
+        buyer = User(email="cart-buyer@example.com", password="test-password")
+        other_buyer = User(email="other-buyer@example.com", password="test-password")
+        category = Category(name="Bikes", slug="bikes")
+        session.add_all([buyer, other_buyer, category])
+        session.flush()
+
+        bike = Product(
+            category_id=category.id,
+            name="Trail X1",
+            slug="trail-x1",
+            product_type="bicycle",
+        )
+        helmet = Product(
+            category_id=category.id,
+            name="CycleGo Helmet",
+            slug="cyclego-helmet",
+            product_type="accessory",
+        )
+        session.add_all([bike, helmet])
+        session.flush()
+
+        in_stock = ProductVariant(
+            product_id=bike.id,
+            sku="DEMO-X1-M-BLACK",
+            size="M",
+            color="Black",
+            unit_price_minor=12_000_000,
+        )
+        accessory = ProductVariant(
+            product_id=helmet.id,
+            sku="DEMO-HELMET-ONE-BLACK",
+            size="One size",
+            color="Black",
+            unit_price_minor=500_000,
+        )
+        sold_out = ProductVariant(
+            product_id=bike.id,
+            sku="DEMO-X1-L-RED",
+            size="L",
+            color="Red",
+            unit_price_minor=12_000_000,
+        )
+        session.add_all([in_stock, accessory, sold_out])
+        session.flush()
+        session.add_all(
+            [
+                Inventory(variant_id=in_stock.id, on_hand=2, reserved=0),
+                Inventory(variant_id=accessory.id, on_hand=10, reserved=2),
+                Inventory(variant_id=sold_out.id, on_hand=0, reserved=0),
+                ProductImage(product_id=bike.id, variant_id=in_stock.id, url="https://example.test/x1.jpg"),
+            ]
+        )
+        buyer_id, buyer_email = buyer.id, buyer.email
+        other_buyer_id, other_buyer_email = other_buyer.id, other_buyer.email
+        in_stock_id, accessory_id, sold_out_id = (
+            in_stock.id,
+            accessory.id,
+            sold_out.id,
+        )
+        session.commit()
+
+    token, _ = create_access_token({"id": buyer_id, "email": buyer_email})
+    other_token, _ = create_access_token(
+        {"id": other_buyer_id, "email": other_buyer_email}
+    )
+    return {
+        "headers": {"Authorization": f"Bearer {token}"},
+        "other_headers": {"Authorization": f"Bearer {other_token}"},
+        "in_stock_id": in_stock_id,
+        "accessory_id": accessory_id,
+        "sold_out_id": sold_out_id,
+    }
+
+
+def cart_data(response):
+    return response.json()["data"]
+
+
+def test_add_new_item_creates_row(client, cart_seed):
+    response = client.post(
+        "/api/v1/cart/items",
+        headers=cart_seed["headers"],
+        json={"variant_id": cart_seed["in_stock_id"], "quantity": 1},
+    )
+
+    assert response.status_code == 201
+    cart = cart_data(response)
+    assert cart["subtotal_minor"] == 12_000_000
+    assert cart["items"] == [
+        {
+            "id": cart["items"][0]["id"],
+            "variant_id": cart_seed["in_stock_id"],
+            "sku": "DEMO-X1-M-BLACK",
+            "product_name": "Trail X1",
+            "size": "M",
+            "color": "Black",
+            "image_url": "https://example.test/x1.jpg",
+            "unit_price_minor": 12_000_000,
+            "available_quantity": 2,
+            "quantity": 1,
+            "line_subtotal_minor": 12_000_000,
+        }
+    ]
+
+
+def test_same_sku_merges(client, cart_seed):
+    payload = {"variant_id": cart_seed["in_stock_id"], "quantity": 1}
+    client.post("/api/v1/cart/items", headers=cart_seed["headers"], json=payload)
+    response = client.post(
+        "/api/v1/cart/items",
+        headers=cart_seed["headers"],
+        json={**payload, "quantity": 2},
+    )
+
+    assert response.status_code == 201
+    cart = cart_data(response)
+    assert len(cart["items"]) == 1
+    assert cart["items"][0]["quantity"] == 3
+    # The cart is not inventory reservation; checkout makes the final stock check.
+    assert cart["items"][0]["available_quantity"] == 2
+    assert cart["subtotal_minor"] == 36_000_000
+
+
+def test_different_sku_splits(client, cart_seed):
+    client.post(
+        "/api/v1/cart/items",
+        headers=cart_seed["headers"],
+        json={"variant_id": cart_seed["in_stock_id"], "quantity": 1},
+    )
+    response = client.post(
+        "/api/v1/cart/items",
+        headers=cart_seed["headers"],
+        json={"variant_id": cart_seed["accessory_id"], "quantity": 2},
+    )
+
+    assert response.status_code == 201
+    cart = cart_data(response)
+    assert {item["variant_id"] for item in cart["items"]} == {
+        cart_seed["in_stock_id"],
+        cart_seed["accessory_id"],
+    }
+    assert cart["subtotal_minor"] == 13_000_000
+
+
+def test_patch_updates_subtotal(client, cart_seed):
+    added = client.post(
+        "/api/v1/cart/items",
+        headers=cart_seed["headers"],
+        json={"variant_id": cart_seed["in_stock_id"], "quantity": 1},
+    )
+    item_id = cart_data(added)["items"][0]["id"]
+
+    response = client.patch(
+        f"/api/v1/cart/items/{item_id}",
+        headers=cart_seed["headers"],
+        json={"quantity": 4},
+    )
+
+    assert response.status_code == 200
+    cart = cart_data(response)
+    assert cart["items"][0]["quantity"] == 4
+    assert cart["subtotal_minor"] == 48_000_000
+
+
+def test_delete_removes_row(client, cart_seed):
+    added = client.post(
+        "/api/v1/cart/items",
+        headers=cart_seed["headers"],
+        json={"variant_id": cart_seed["in_stock_id"], "quantity": 1},
+    )
+    item_id = cart_data(added)["items"][0]["id"]
+
+    response = client.delete(
+        f"/api/v1/cart/items/{item_id}", headers=cart_seed["headers"]
+    )
+
+    assert response.status_code == 204
+    cart = client.get("/api/v1/cart", headers=cart_seed["headers"])
+    assert cart.status_code == 200
+    assert cart_data(cart)["items"] == []
+    assert cart_data(cart)["subtotal_minor"] == 0
+
+
+def test_out_of_stock_rejected(client, cart_seed):
+    response = client.post(
+        "/api/v1/cart/items",
+        headers=cart_seed["headers"],
+        json={"variant_id": cart_seed["sold_out_id"], "quantity": 1},
+    )
+
+    assert response.status_code == 409
+    cart = client.get("/api/v1/cart", headers=cart_seed["headers"])
+    assert cart.status_code == 200
+    assert cart_data(cart) == {"id": None, "items": [], "subtotal_minor": 0}
+
+
+def test_requires_auth(client, cart_seed):
+    assert client.get("/api/v1/cart").status_code == 401
+    assert (
+        client.post(
+            "/api/v1/cart/items",
+            json={"variant_id": cart_seed["in_stock_id"], "quantity": 1},
+        ).status_code
+        == 401
+    )

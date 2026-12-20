@@ -1,139 +1,52 @@
+# Match the database-only project so an existing PostgreSQL volume is reused.
+name: cyclego-database
+
 services:
-  # Backend Service
+  postgres:
+    extends:
+      file: be/database/docker-compose.yml
+      service: postgres
+    command: ["postgres", "-p", "1543"]
+    environment:
+      PGPORT: "1543"
+    ports: !override
+      - "127.0.0.1:1543:1543"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+
   backend:
     build:
-      context: ./BE
-      dockerfile: Dockerfile
-    container_name: smartpos-backend
-    restart: unless-stopped
+      context: ./be
     env_file:
-      - ./.env
+      - ./be/.env
     environment:
-      - NODE_ENV=production
-      - APP_HOST=0.0.0.0
-      - APP_PORT=8081
-      - CLIENT_URL=${CLIENT_URL:-https://smartpos.vndtech.vn}
-    ports:
-      - "8081:8081"
-    expose:
-      - "8081"
-    volumes:
-      - backend-logs:/app/logs
-    networks:
-      - smartpos-network
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "node",
-          "-e",
-          "require('http').get('http://localhost:8081/v1/status', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})",
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-    deploy:
-      resources:
-        limits:
-          cpus: "1"
-          memory: 512M
-        reservations:
-          cpus: "0.5"
-          memory: 256M
-
-  # Frontend Service
-  frontend:
-    build:
-      context: ./FE
-      dockerfile: Dockerfile
-      args:
-        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://api-smartpos.vndtech.vn/v1}
-        - NEXT_PUBLIC_SOCKET_URL=${NEXT_PUBLIC_SOCKET_URL:-https://api-smartpos.vndtech.vn}
-        - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-https://smartpos.vndtech.vn}
-    container_name: smartpos-frontend
-    restart: unless-stopped
-    environment:
-      - NODE_ENV=production
-      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://api-smartpos.vndtech.vn/v1}
-      - NEXT_PUBLIC_SOCKET_URL=${NEXT_PUBLIC_SOCKET_URL:-https://api-smartpos.vndtech.vn}
-      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-https://smartpos.vndtech.vn}
-    ports:
-      - "3000:3000"
-    expose:
-      - "3000"
-    networks:
-      - smartpos-network
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "--quiet",
-          "--tries=1",
-          "--spider",
-          "http://localhost:3000",
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
+      DB_HOST: postgres
+      DB_PORT: "1543"
+      DB_NAME: ${DB_NAME:-ai-invoice}
+      DB_USER: ${DB_USER:-root}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in be/.env}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in be/.env}
+      FORWARDED_ALLOW_IPS: "*"
     depends_on:
-      - backend
-    deploy:
-      resources:
-        limits:
-          cpus: "1"
-          memory: 512M
-        reservations:
-          cpus: "0.5"
-          memory: 256M
-
-  # Optional dedicated proxy. Production uses the separate nginx-proxy stack.
-  nginx:
-    profiles: [standalone-proxy]
-    image: nginx:alpine
-    container_name: smartpos-nginx
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - /etc/letsencrypt:/etc/letsencrypt:ro
-      - /var/www/certbot:/var/www/certbot:ro
-      - nginx-logs:/var/log/nginx
     networks:
-      - smartpos-network
-    depends_on:
-      - backend
-      - frontend
+      default:
+      cyclego-proxy:
+        aliases:
+          - cyclego-backend
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "--quiet",
-          "--tries=1",
-          "--spider",
-          "http://localhost:80/health",
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-    deploy:
-      resources:
-        limits:
-          cpus: "0.5"
-          memory: 256M
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:1888/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
 
 volumes:
-  backend-logs:
-    driver: local
-  nginx-logs:
-    driver: local
+  postgres_data:
 
 networks:
-  smartpos-network:
-    name: smartpos-network
+  cyclego-proxy:
     external: true
+    name: ${CYCLEGO_PROXY_NETWORK:-cyclego-proxy}

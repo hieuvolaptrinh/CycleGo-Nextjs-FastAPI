@@ -14,8 +14,8 @@ from app.repository.user_repository import UserRepository
 from app.services.auth_service import AuthService
 from app.services.catalog_service import CatalogService
 from app.services.cart_service import CartService
-from app.services.order_service import OrderSnapshotService
 from app.services.payment_service import PaymentService
+from app.services.order_service import OrderSnapshotService, OrderStatusService
 from app.services.promotion_service import PromotionService
 from app.services.storage_service import StorageService
 from app.services.user_service import UserService
@@ -29,6 +29,7 @@ class Container(containers.DeclarativeContainer):
             "app.api.v1.endpoints.category",
             "app.api.v1.endpoints.cart",
             "app.api.v1.endpoints.payment",
+            "app.api.v1.endpoints.order",
             "app.api.v1.endpoints.product",
             "app.api.v1.endpoints.promotion",
             "app.api.v1.endpoints.user",
@@ -60,6 +61,9 @@ class Container(containers.DeclarativeContainer):
     )
     order_snapshot_service = providers.Factory(
         OrderSnapshotService, repository=order_repository
+    )
+    order_status_service = providers.Factory(
+        OrderStatusService, repository=order_repository
     )
 
     promotion_repository = providers.Factory(

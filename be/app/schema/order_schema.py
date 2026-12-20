@@ -1,4 +1,7 @@
-"""Internal contracts for persisting an immutable order snapshot (MC04)."""
+"""Contracts for immutable order snapshots and admin lifecycle updates."""
+
+from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -67,3 +70,18 @@ class OrderSnapshotResponse(BaseModel):
     shipping_fee_minor: int
     total_minor: int
     items: list[OrderSnapshotItemResponse]
+
+
+AdminOrderStatus = Literal["processing", "shipping", "completed"]
+
+
+class OrderStatusUpdate(BaseModel):
+    """An admin may request only the next fulfilment status."""
+
+    status: AdminOrderStatus
+
+
+class OrderStatusResponse(BaseModel):
+    order_code: str
+    status: str
+    completed_at: datetime | None

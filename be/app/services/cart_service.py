@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.model.cart_item import CartItem
 from app.repository.cart_repository import CartRepository, VariantStock
+from app.repository.inventory_repository import InventoryRepository
 from app.schema.cart_schema import CartInfo
 
 
@@ -23,6 +24,21 @@ class VariantOutOfStock(Exception):
 
 
 class CartService:
+    @staticmethod
+    def clear_purchased(session: Session, user_id: int, order_id: int) -> None:
+        """Run only after a new capture, in the payment transaction."""
+        cart = CartRepository.find_active_cart(session, user_id, lock=True)
+        if cart is None:
+            return
+        for variant_id, quantity in InventoryRepository(session).order_quantities(order_id).items():
+            item = CartRepository.find_item_by_variant(session, cart.id, variant_id, lock=True)
+            if item is None:
+                continue
+            if item.quantity <= quantity:
+                session.delete(item)
+            else:
+                item.quantity -= quantity
+
     def __init__(
         self,
         repository: CartRepository,

@@ -10,3 +10,7 @@ class CheckoutSessionCreate(BaseModel):
 class CheckoutSessionResponse(BaseModel):
     session_id: str
     url: str
+
+
+class WebhookResponse(BaseModel):
+    received: bool = True

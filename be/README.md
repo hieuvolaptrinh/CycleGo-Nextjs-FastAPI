@@ -1,6 +1,6 @@
 # CycleGo Backend
 
-FastAPI phục vụ API của CycleGo. Code dùng SQLModel và PostgreSQL, với Alembic quản lý schema. Phần đang phục vụ cửa hàng là API đọc danh mục và sản phẩm. Giữ, chốt và trả tồn kho đã có service nội bộ. Giỏ hàng, tạo đơn Checkout, Stripe và khuyến mãi hiện có schema/model để triển khai tiếp. Router của các luồng này chưa được đăng ký.
+FastAPI phục vụ API của CycleGo. Code dùng SQLModel và PostgreSQL, với Alembic quản lý schema. Xem các router đã đăng ký trong [API v1](app/api/v1/routes.py) và hợp đồng hiện hành tại `/api/openapi.json`.
 
 ## Chuẩn triển khai backend
 
@@ -69,6 +69,29 @@ $bePython = ".\.venv\Scripts\python.exe"
 Trên shell POSIX, dùng `test -f .env || cp .env.example .env`, tạo môi trường bằng `python3.11 -m venv .venv` và dùng `.venv/bin/python` thay cho `& $bePython` trong các lệnh trên. Các lệnh Docker Compose dùng cùng tham số.
 
 PostgreSQL local dùng cổng mặc định `15432`. Nếu cổng API `8888` đã được dùng, chọn cổng khác khi chạy Uvicorn và cập nhật URL kiểm tra. Tính năng upload logo cần MinIO, khởi động bằng `docker compose --env-file .env -f database/docker-compose.yml up -d minio`.
+
+## MH03 · Webhook Stripe test
+
+1. Cấu hình [Checkout MH02](README-MH02.md) và đặt `STRIPE_WEBHOOK_SECRET` trong
+   `be/.env` theo đúng endpoint test. Khởi động lại backend. Không ghi khóa vào Git.
+2. Chuyển tiếp `checkout.session.completed` và `payment_intent.succeeded` đến
+   `POST /api/v1/payments/stripe/webhook`. Giữ nguyên nội dung yêu cầu và header
+   `Stripe-Signature`. Endpoint không cần JWT. Nếu PaymentIntent đến trước, khóa API test
+   cần có quyền đọc Checkout Sessions để xác định phiên tương ứng.
+3. Dùng đơn có giữ hàng còn hiệu lực. Webhook đối chiếu mã đơn, số tiền VND và phiên
+   trước khi chốt kho, trừ số lượng đã mua khỏi giỏ và đổi trạng thái sang `PAID`.
+   Trang chuyển hướng thành công không xác nhận thanh toán.
+
+HTTP 200 xác nhận đã nhận sự kiện. Tra `payment_events` theo `external_event_id` để
+phân biệt `processed` (đã chốt), `already_processed` (đã chốt qua sự kiện khác),
+`ignored` (ngoài phạm vi) và `needs_review` (cần đối soát, kể cả giữ hàng hết hạn).
+Gửi lại cùng ID không tạo thêm bản ghi. Chữ ký sai trả 400, thiếu cấu hình trả 503.
+Lỗi xử lý trả 500 và hoàn tác cả giao dịch để Stripe có thể gửi lại.
+
+Từ `be/`, dùng PostgreSQL local riêng với `DB_NAME=cyclego_test` theo
+[hướng dẫn kiểm thử MH02](README-MH02.md). Chạy
+`python -m pytest --noconftest -q tests/integration_tests/test_payment_webhook.py`.
+Các ca này ký nội dung tại chỗ và giả lập truy vấn Stripe, không cần khóa thật.
 
 ## RAG Playground
 

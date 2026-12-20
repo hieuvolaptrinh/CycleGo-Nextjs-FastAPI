@@ -32,9 +32,6 @@ class Configs(BaseSettings):
         60 * 24 * 180  # 60 minutes * 24 hours * 180 days = 30 days
     )
 
-    # CORS
-    BACKEND_CORS_ORIGINS: list[str] = ["*"]
-
     # database
     DB: str = os.getenv("DB", "postgresql")
     DB_HOST: str = os.getenv("DB_HOST", "localhost")

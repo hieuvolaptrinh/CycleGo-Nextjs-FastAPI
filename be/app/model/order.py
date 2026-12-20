@@ -10,6 +10,15 @@ class Order(ShopRecord, table=True):
     __tablename__ = "orders"
     __table_args__ = (
         UniqueConstraint("user_id", "checkout_key", name="uq_orders_checkout_key"),
+        CheckConstraint("currency = 'VND'", name="ck_orders_currency"),
+        CheckConstraint(
+            "status IN ('PENDING_PAYMENT', 'PAID', 'PROCESSING', 'SHIPPING', 'COMPLETED', 'CANCELLED')",
+            name="ck_orders_status",
+        ),
+        CheckConstraint(
+            "payment_status IN ('UNPAID', 'PAID', 'FAILED', 'EXPIRED', 'REFUNDED')",
+            name="ck_orders_payment_status",
+        ),
         CheckConstraint(
             "subtotal_minor >= 0 AND discount_minor BETWEEN 0 AND subtotal_minor "
             "AND shipping_fee_minor >= 0 "
@@ -23,6 +32,7 @@ class Order(ShopRecord, table=True):
     checkout_key: str
     checkout_fingerprint: str
     status: str
+    payment_status: str = Field(default="UNPAID", sa_column_kwargs={"server_default": "UNPAID"})
     created_at: datetime | None = Field(
         default=None,
         nullable=False,

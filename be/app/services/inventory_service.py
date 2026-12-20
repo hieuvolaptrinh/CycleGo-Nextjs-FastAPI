@@ -11,7 +11,7 @@ HELD = "held"
 CAPTURED = "captured"
 RELEASED = "released"
 EXPIRED = "expired"
-PENDING_PAYMENT = "pending_payment"
+PENDING_PAYMENT = "PENDING_PAYMENT"
 DEFAULT_HOLD_DURATION = timedelta(minutes=15)
 
 

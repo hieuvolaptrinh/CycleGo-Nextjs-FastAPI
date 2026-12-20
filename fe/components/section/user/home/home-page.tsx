@@ -10,58 +10,57 @@ const bikesHref = "/products?type=bike";
 const componentsHref = "/products?type=part";
 
 const gravel = {
-  name: "Gravel bikes",
+  name: "Xe gravel",
   image: "/images/cyclego/gravel.webp",
   href: `${bikesHref}&category=Gravel`,
 };
 
 const categories = [
   gravel,
-  { name: "Road bikes", image: "/images/cyclego/road.webp", href: `${bikesHref}&category=Road` },
+  { name: "Xe đường trường", image: "/images/cyclego/road.webp", href: `${bikesHref}&category=Road` },
   {
-    name: "Mountain bikes",
+    name: "Xe địa hình",
     image: "/images/cyclego/trail.webp",
     href: `${bikesHref}&category=Mountain`,
   },
-  { name: "Components", image: "/images/cyclego/parts.webp", href: componentsHref },
 ];
 
 const homeLinks = [
   {
-    title: "Current deals",
-    description: "See the latest offers on bikes and components.",
+    title: "Khuyến mãi",
+    description: "Xem các ưu đãi hiện có cho xe đạp và phụ kiện.",
     href: "/promotions",
-    label: "View deals",
+    label: "Xem ưu đãi",
     icon: Tag,
   },
   {
-    title: "Need a hand?",
-    description: "Find help with bike sizing, part compatibility, and orders.",
+    title: "Hỗ trợ khách hàng",
+    description: "Tìm hướng dẫn chọn cỡ xe, chọn linh kiện và tra cứu đơn hàng.",
     href: "/support",
-    label: "Get support",
+    label: "Xem hướng dẫn",
     icon: CircleHelp,
   },
 ];
 
 export function HomePage() {
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-12 px-4 pt-4 pb-14 sm:space-y-16 sm:px-6 sm:pt-6 sm:pb-18 lg:space-y-20 lg:px-8">
+    <main lang="vi" className="mx-auto w-full max-w-7xl space-y-12 px-4 pt-4 pb-14 sm:space-y-16 sm:px-6 sm:pt-6 sm:pb-18 lg:space-y-20 lg:px-8">
       <HomeHero />
       <Categories />
-      <FeaturedProducts type="bike" title="Featured bikes" browseLabel="Shop all bikes" />
-      <GravelFeature />
       <FeaturedProducts
         type="part"
-        title="Featured components"
-        browseLabel="Shop all components"
+        title="Mua phụ kiện và linh kiện"
+        browseLabel="Xem tất cả phụ kiện"
       />
+      <FeaturedProducts type="bike" title="Xe đạp nổi bật" browseLabel="Xem tất cả xe" />
+      <GravelFeature />
       <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">
         {homeLinks.map(({ title, description, href, label, icon: Icon }) => (
           <section
             key={href}
-            className="flex flex-col items-start gap-4 rounded-2xl border border-emerald-100 bg-emerald-50 px-5 py-6 sm:flex-row sm:px-6"
+            className="flex flex-col items-start gap-4 rounded-md border border-slate-200 bg-slate-50 px-5 py-6 sm:flex-row sm:px-6"
           >
-            <div className="grid size-11 shrink-0 place-items-center rounded-xl border border-emerald-100 bg-white text-emerald-800">
+            <div className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-[#173350]">
               <Icon aria-hidden="true" className="size-5" />
             </div>
             <div>
@@ -69,7 +68,7 @@ export function HomePage() {
               <p className="mt-1 text-sm leading-6 text-zinc-600">{description}</p>
               <Link
                 href={href}
-                className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-semibold text-emerald-800 hover:underline"
+                className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-semibold text-[#173350] hover:underline"
               >
                 {label} <ArrowRight aria-hidden="true" className="size-4" />
               </Link>
@@ -85,21 +84,21 @@ function Categories() {
   return (
     <section aria-labelledby="category-title">
       <h2 id="category-title" className="text-3xl font-bold tracking-tight sm:text-4xl">
-        Shop by category
+        Mua sắm theo dòng xe đạp
       </h2>
-      <ul className="mt-5 grid grid-cols-2 gap-3 sm:mt-6 sm:gap-4 lg:grid-cols-4 lg:gap-5">
+      <ul className="mt-5 grid grid-cols-1 gap-3 sm:mt-6 sm:grid-cols-3 sm:gap-4 lg:gap-5">
         {categories.map(({ name, image, href }) => (
           <li key={name}>
             <Link
               href={href}
-              className="group block overflow-hidden rounded-2xl border border-zinc-200 bg-white hover:border-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              className="group block overflow-hidden rounded-md border border-zinc-200 bg-white hover:border-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
-              <div className="relative aspect-[3/2] overflow-hidden bg-emerald-50">
+              <div className="relative aspect-[3/2] overflow-hidden bg-slate-50">
                 <Image
                   src={image}
                   alt=""
                   fill
-                  sizes="(min-width: 1280px) 290px, (min-width: 1024px) 25vw, 50vw"
+                  sizes="(min-width: 1280px) 389px, (min-width: 640px) 33vw, 100vw"
                   className="object-cover"
                 />
               </div>
@@ -107,7 +106,7 @@ function Categories() {
                 <span className="text-sm leading-tight font-semibold sm:text-base">{name}</span>
                 <ArrowUpRight
                   aria-hidden="true"
-                  className="size-4 shrink-0 text-emerald-800 group-hover:text-emerald-600"
+                  className="size-4 shrink-0 text-[#173350] group-hover:text-emerald-600"
                 />
               </div>
             </Link>
@@ -140,7 +139,7 @@ function FeaturedProducts({
         </h2>
         <Link
           href={type === "bike" ? bikesHref : componentsHref}
-          className="inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-semibold text-emerald-800 hover:underline"
+          className="inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-semibold text-[#173350] hover:underline"
         >
           {browseLabel} <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
@@ -150,7 +149,7 @@ function FeaturedProducts({
           <li key={product.slug}>
             <Link
               href={`/products/${product.slug}`}
-              className="group flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white hover:border-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              className="group flex h-full flex-col overflow-hidden rounded-md border border-zinc-200 bg-white hover:border-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
               <div className="relative aspect-[3/2] overflow-hidden bg-zinc-100">
                 <Image
@@ -165,14 +164,14 @@ function FeaturedProducts({
                 <p className="text-xs font-semibold tracking-wide text-zinc-600 uppercase">
                   {product.brand}
                 </p>
-                <h3 className="mt-1 text-lg leading-6 font-bold tracking-tight group-hover:text-emerald-800">
+                <h3 className="mt-1 text-lg leading-6 font-bold tracking-tight group-hover:text-[#173350]">
                   {product.name}
                 </h3>
                 <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-                  <span className="font-semibold text-emerald-800 tabular-nums">
+                  <span className="font-semibold text-[#173350] tabular-nums">
                     {formatPrice(product.price)}
                   </span>
-                  <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-emerald-800" />
+                  <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-[#173350]" />
                 </div>
               </div>
             </Link>
@@ -187,7 +186,7 @@ function GravelFeature() {
   return (
     <section
       aria-labelledby="gravel-feature-title"
-      className="grid overflow-hidden rounded-2xl border border-emerald-100 bg-emerald-50 sm:rounded-3xl md:grid-cols-2"
+      className="grid overflow-hidden rounded-md border border-slate-200 bg-slate-50  md:grid-cols-2"
     >
       <GravelFeatureImage src={gravel.image} />
       <div className="flex flex-col items-start justify-center p-6 sm:p-9 lg:p-13">
@@ -195,17 +194,16 @@ function GravelFeature() {
           id="gravel-feature-title"
           className="text-3xl font-bold tracking-tight text-emerald-950 lg:text-5xl"
         >
-          Take the gravel route
+          Khám phá dòng xe gravel
         </h2>
         <p className="mt-3 max-w-[42ch] leading-7 text-zinc-700">
-          Wider tires and a steadier riding position make gravel bikes a good choice for mixed
-          days on pavement and dirt.
+          Lốp rộng và tư thế lái ổn định giúp bạn chuyển từ đường nhựa sang đường sỏi trên cùng một chiếc xe.
         </p>
         <Link
           href={gravel.href}
           className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-lg border border-emerald-200 bg-white px-4 text-sm font-semibold text-emerald-900 hover:bg-emerald-100"
         >
-          Explore gravel bikes <ArrowRight aria-hidden="true" className="size-4" />
+          Xem xe gravel <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
       </div>
     </section>

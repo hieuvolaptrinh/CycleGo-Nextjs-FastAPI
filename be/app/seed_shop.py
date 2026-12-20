@@ -1,6 +1,7 @@
 """Seed the CycleGo demo catalog with `python -m app.seed_shop`."""
 
 from base64 import b64encode
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import create_engine, select
@@ -13,6 +14,9 @@ from app.model.brand import Brand
 from app.model.category import Category
 from app.model.inventory import Inventory
 from app.model.product import Product
+from app.model.promotion import Promotion
+from app.model.promotion_product import PromotionProduct
+from app.model.vip_tier import VipTier
 from app.model.product_variant import ProductVariant
 
 
@@ -30,7 +34,78 @@ def insert_or_find(connection: Connection, table, key: str, **values) -> int:
     return connection.execute(select(table.c.id).where(key_column == values[key])).scalar_one()
 
 
-def seed_catalog(connection: Connection) -> None:
+def find_or_insert_promotion(connection: Connection, name: str, **values) -> int:
+    # promotions has no unique key besides id, so look up by name instead of ON CONFLICT.
+    table = Promotion.__table__
+    existing_id = connection.execute(
+        select(table.c.id).where(table.c.name == name)
+    ).scalar_one_or_none()
+    if existing_id is not None:
+        return existing_id
+    return connection.execute(
+        insert(table).values(name=name, **values).returning(table.c.id)
+    ).scalar_one()
+
+
+def seed_promotions(connection: Connection, bicycle_id: int, helmet_id: int) -> None:
+    starts_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    ends_at = datetime(2027, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
+
+    vip_tier_id = insert_or_find(
+        connection,
+        VipTier.__table__,
+        "code",
+        code="VIP1",
+        min_completed_spend_minor=10_000_000,
+    )
+
+    sale_id = find_or_insert_promotion(
+        connection,
+        "Sale 10% Trail X1",
+        kind="sale",
+        discount_type="percent",
+        discount_value=1000,
+        starts_at=starts_at,
+        ends_at=ends_at,
+        is_active=True,
+    )
+    combo_id = find_or_insert_promotion(
+        connection,
+        "Combo xe + mũ Trail",
+        kind="combo",
+        discount_type="fixed",
+        discount_value=200_000,
+        starts_at=starts_at,
+        ends_at=ends_at,
+        is_active=True,
+    )
+    find_or_insert_promotion(
+        connection,
+        "VIP1 giảm 5%",
+        kind="vip",
+        discount_type="percent",
+        discount_value=500,
+        vip_tier_id=vip_tier_id,
+        starts_at=starts_at,
+        ends_at=ends_at,
+        is_active=True,
+    )
+
+    # VIP has no promotion_products rows: it applies to the whole cart.
+    links = (
+        (sale_id, bicycle_id),
+        (combo_id, bicycle_id),
+        (combo_id, helmet_id),
+    )
+    for promotion_id, product_id in links:
+        connection.execute(
+            insert(PromotionProduct.__table__)
+            .values(promotion_id=promotion_id, product_id=product_id, min_quantity=1)
+            .on_conflict_do_nothing(index_elements=["promotion_id", "product_id"])
+        )
+
+
+def seed_catalog(connection: Connection) -> tuple[int, int]:
     # Keep the demo logo self-contained so it works without an external image host.
     logo = (
         '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="64">'
@@ -105,12 +180,14 @@ def seed_catalog(connection: Connection) -> None:
             .values(variant_id=variant_id, on_hand=on_hand)
             .on_conflict_do_nothing(index_elements=["variant_id"])
         )
+    return bicycle_id, helmet_id
 
 
 def main() -> None:
     engine = create_engine(configs.DATABASE_URI)
     with engine.begin() as connection:
-        seed_catalog(connection)
+        bicycle_id, helmet_id = seed_catalog(connection)
+        seed_promotions(connection, bicycle_id, helmet_id)
     print("CycleGo demo catalog is ready.")
 
 

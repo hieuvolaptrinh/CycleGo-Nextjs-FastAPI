@@ -9,3 +9,6 @@ class UserService(BaseService):
 
     def find_by_id(self, user_id: int):
         return self.user_repository.read_by_id(user_id)
+
+    def get_session_user(self, session_id: str, user_id: int):
+        return self.user_repository.find_session_user(session_id, user_id)

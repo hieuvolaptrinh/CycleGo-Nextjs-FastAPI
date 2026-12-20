@@ -94,3 +94,34 @@ Với dữ liệu seed mới, lọc `min_price=4550000&max_price=4650000` sẽ k
 - Khi dùng `pytest`, kiểm tra `DB_HOST` và đặt `DB_NAME` thành database test local riêng đã tạo sẵn, ví dụ `cyclego_test`. Thiết lập này chỉ dùng cho phiên chạy test. [tests/conftest.py](tests/conftest.py) có fixture drop và tạo lại bảng.
 
 [README dự án](../README.md) và [ERD](../docs/erd.mmd) ghi các quy tắc nghiệp vụ dự kiến cho Checkout, thanh toán và ưu đãi.
+
+## TK02 / TK03: backend authentication
+
+Configure a random `SECRET_KEY` in `be/.env` or the backend container environment.
+Run `python -m alembic upgrade head` before starting the updated API. Migration
+`c81d4a902e11` adds `auth_sessions`. Old tokens have no session ID: sign in again.
+
+| Endpoint | Input / behavior |
+| --- | --- |
+| `POST /api/v1/auth/sign-up` | Form: `email`, `password`, `phone_number`; optional `full_name` and logo. Returns 201 with token and user. Role defaults to `customer`. |
+| `POST /api/v1/auth/sign-in` | JSON: `email`, `password`. Returns token, expiry and user with `role`. |
+| `GET /api/v1/auth/me` | Requires `Authorization: Bearer <token>`. |
+| `POST /api/v1/auth/sign-out` | Revokes the bearer token's login session. Replaying it is rejected; other sessions remain valid. |
+| `GET /api/v1/auth/admin/me` | Requires a valid session and database role `admin`. Customer gets 403. |
+
+The existing `/api/v1/user/{user_id}` management routes use the same admin guard.
+Public signup and profile updates cannot assign roles. Admin accounts must be
+provisioned by a database administrator. V2 auth tokens use the same sessions and
+can be revoked through v1 sign-out; V2 sign-up keeps JSON input and HTTP 200.
+
+Duplicate local email returns 400 (`Email is already registered`); matching ignores
+case and surrounding whitespace. Incorrect credentials return 403 (`Incorrect email
+or password`). Invalid, expired and revoked tokens return 403. Missing credentials
+are rejected by HTTPBearer. Passwords require at least 6 characters and at most 72
+UTF-8 bytes and are stored as bcrypt hashes. Expired sessions are removed at login.
+
+Run `python -m pytest tests/integration_tests/test_auth_router.py` against a dedicated
+PostgreSQL database whose `DB_NAME` contains `test`. The fixture drops and recreates
+its tables. Checks cover duplicate email, wrong credentials, password validation,
+session revocation and isolation, guest access, admin permissions and role changes,
+and v2/OpenAPI contracts.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { clearAccessToken } from "@/lib/auth-session";
 import { products, type Product, type Variant } from "./catalog";
 import { getPromotionProgress } from "./promotions";
 
@@ -149,6 +150,7 @@ function signIn(profile: Profile) {
 }
 
 function signOut() {
+  clearAccessToken();
   update((state) => ({ ...state, profile: null }));
 }
 

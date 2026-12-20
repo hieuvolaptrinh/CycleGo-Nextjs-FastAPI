@@ -9,11 +9,11 @@ export function HomeHero() {
   return (
     <section
       aria-labelledby="home-title"
-      className="relative isolate flex min-h-[36rem] items-end overflow-hidden rounded-2xl bg-emerald-950 text-white sm:min-h-[40rem] sm:rounded-3xl lg:min-h-[35rem] lg:items-center"
+      className="relative isolate flex min-h-[25rem] items-end overflow-hidden bg-[#152c48] text-white sm:min-h-[27rem] lg:min-h-[29rem] lg:items-center"
     >
       <Image
         src="/images/cyclego/hero.webp"
-        alt="A pine-green gravel bike at a mountain overlook"
+        alt="Xe gravel trên cung đường núi"
         fill
         preload
         sizes="(min-width: 1280px) 1216px, 100vw"
@@ -32,27 +32,27 @@ export function HomeHero() {
         >
           <h1
             id="home-title"
-            className="text-[clamp(3.25rem,7vw,6rem)] leading-[0.93] font-bold tracking-[-0.075em]"
+            className="text-[clamp(2.4rem,5vw,4.5rem)] leading-[1.12] font-bold tracking-[-0.075em]"
           >
-            Find your
+            Đạp xa hơn.
             <br />
-            next ride.
+            Vượt mong đợi.
           </h1>
           <p className="mt-5 max-w-[34ch] text-base leading-7 text-white/95 sm:text-lg">
-            Road, gravel, and trail bikes, plus the components to make them yours.
+            Xe đạp thể thao và phụ kiện cho mọi cung đường.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Link
               href="/products?type=bike"
-              className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white outline-emerald-200 hover:bg-emerald-800 sm:px-5"
+              className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-orange-400 px-4 text-sm font-semibold text-slate-950 outline-orange-200 hover:bg-orange-300 sm:px-5"
             >
-              Shop bikes <ArrowRight aria-hidden="true" className="size-4" />
+              Khám phá xe đạp <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
             <Link
               href="/products?type=part"
               className="inline-flex min-h-12 items-center rounded-lg border border-white/65 bg-black/30 px-4 text-sm font-semibold text-white outline-emerald-200 hover:bg-white/20 sm:px-5"
             >
-              Shop components
+              Xem phụ kiện
             </Link>
           </div>
         </motion.div>

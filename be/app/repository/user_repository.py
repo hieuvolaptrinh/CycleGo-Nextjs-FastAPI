@@ -1,11 +1,14 @@
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 
+from datetime import datetime
+
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.exceptions_handler import NotFoundError
 from app.model.user import User
+from app.model.auth_session import AuthSession
 from app.repository.base_repository import BaseRepository
 
 
@@ -39,3 +42,24 @@ class UserRepository(BaseRepository):
             session.refresh(user)
 
             return user
+
+    def create_session(self, session_id: str, user_id: int, expires_at: datetime) -> None:
+        with self.session_factory() as session:
+            session.query(AuthSession).filter(AuthSession.expires_at <= datetime.utcnow()).delete()
+            session.add(AuthSession(id=session_id, user_id=user_id, expires_at=expires_at))
+            session.commit()
+
+    def find_session_user(self, session_id: str, user_id: int) -> User | None:
+        with self.session_factory() as session:
+            return session.query(User).join(AuthSession, AuthSession.user_id == User.id).filter(
+                AuthSession.id == session_id,
+                User.id == user_id,
+                AuthSession.expires_at > datetime.utcnow(),
+            ).first()
+
+    def revoke_session(self, session_id: str, user_id: int) -> None:
+        with self.session_factory() as session:
+            session.query(AuthSession).filter(
+                AuthSession.id == session_id, AuthSession.user_id == user_id,
+            ).delete()
+            session.commit()

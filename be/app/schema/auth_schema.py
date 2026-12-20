@@ -2,17 +2,27 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import Form
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, EmailStr, Field
+
+
+def validate_password(value: str) -> str:
+    if len(value.encode("utf-8")) > 72:
+        raise ValueError("Password must not exceed 72 UTF-8 bytes")
+    return value
+
+
+Password = Annotated[str, Field(min_length=6, max_length=72), AfterValidator(validate_password)]
 
 
 class SignIn(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=6, max_length=255)
+    password: Password
 
 
 class SignUp(BaseModel):
+    full_name: str | None = Field(default=None, max_length=100)
     email: EmailStr
-    password: str = Field(min_length=6, max_length=255)
+    password: Password
     phone_number: str = Field(min_length=1, max_length=30)
     address: str | None = None
     secondary_address: str | None = None
@@ -29,8 +39,9 @@ class SignUp(BaseModel):
     def as_form(
         cls,
         email: Annotated[EmailStr, Form()],
-        password: Annotated[str, Form(min_length=6, max_length=255)],
+        password: Annotated[Password, Form()],
         phone_number: Annotated[str, Form(min_length=1, max_length=30)],
+        full_name: Annotated[str | None, Form(max_length=100)] = None,
         address: Annotated[str | None, Form()] = None,
         secondary_address: Annotated[str | None, Form()] = None,
         third_address: Annotated[str | None, Form()] = None,
@@ -43,6 +54,7 @@ class SignUp(BaseModel):
         tax_number: Annotated[str | None, Form()] = None,
     ) -> "SignUp":
         return cls(
+            full_name=full_name,
             email=email,
             password=password,
             phone_number=phone_number,
@@ -107,12 +119,15 @@ class UpdateUser(BaseModel):
 
 
 class Payload(BaseModel):
+    sid: str
     id: int
     email: str
 
 
 class UserResponse(BaseModel):
     id: int
+    role: str
+    full_name: str | None = None
     created_at: datetime | None
     updated_at: datetime | None
     address: str | None

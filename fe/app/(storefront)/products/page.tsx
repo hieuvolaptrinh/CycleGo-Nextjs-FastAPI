@@ -4,15 +4,15 @@ import { CatalogSection } from "@/components/section/user/catalog/catalog-sectio
 import { CatalogSkeleton } from "@/components/section/user/catalog/catalog-skeleton";
 
 export const metadata: Metadata = {
-  title: "Shop Bikes & Parts",
+  title: "Danh mục sản phẩm",
   description:
-    "Browse CycleGo's Trail Emerald catalog of complete bikes and precision components with search, filtering, and instant sorting.",
+    "Tìm xe đạp và phụ kiện theo tên, loại sản phẩm và khoảng giá.",
 };
 
-export default function ProductsPage() {
+export default function ProductsPage({ searchParams }: PageProps<"/products">) {
   return (
     <Suspense fallback={<CatalogSkeleton />}>
-      <CatalogSection />
+      <CatalogSection searchParams={searchParams} />
     </Suspense>
   );
 }

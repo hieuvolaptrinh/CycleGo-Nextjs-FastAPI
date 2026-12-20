@@ -13,6 +13,6 @@ COPY migrations ./migrations
 COPY app ./app
 
 USER 10001:10001
-EXPOSE 8888
+EXPOSE 1888
 
-CMD ["sh", "-c", "python -m alembic upgrade head && exec python -m uvicorn app.main:app --host 0.0.0.0 --port 8888"]
+CMD ["sh", "-c", "python -m alembic upgrade head && exec python -m uvicorn app.main:app --host 0.0.0.0 --port 1888"]

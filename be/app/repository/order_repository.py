@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.model.order import Order
 from app.model.order_item import OrderItem
+from app.model.order_status_history import OrderStatusHistory
 from app.model.product import Product
 from app.model.product_variant import ProductVariant
 
@@ -36,6 +37,32 @@ class OrderRepository:
             .with_for_update()
         )
         return session.scalar(statement)
+
+    @staticmethod
+    def lock_by_order_code(session: Session, order_code: str) -> Order | None:
+        return session.scalar(
+            select(Order).where(Order.order_code == order_code).with_for_update()
+        )
+
+    @staticmethod
+    def add_status_history(
+        session: Session,
+        *,
+        order_id: int,
+        previous_status: str,
+        next_status: str,
+        changed_by_user_id: int,
+        changed_at: datetime,
+    ) -> None:
+        session.add(
+            OrderStatusHistory(
+                order_id=order_id,
+                previous_status=previous_status,
+                next_status=next_status,
+                changed_by_user_id=changed_by_user_id,
+                changed_at=changed_at,
+            )
+        )
 
     @staticmethod
     def lock_active_snapshot_sources(

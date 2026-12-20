@@ -5,20 +5,28 @@ import json
 import secrets
 from datetime import datetime
 
+from app.core.exceptions_handler import ConflictError, NotFoundError
 from app.model.order import Order
 from app.model.order_item import OrderItem
 from app.model.product_variant import ProductVariant
 from app.repository.order_repository import OrderRepository, SnapshotSource
 from app.schema.order_schema import (
+    AdminOrderStatus,
     OrderSnapshotCreate,
     OrderSnapshotItemResponse,
     OrderSnapshotResponse,
+    OrderStatusResponse,
 )
 
 
 PENDING_PAYMENT = "pending_payment"
 VND = "VND"
 ORDER_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+ORDER_STATUS_TRANSITIONS: dict[str, AdminOrderStatus] = {
+    "paid": "processing",
+    "processing": "shipping",
+    "shipping": "completed",
+}
 
 
 class CheckoutKeyConflict(Exception):
@@ -183,3 +191,52 @@ class OrderSnapshotService:
         if variant_id is None:
             raise RuntimeError("Product variant must be persisted before it is used")
         return variant_id
+
+
+class OrderStatusService:
+    """Apply one valid admin fulfilment transition and persist its audit trail."""
+
+    def __init__(self, repository: OrderRepository) -> None:
+        self.repository = repository
+
+    def transition(
+        self,
+        order_code: str,
+        next_status: AdminOrderStatus,
+        changed_by_user_id: int,
+    ) -> OrderStatusResponse:
+        with self.repository.session_factory() as session:
+            with session.begin():
+                order = self.repository.lock_by_order_code(session, order_code)
+                if order is None:
+                    raise NotFoundError(detail=f"Order {order_code} not found")
+
+                previous_status = order.status
+                if ORDER_STATUS_TRANSITIONS.get(previous_status) != next_status:
+                    raise ConflictError(
+                        detail=(
+                            f"Cannot transition order from {previous_status} to {next_status}"
+                        )
+                    )
+
+                changed_at = self.repository.database_time(session)
+                order.status = next_status
+                if next_status == "completed":
+                    order.completed_at = changed_at
+                order_id = order.id
+                if order_id is None:
+                    raise RuntimeError("Order must be persisted before its status can change")
+                self.repository.add_status_history(
+                    session,
+                    order_id=order_id,
+                    previous_status=previous_status,
+                    next_status=next_status,
+                    changed_by_user_id=changed_by_user_id,
+                    changed_at=changed_at,
+                )
+                session.flush()
+                return OrderStatusResponse(
+                    order_code=order.order_code,
+                    status=order.status,
+                    completed_at=order.completed_at,
+                )

@@ -35,6 +35,11 @@ class Configs(BaseSettings):
     # CORS
     BACKEND_CORS_ORIGINS: list[str] = ["*"]
 
+    # Stripe Checkout (test mode)
+    STRIPE_SECRET_KEY: str = os.getenv("STRIPE_SECRET_KEY", "")
+    STRIPE_SUCCESS_URL: str = os.getenv("STRIPE_SUCCESS_URL", "")
+    STRIPE_CANCEL_URL: str = os.getenv("STRIPE_CANCEL_URL", "")
+
     # database
     DB: str = os.getenv("DB", "postgresql")
     DB_HOST: str = os.getenv("DB_HOST", "localhost")

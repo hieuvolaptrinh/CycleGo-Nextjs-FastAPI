@@ -34,6 +34,7 @@ class Configs(BaseSettings):
 
     # Stripe Checkout (test mode)
     STRIPE_SECRET_KEY: str = os.getenv("STRIPE_SECRET_KEY", "")
+    STRIPE_WEBHOOK_SECRET: str = os.getenv("STRIPE_WEBHOOK_SECRET", "")
     STRIPE_SUCCESS_URL: str = os.getenv("STRIPE_SUCCESS_URL", "")
     STRIPE_CANCEL_URL: str = os.getenv("STRIPE_CANCEL_URL", "")
     # database

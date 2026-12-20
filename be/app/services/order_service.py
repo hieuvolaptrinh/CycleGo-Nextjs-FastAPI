@@ -12,9 +12,12 @@ from app.model.product_variant import ProductVariant
 from app.repository.order_repository import OrderRepository, SnapshotSource
 from app.schema.order_schema import (
     AdminOrderStatus,
+    CustomerOrderDetailResponse,
+    OrderPage,
     OrderSnapshotCreate,
     OrderSnapshotItemResponse,
     OrderSnapshotResponse,
+    OrderSummaryResponse,
     OrderStatusResponse,
 )
 
@@ -240,3 +243,83 @@ class OrderStatusService:
                     status=order.status,
                     completed_at=order.completed_at,
                 )
+
+
+class OrderReadService:
+    """Return immutable order snapshots while keeping every customer scoped to their own orders."""
+
+    def __init__(self, repository: OrderRepository) -> None:
+        self.repository = repository
+
+    def list_orders(self, user_id: int, page: int, page_size: int) -> OrderPage:
+        with self.repository.session_factory() as session:
+            orders, total = self.repository.list_for_user(session, user_id, page, page_size)
+            order_ids = [OrderSnapshotService._order_id(order) for order in orders]
+            items_by_order = self.repository.list_items_for_orders(session, order_ids)
+            payment_statuses = self.repository.latest_payment_statuses(session, order_ids)
+            return OrderPage(
+                items=[
+                    self._summary(
+                        order,
+                        len(items_by_order[OrderSnapshotService._order_id(order)]),
+                        payment_statuses.get(OrderSnapshotService._order_id(order)),
+                    )
+                    for order in orders
+                ],
+                page=page,
+                page_size=page_size,
+                total=total,
+            )
+
+    def get_order(self, user_id: int, order_code: str) -> CustomerOrderDetailResponse:
+        with self.repository.session_factory() as session:
+            order = self.repository.find_for_user(session, user_id, order_code)
+            # Deliberately return 404 for a different owner's code as well.
+            if order is None:
+                raise NotFoundError(detail=f"Order {order_code} not found")
+
+            order_id = OrderSnapshotService._order_id(order)
+            items = self.repository.list_items(session, order_id)
+            payment_status = self.repository.latest_payment_statuses(session, [order_id]).get(
+                order_id
+            )
+            summary = self._summary(order, len(items), payment_status)
+            return CustomerOrderDetailResponse(
+                **summary.model_dump(),
+                recipient_name=order.recipient_name,
+                recipient_phone=order.recipient_phone,
+                shipping_address_text=order.shipping_address_text,
+                subtotal_minor=order.subtotal_minor,
+                discount_minor=order.discount_minor,
+                shipping_fee_minor=order.shipping_fee_minor,
+                items=[
+                    OrderSnapshotItemResponse(
+                        variant_id=item.variant_id,
+                        sku_at_purchase=item.sku_at_purchase,
+                        product_name_at_purchase=item.product_name_at_purchase,
+                        size_at_purchase=item.size_at_purchase,
+                        color_at_purchase=item.color_at_purchase,
+                        unit_price_minor=item.unit_price_minor,
+                        quantity=item.quantity,
+                        line_subtotal_minor=item.unit_price_minor * item.quantity,
+                    )
+                    for item in items
+                ],
+            )
+
+    @staticmethod
+    def _summary(
+        order: Order, item_count: int, payment_status: str | None
+    ) -> OrderSummaryResponse:
+        if order.created_at is None:
+            raise RuntimeError("Order must have a creation timestamp")
+        return OrderSummaryResponse(
+            order_code=order.order_code,
+            status=order.status,
+            payment_status=payment_status,
+            created_at=order.created_at,
+            completed_at=order.completed_at,
+            currency=order.currency,
+            total_minor=order.total_minor,
+            item_count=item_count,
+        )

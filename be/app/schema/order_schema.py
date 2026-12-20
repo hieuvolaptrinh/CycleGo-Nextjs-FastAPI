@@ -85,3 +85,31 @@ class OrderStatusResponse(BaseModel):
     order_code: str
     status: str
     completed_at: datetime | None
+
+
+class OrderSummaryResponse(BaseModel):
+    order_code: str
+    status: str
+    payment_status: str | None
+    created_at: datetime
+    completed_at: datetime | None
+    currency: str
+    total_minor: int
+    item_count: int
+
+
+class OrderPage(BaseModel):
+    items: list[OrderSummaryResponse]
+    page: int
+    page_size: int
+    total: int
+
+
+class CustomerOrderDetailResponse(OrderSummaryResponse):
+    recipient_name: str
+    recipient_phone: str
+    shipping_address_text: str
+    subtotal_minor: int
+    discount_minor: int
+    shipping_fee_minor: int
+    items: list[OrderSnapshotItemResponse]

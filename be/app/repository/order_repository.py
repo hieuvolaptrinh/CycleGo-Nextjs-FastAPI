@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.model.order import Order
 from app.model.order_item import OrderItem
 from app.model.order_status_history import OrderStatusHistory
+from app.model.payment import Payment
 from app.model.product import Product
 from app.model.product_variant import ProductVariant
 
@@ -43,6 +44,57 @@ class OrderRepository:
         return session.scalar(
             select(Order).where(Order.order_code == order_code).with_for_update()
         )
+
+    @staticmethod
+    def list_for_user(
+        session: Session, user_id: int, page: int, page_size: int
+    ) -> tuple[list[Order], int]:
+        statement = select(Order).where(Order.user_id == user_id)
+        total = session.scalar(select(func.count()).select_from(statement.subquery())) or 0
+        orders = list(
+            session.scalars(
+                statement.order_by(Order.created_at.desc(), Order.id.desc())
+                .offset((page - 1) * page_size)
+                .limit(page_size)
+            )
+        )
+        return orders, total
+
+    @staticmethod
+    def find_for_user(session: Session, user_id: int, order_code: str) -> Order | None:
+        return session.scalar(
+            select(Order).where(Order.user_id == user_id, Order.order_code == order_code)
+        )
+
+    @staticmethod
+    def list_items_for_orders(
+        session: Session, order_ids: list[int]
+    ) -> dict[int, list[OrderItem]]:
+        grouped: dict[int, list[OrderItem]] = {order_id: [] for order_id in order_ids}
+        if not order_ids:
+            return grouped
+        for item in session.scalars(
+            select(OrderItem)
+            .where(OrderItem.order_id.in_(order_ids))
+            .order_by(OrderItem.order_id, OrderItem.id)
+        ):
+            grouped.setdefault(item.order_id, []).append(item)
+        return grouped
+
+    @staticmethod
+    def latest_payment_statuses(
+        session: Session, order_ids: list[int]
+    ) -> dict[int, str]:
+        statuses: dict[int, str] = {}
+        if not order_ids:
+            return statuses
+        for order_id, status in session.execute(
+            select(Payment.order_id, Payment.status)
+            .where(Payment.order_id.in_(order_ids))
+            .order_by(Payment.order_id, Payment.id.desc())
+        ):
+            statuses.setdefault(order_id, status)
+        return statuses
 
     @staticmethod
     def add_status_history(

@@ -7,6 +7,7 @@ import pytest
 import stripe
 from fastapi.testclient import TestClient
 
+from app.api.v1.endpoints import payment
 from app.core.config import configs
 from app.core.dependencies import get_current_user
 from app.main import app, container
@@ -36,6 +37,8 @@ def checkout(monkeypatch):
     repo.lock_order.return_value = order
     repo.stripe_attempts.return_value = []
     service = PaymentService(repo, lambda: db)
+    # Other tests instantiate Container(), which rewires the shared endpoint.
+    container.wire(modules=[payment])
     monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: User(id=7))
     with (
         container.payment_service.override(service),

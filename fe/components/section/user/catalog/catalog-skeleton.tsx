@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { StoreSkeleton as Skeleton } from "@/components/storefront/skeleton";
 
 export function CatalogSkeleton() {
   return (

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Bike, UserRound } from "lucide-react";
 
 import { CartDrawer } from "@/components/section/user/cart/cart-drawer";
+import { CartProvider } from "@/components/section/user/cart/cart-provider";
 
 const shopLinks = [
   { label: "Xe đạp", href: "/products?type=bike" },
@@ -24,13 +25,15 @@ const contentId = "storefront-content";
 
 export function StorefrontLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-1 flex-col bg-white font-sans text-zinc-950">
-      <StorefrontHeader />
-      <div id={contentId} tabIndex={-1} className="flex flex-1 scroll-mt-28 flex-col">
-        {children}
+    <CartProvider>
+      <div className="flex min-h-screen flex-1 flex-col bg-white font-sans text-zinc-950">
+        <StorefrontHeader />
+        <div id={contentId} tabIndex={-1} className="flex flex-1 scroll-mt-28 flex-col">
+          {children}
+        </div>
+        <StorefrontFooter />
       </div>
-      <StorefrontFooter />
-    </div>
+    </CartProvider>
   );
 }
 

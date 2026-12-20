@@ -46,6 +46,10 @@ def checkout(monkeypatch):
         TestClient(app) as client,
     ):
         sdk.create.return_value = SimpleNamespace(id="cs_new", url="https://example.test/new")
+        sdk.retrieve.return_value = SimpleNamespace(
+            id="cs_old", url="https://example.test/old", status="open", payment_status="unpaid",
+            amount_total=order.total_minor, currency="vnd", client_reference_id=CODE,
+        )
         yield client, sdk, db, repo, order
 
 
@@ -135,15 +139,37 @@ def test_reject_client_amount(checkout, field):
     assert not sdk.mock_calls
 
 
+@pytest.mark.parametrize("status", ["FAILED", "EXPIRED"])
+def test_retry_finished_attempt(checkout, status):
+    client, sdk, _, repo, _ = checkout
+    repo.stripe_attempts.return_value = [Payment(status=status, external_session_id="cs_old")]
+    response = client.post(PATH, json=BODY)
+    assert response.status_code == 200
+    assert response.json()["data"]["session_id"] == "cs_new"
+    sdk.retrieve.assert_not_called()
+    assert sdk.create.call_args.kwargs["idempotency_key"] == f"checkout:{CODE}:2"
+
+
+@pytest.mark.parametrize("field,value", [
+    ("client_reference_id", "CG-17122026-K7M3QY"), ("amount_total", 1), ("currency", "usd"),
+])
+def test_reject_mismatched_open_session(checkout, field, value):
+    client, sdk, db, repo, _ = checkout
+    repo.stripe_attempts.return_value = [Payment(status="PENDING", external_session_id="cs_old")]
+    setattr(sdk.retrieve.return_value, field, value)
+    response = client.post(PATH, json=BODY)
+    assert response.status_code == 409
+    assert response.json()["message"] == "stripe_session_mismatch"
+    sdk.create.assert_not_called()
+    db.add.assert_not_called()
+
+
 @pytest.mark.parametrize("state", ["open", "expired", "complete"])
 def test_pending_session(checkout, state):
-    client, sdk, db, repo, order = checkout
+    client, sdk, db, repo, _ = checkout
     old = Payment(status="PENDING", external_session_id="cs_old")
     repo.stripe_attempts.return_value = [old]
-    sdk.retrieve.return_value = SimpleNamespace(
-        id="cs_old", url="https://example.test/old", status=state, payment_status="unpaid",
-        amount_total=order.total_minor, currency="vnd", client_reference_id=CODE,
-    )
+    sdk.retrieve.return_value.status = state
     response = client.post(PATH, json=BODY)
     sdk.retrieve.assert_called_once_with("cs_old", api_key=configs.STRIPE_SECRET_KEY)
     if state == "expired":

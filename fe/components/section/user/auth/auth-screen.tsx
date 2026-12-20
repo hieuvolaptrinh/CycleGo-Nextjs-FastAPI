@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Bike, MapPin, Package, ShieldCheck } from "lucide-react";
+import { saveAccessToken } from "@/lib/auth-session";
+import { signInWithApi, signUpWithApi } from "@/lib/api/auth";
+import { ApiRequestError } from "@/lib/api/client";
 import { useShop } from "@/lib/storefront/store";
 import { Field, fieldValue, primaryAction, textAction } from "./form-ui";
 import { safeReturnPath } from "./return-path";
@@ -49,37 +52,54 @@ export function AuthScreen({ mode }: { mode: "sign-in" | "sign-up" }) {
 }
 
 function AuthForm({ isSignUp }: { isSignUp: boolean }) {
-  const { ready, state, signIn } = useShop();
+  const { ready, signIn } = useShop();
   const next = safeReturnPath(useSearchParams().get("next"));
   const router = useRouter();
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ready) return;
+    if (!ready || isSubmitting) return;
 
     const form = new FormData(event.currentTarget);
     const email = fieldValue(form, "email").toLowerCase();
-    const activeProfile = state.profile?.email.toLowerCase() === email ? state.profile : null;
-    const name = isSignUp
-      ? fieldValue(form, "name")
-      : activeProfile?.name || email.split("@")[0].replace(/[._+-]+/g, " ").trim() || email;
-
-    if (!name) {
-      setError("Enter your full name to continue.");
-      return;
+    const password = fieldValue(form, "password");
+    setError("");
+    setIsSubmitting(true);
+    try {
+      const response = isSignUp
+        ? await signUpWithApi({
+            fullName: fieldValue(form, "full_name"),
+            email,
+            password,
+            phoneNumber: fieldValue(form, "phone_number"),
+          })
+        : await signInWithApi(email, password);
+      saveAccessToken(response.access_token);
+      signIn({
+        name: response.user_info.full_name || response.user_info.email,
+        email: response.user_info.email,
+        phone: response.user_info.phone_number || undefined,
+      });
+      router.replace(next);
+    } catch (requestError) {
+      setError(
+        requestError instanceof ApiRequestError
+          ? requestError.message
+          : "Không thể đăng nhập. Hãy thử lại.",
+      );
+    } finally {
+      setIsSubmitting(false);
     }
-
-    signIn({ name, email, phone: isSignUp ? fieldValue(form, "phone") || undefined : activeProfile?.phone });
-    router.replace(next);
   }
 
   return (
     <>
-      <form className="mt-7 space-y-4" onSubmit={submit} aria-describedby="demo-sign-in-note">
-        {isSignUp && <Field label="Full name" name="name" autoComplete="name" maxLength={100} required />}
+      <form className="mt-7 space-y-4" onSubmit={submit}>
+        {isSignUp && <Field label="Full name" name="full_name" autoComplete="name" maxLength={100} required />}
         <Field label="Email address" name="email" type="email" autoComplete="email" maxLength={254} required />
-        {isSignUp && <Field label="Phone number (optional)" name="phone" type="tel" autoComplete="tel" maxLength={32} />}
+        {isSignUp && <Field label="Phone number" name="phone_number" type="tel" autoComplete="tel" maxLength={30} required />}
         <Field
           label="Password"
           type="password"
@@ -88,15 +108,15 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
           required
         />
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-        <button type="submit" disabled={!ready} className={`${primaryAction} w-full`}>
-          {isSignUp ? "Create account" : "Sign in"}
+        <button type="submit" disabled={!ready || isSubmitting} className={`${primaryAction} w-full`}>
+          {isSubmitting ? "Please wait…" : isSignUp ? "Create account" : "Sign in"}
           <ArrowRight aria-hidden="true" className="size-4" />
         </button>
       </form>
 
-      <p id="demo-sign-in-note" className="mt-4 flex items-start gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-xs leading-5 text-emerald-900">
+      <p className="mt-4 flex items-start gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-xs leading-5 text-emerald-900">
         <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-        This is a demo. Use a sample email and a made-up password of at least 8 characters.
+        Your sign-in keeps the cart attached to your account across browser sessions.
       </p>
       <p className="mt-6 border-t border-zinc-100 pt-5 text-sm text-zinc-600">
         {isSignUp ? "Already have an account?" : "New to CycleGo?"}{" "}

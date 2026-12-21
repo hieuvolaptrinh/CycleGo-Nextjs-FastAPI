@@ -3,7 +3,10 @@ import Image from "next/image";
 import { GravelFeatureImage } from "./gravel-feature-image";
 import Link from "next/link";
 
-import { formatPrice, products } from "@/lib/storefront/catalog";
+import { Suspense } from "react";
+import { apiRequest } from "@/lib/api/client";
+import { ProductCard, type StoreProductCardModel } from "@/components/storefront/product-card";
+import { StoreSkeleton } from "@/components/storefront/skeleton";
 import { HomeHero } from "./home-hero";
 
 const bikesHref = "/products?type=bike";
@@ -47,12 +50,14 @@ export function HomePage() {
     <main lang="vi" className="mx-auto w-full max-w-7xl space-y-12 px-4 pt-4 pb-14 sm:space-y-16 sm:px-6 sm:pt-6 sm:pb-18 lg:space-y-20 lg:px-8">
       <HomeHero />
       <Categories />
-      <FeaturedProducts
-        type="part"
-        title="Mua phụ kiện và linh kiện"
-        browseLabel="Xem tất cả phụ kiện"
-      />
-      <FeaturedProducts type="bike" title="Xe đạp nổi bật" browseLabel="Xem tất cả xe" />
+      <Suspense fallback={<StoreSkeleton className="h-60" />}>
+        <FeaturedProducts
+          type="part"
+          title="Mua phụ kiện và linh kiện"
+          browseLabel="Xem tất cả phụ kiện"
+        />
+        <FeaturedProducts type="bike" title="Xe đạp nổi bật" browseLabel="Xem tất cả xe" />
+      </Suspense>
       <GravelFeature />
       <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">
         {homeLinks.map(({ title, description, href, label, icon: Icon }) => (
@@ -117,7 +122,7 @@ function Categories() {
   );
 }
 
-function FeaturedProducts({
+async function FeaturedProducts({
   type,
   title,
   browseLabel,
@@ -126,7 +131,16 @@ function FeaturedProducts({
   title: string;
   browseLabel: string;
 }) {
-  const featured = products.filter((product) => product.type === type && product.featured).slice(0, 3);
+  const productType = type === "bike" ? "bicycle" : "accessory";
+  let featured: StoreProductCardModel[];
+  try {
+    const page = await apiRequest<{ items: StoreProductCardModel[] }>(
+      `/products?product_type=${productType}&page_size=3`,
+    );
+    featured = page.items;
+  } catch {
+    return <Link href={type === "bike" ? bikesHref : componentsHref}>{browseLabel}</Link>;
+  }
   if (!featured.length) return null;
 
   const headingId = `featured-${type}`;
@@ -147,34 +161,7 @@ function FeaturedProducts({
       <ul className="mt-4 grid gap-4 sm:mt-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
         {featured.map((product) => (
           <li key={product.slug}>
-            <Link
-              href={`/products/${product.slug}`}
-              className="group flex h-full flex-col overflow-hidden rounded-md border border-zinc-200 bg-white hover:border-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-            >
-              <div className="relative aspect-[3/2] overflow-hidden bg-zinc-100">
-                <Image
-                  src={product.image}
-                  alt=""
-                  fill
-                  sizes="(min-width: 1280px) 389px, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                  className="object-cover"
-                />
-              </div>
-              <div className="flex flex-1 flex-col p-4 sm:p-5">
-                <p className="text-xs font-semibold tracking-wide text-zinc-600 uppercase">
-                  {product.brand}
-                </p>
-                <h3 className="mt-1 text-lg leading-6 font-bold tracking-tight group-hover:text-[#173350]">
-                  {product.name}
-                </h3>
-                <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-                  <span className="font-semibold text-[#173350] tabular-nums">
-                    {formatPrice(product.price)}
-                  </span>
-                  <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-[#173350]" />
-                </div>
-              </div>
-            </Link>
+            <ProductCard product={product} />
           </li>
         ))}
       </ul>

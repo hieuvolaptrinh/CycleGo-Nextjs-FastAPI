@@ -47,16 +47,18 @@ export function ProductCard({
   salePriceMinor,
   discountPercent,
   currency = "VND",
+  href = `/products/${product.slug}?variant_id=${product.matched_variant_id}`,
   className,
 }: {
   product: StoreProductCardModel;
+  href?: string | null;
 } & ProductCardExtras & { className?: string }) {
-  const href = `/products/${product.slug}?variant_id=${product.matched_variant_id}`;
+  const Wrapper = href ? Link : "article";
   const isRange = product.min_price_minor < product.max_price_minor;
 
   return (
-    <Link
-      href={href}
+    <Wrapper
+      href={href ?? ""}
       data-slot="store-product-card"
       aria-label={product.name}
       className={cn(
@@ -134,6 +136,6 @@ export function ProductCard({
           )}
         </div>
       </div>
-    </Link>
+    </Wrapper>
   );
 }

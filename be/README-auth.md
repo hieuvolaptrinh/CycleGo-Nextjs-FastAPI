@@ -40,12 +40,12 @@ Tests cover registration, duplicate normalized email, wrong password, /me, sign-
 
 Actual deployed Google/Meta consent, callback routing through proxy, browser reload, UI evidence and video still require configured provider apps, frontend integration, and a deployed environment. Automated provider responses are mocked; they are not evidence of a successful live provider login.
 
-For the root Docker Compose workflow, keep .env at the repository root and run docker compose up -d --build. Native Python execution still reads be/.env unless environment variables are supplied directly.
+For the root Docker Compose workflow, keep .env at the repository root and run docker compose up -d --build. Native Python execution still reads be/.env unless environment variables are supplied directly. The backend image copies app and migration files at build time; after changing backend code, use `docker compose up -d --build --no-deps backend`. A container restart alone does not load updated workspace code.
 
 
 ## Email verification and password recovery
 
-Run `python -m alembic upgrade head` before serving the updated API. Migration `a317b6c902ef` marks existing accounts as verified to preserve their access; every new local signup starts unverified. Google/Facebook identities continue through their provider flow.
+Run `python -m alembic upgrade head` before serving the updated API. Migration `a317b6c902ef` leaves existing local accounts unverified, just like new signups. Only successful code confirmation sets `email_verified_at`; legacy accounts are not automatically trusted. Google/Facebook identities continue through their provider flow.
 
 Configure these backend environment variables (repository-root `.env` for Docker Compose, `be/.env` for native Python):
 
@@ -68,7 +68,7 @@ Both `/api/v1/auth` and `/api/v2/auth` expose these JSON endpoints:
 | `/forgot-password` | `{email}` | `{email, expires_in:600, resend_after:60}` |
 | `/reset-password` | `{email, code, new_password}` | `{password_reset:true}` |
 
-Sign-up keeps v1 multipart and v2 JSON requests, but now returns delivery metadata instead of a login token. A correct password on an unverified account returns 403 `Email is not verified`. Only successful `/verify-email` creates the first login session. The UI links from a failed/unfinished signup or sign-in to `/verify-email`, allowing recovery after mail-delivery failure without re-registering.
+Sign-up keeps v1 multipart and v2 JSON requests, but now returns delivery metadata instead of a login token. A correct password on an unverified account returns 403 `Email is not verified`. Only successful `/verify-email` creates the first login session. For an unverified account, the frontend requests a verification code only after sign-in returns this password-checked error, then opens `/verify-email` directly at code entry. Wrong credentials do not trigger a verification request. If delivery fails, the verification screen enables resend. The separate unfinished-signup verification link has been removed; returning users recover through sign-in.
 
 Codes contain exactly six ASCII digits (including leading zeros), expire after 10 minutes and are single-use. A successful resend invalidates the previous code. Per user and purpose: 60-second send interval, at most 5 sends and 5 incorrect attempts in an hour. Resending does not reset the incorrect-attempt counter. Throttled send requests receive the same acknowledgement without sending another message; wrong/expired/consumed codes return 400, locked verification attempts 429, malformed requests 422, missing SMTP/signing config or SMTP failure 503. Unknown, social and ineligible accounts receive the same send acknowledgement; they do not receive a code. Password recovery applies to verified local accounts only.
 

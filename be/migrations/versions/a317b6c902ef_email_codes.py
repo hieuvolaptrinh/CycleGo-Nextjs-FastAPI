@@ -1,4 +1,4 @@
-"""Email verification and password reset codes; preserve existing accounts."""
+"""Email verification and password reset codes; require explicit verification."""
 from alembic import op
 import sqlalchemy as sa
 
@@ -10,8 +10,8 @@ depends_on = None
 
 def upgrade():
     op.add_column("users", sa.Column("email_verified_at", sa.DateTime(), nullable=True))
-    # Accounts predating verification keep access. New accounts default to unverified.
-    op.execute("UPDATE users SET email_verified_at = CURRENT_TIMESTAMP")
+    # A timestamp is written only after a successful email-code confirmation.
+    # Existing local accounts also start unverified when this migration is first applied.
     op.create_table(
         "email_codes",
         sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),

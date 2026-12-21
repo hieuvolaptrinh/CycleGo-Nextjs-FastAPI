@@ -35,3 +35,24 @@ Browser test scripts, synthetic outbox, and screenshots are outside the reposito
 No Mailtrap SMTP credentials were present in the existing environment files. Real Mailtrap delivery has not been tested. Fill the SMTP settings in the backend environment using `be/.env.example`; see `be/README-auth.md`. For root Docker Compose, use the repository-root `.env` and rebuild/restart the backend with `docker compose up -d --build backend` (its startup command applies Alembic). For native Python, use `be/.env`, run `python -m alembic upgrade head`, then restart FastAPI.
 
 Mailtrap Sandbox captures test mail in its sandbox inbox. Real recipient delivery requires Mailtrap live sending credentials and a verified sender.
+
+
+## Follow-up: credential-gated verification and signup confirmation
+
+Removed the unfinished-email-verification link from sign-in and sign-up. The existing backend validates the password before returning `Email is not verified`. Only that 403 response now triggers the frontend resend/verification-code request, then opens `/verify-email` directly at code entry. Incorrect credentials remain on sign-in without an OTP request. Mail-delivery failure opens code entry with a retryable error and enabled resend; successful resend clears the delivery-failure URL state so reload recovers cleanly.
+
+Sign-up now requires password confirmation with an independent visibility toggle. Empty confirmation uses required-field validation; mismatch shows an inline accessible error, focuses confirmation and sends no signup request. Matching confirmation permits the existing API request; the confirmation value is not transmitted or persisted.
+
+Verification:
+
+- `npm run test:unit`: 20 passed; TypeScript and ESLint passed.
+- `python -m pytest tests/integration_tests/test_auth_router.py -q`: 12 passed on the dedicated local test database.
+- Edge headless at mobile 390px passed empty/mismatched/matching confirmation, visibility toggle, absence of the removed link on both forms, rejection of incorrect/unknown credentials without requesting OTP, automatic verification-code request for correct unverified credentials, normal verified login, delivery-failure resend/reload recovery, and preservation of the safe next destination including query and fragment. No horizontal overflow or browser JavaScript errors were found.
+- Test script and screenshots: `C:/Users/LOQ/AppData/Local/Temp/cyclego-email-flow/auth-navigation.cjs`, `signup-confirmation-mobile.png`, `login-auto-verification-mobile.png`. Browser requests used the isolated API on 18889 with SMTP captured in the test outbox; real Mailtrap delivery was not part of these checks.
+
+
+## Runtime correction: login bypass from an outdated backend image
+
+The local backend on port 8888 was still running an older Docker image without the unverified-email guard; its database was at `fa06b1c2d3e4` with no `email_verified_at` column. Before applying auth migrations, removed the automatic verification backfill from `a317b6c902ef`: existing local accounts must also confirm an email code.
+
+Rebuilt/recreated only the local backend service with `docker compose up -d --build --no-deps backend`. Startup applied migrations through `c735e0b2a419`. Read-only inspection confirmed the running image includes the verification guard and the database retains local users as unverified. Account data was preserved. No login requests, browser checks or automated tests were run for this correction, as requested by the user.

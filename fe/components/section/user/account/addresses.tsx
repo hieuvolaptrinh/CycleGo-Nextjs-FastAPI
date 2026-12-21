@@ -7,15 +7,29 @@ import { Field, fieldValue, primaryAction, secondaryAction, textAction } from ".
 
 export function AddressesPanel() {
   const { state, saveAddress, setDefaultAddress, removeAddress } = useShop();
+  const [busy, setBusy] = useState(false);
   const [editor, setEditor] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const { addresses, profile } = state;
 
-  function save(address: Address) {
-    saveAddress(address);
+  async function save(address: Address) {
+    await saveAddress(address);
     setEditor(null);
     setMessage("Address saved.");
+  }
+
+  async function changeAddress(action: () => Promise<void>, success: string) {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await action();
+      setRemoving(null);
+      setMessage(success);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not update the address.");
+    } finally { setBusy(false); }
   }
 
   function openEditor(id: string) {
@@ -77,11 +91,7 @@ export function AddressesPanel() {
                       <div className="space-y-2">
                         <p className="text-sm font-medium text-zinc-800">Remove this address?</p>
                         <div className="flex flex-wrap gap-x-4 gap-y-2">
-                          <button type="button" className="rounded-sm text-sm font-semibold text-red-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700" onClick={() => {
-                            removeAddress(address.id);
-                            setRemoving(null);
-                            setMessage("Address removed.");
-                          }}>Remove address</button>
+                          <button type="button" className="rounded-sm text-sm font-semibold text-red-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700" disabled={busy} onClick={() => void changeAddress(() => removeAddress(address.id), "Address removed.")}>Remove address</button>
                           <button type="button" className={textAction} onClick={() => setRemoving(null)}>Cancel</button>
                         </div>
                       </div>
@@ -90,10 +100,7 @@ export function AddressesPanel() {
                         <button type="button" className={textAction} onClick={() => openEditor(address.id)} aria-label={`Edit ${address.label}`}>Edit</button>
                         <button type="button" className={textAction} onClick={() => setRemoving(address.id)} aria-label={`Remove ${address.label}`}>Remove</button>
                         {!address.isDefault && (
-                          <button type="button" className={textAction} aria-label={`Make ${address.label} the default address`} onClick={() => {
-                            setDefaultAddress(address.id);
-                            setMessage("Default address updated.");
-                          }}>Make default</button>
+                          <button type="button" className={textAction} aria-label={`Make ${address.label} the default address`} disabled={busy} onClick={() => void changeAddress(() => setDefaultAddress(address.id), "Default address updated.")}>Make default</button>
                         )}
                       </div>
                     )}
@@ -119,11 +126,13 @@ export function AddressDetails({ address }: { address: Pick<Address, "name" | "p
   );
 }
 
-function AddressEditor({ address, onSave, onCancel }: { address: Address; onSave: (address: Address) => void; onCancel: () => void }) {
+function AddressEditor({ address, onSave, onCancel }: { address: Address; onSave: (address: Address) => Promise<void>; onCancel: () => void }) {
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     const form = new FormData(event.currentTarget);
     const label = fieldValue(form, "label");
     const name = fieldValue(form, "name");
@@ -136,16 +145,22 @@ function AddressEditor({ address, onSave, onCancel }: { address: Address; onSave
       return;
     }
 
-    onSave({
-      id: address.id || window.crypto.randomUUID(),
-      label,
-      name,
-      phone,
-      line1,
-      city,
-      postalCode: fieldValue(form, "postalCode") || undefined,
-      isDefault: address.isDefault || form.has("isDefault"),
-    });
+    setSaving(true);
+    setError("");
+    try {
+      await onSave({
+        id: address.id,
+        label,
+        name,
+        phone,
+        line1,
+        city,
+        postalCode: fieldValue(form, "postalCode") || undefined,
+        isDefault: address.isDefault || form.has("isDefault"),
+      });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not save the address.");
+    } finally { setSaving(false); }
   }
 
   return (
@@ -154,9 +169,9 @@ function AddressEditor({ address, onSave, onCancel }: { address: Address; onSave
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Address label" name="label" defaultValue={address.label} placeholder="Home, work…" maxLength={60} required />
         <Field label="Recipient name" name="name" defaultValue={address.name} autoComplete="shipping name" maxLength={100} required />
-        <Field label="Phone number" name="phone" type="tel" defaultValue={address.phone} autoComplete="shipping tel" maxLength={32} required />
-        <Field label="Street address" name="line1" defaultValue={address.line1} autoComplete="shipping address-line1" maxLength={180} required />
-        <Field label="City" name="city" defaultValue={address.city} autoComplete="shipping address-level2" maxLength={100} required />
+        <Field label="Phone number" name="phone" type="tel" defaultValue={address.phone} autoComplete="shipping tel" maxLength={32} pattern="[+0-9 .\(\)\-]{8,32}" required />
+        <Field label="Street address" name="line1" defaultValue={address.line1} autoComplete="shipping address-line1" minLength={5} maxLength={180} required />
+        <Field label="City" name="city" defaultValue={address.city} autoComplete="shipping address-level2" minLength={2} maxLength={100} required />
         <Field label="Postal code (optional)" name="postalCode" defaultValue={address.postalCode} autoComplete="shipping postal-code" maxLength={20} />
       </div>
       {address.isDefault ? (
@@ -168,8 +183,8 @@ function AddressEditor({ address, onSave, onCancel }: { address: Address; onSave
       )}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className={primaryAction}>Save address</button>
-        <button type="button" className={secondaryAction} onClick={onCancel}>Cancel</button>
+        <button type="submit" disabled={saving} className={primaryAction}>{saving ? "Saving…" : "Save address"}</button>
+        <button type="button" disabled={saving} className={secondaryAction} onClick={onCancel}>Cancel</button>
       </div>
     </form>
   );

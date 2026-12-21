@@ -4,10 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Bike, MapPin, Package, ShieldCheck } from "lucide-react";
-import { saveAccessToken } from "@/lib/auth-session";
 import { signInWithApi, signUpWithApi } from "@/lib/api/auth";
 import { ApiRequestError } from "@/lib/api/client";
-import { useShop } from "@/lib/storefront/store";
+import { startSession, useShop } from "@/lib/storefront/store";
 import { Field, fieldValue, primaryAction, textAction } from "./form-ui";
 import { safeReturnPath } from "./return-path";
 
@@ -52,8 +51,10 @@ export function AuthScreen({ mode }: { mode: "sign-in" | "sign-up" }) {
 }
 
 function AuthForm({ isSignUp }: { isSignUp: boolean }) {
-  const { ready, signIn } = useShop();
-  const next = safeReturnPath(useSearchParams().get("next"));
+  const { ready } = useShop();
+  const searchParams = useSearchParams();
+  const next = safeReturnPath(searchParams.get("next"));
+  const reason = isSignUp ? null : searchParams.get("reason");
   const router = useRouter();
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -64,7 +65,7 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
 
     const form = new FormData(event.currentTarget);
     const email = fieldValue(form, "email").toLowerCase();
-    const password = fieldValue(form, "password");
+    const password = String(form.get("password") ?? "");
     setError("");
     setIsSubmitting(true);
     try {
@@ -76,12 +77,7 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
             phoneNumber: fieldValue(form, "phone_number"),
           })
         : await signInWithApi(email, password);
-      saveAccessToken(response.access_token);
-      signIn({
-        name: response.user_info.full_name || response.user_info.email,
-        email: response.user_info.email,
-        phone: response.user_info.phone_number || undefined,
-      });
+      startSession(response);
       router.replace(next);
     } catch (requestError) {
       setError(
@@ -97,14 +93,17 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
   return (
     <>
       <form className="mt-7 space-y-4" onSubmit={submit}>
+        {reason === "expired" && <p role="status" className="text-sm text-zinc-700">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</p>}
+        {reason === "logout-unconfirmed" && <p role="status" className="text-sm text-zinc-700">Đã đăng xuất trên trình duyệt này. Chưa xác nhận được việc thu hồi phiên trên máy chủ.</p>}
         {isSignUp && <Field label="Full name" name="full_name" autoComplete="name" maxLength={100} required />}
         <Field label="Email address" name="email" type="email" autoComplete="email" maxLength={254} required />
         {isSignUp && <Field label="Phone number" name="phone_number" type="tel" autoComplete="tel" maxLength={30} required />}
         <Field
           label="Password"
+          name="password"
           type="password"
           autoComplete={isSignUp ? "new-password" : "current-password"}
-          minLength={8}
+          minLength={isSignUp ? 8 : 6}
           required
         />
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

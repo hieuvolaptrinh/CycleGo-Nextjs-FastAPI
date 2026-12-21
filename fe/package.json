@@ -6,7 +6,8 @@
     "dev": "next dev --port 3333",
     "build": "next build",
     "start": "next start --port 3333",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:unit": "node --experimental-strip-types --test lib/*.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

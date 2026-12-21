@@ -18,13 +18,20 @@ export function saveAccessToken(token: string) {
 }
 
 export function clearAccessToken() {
-  if (typeof window === "undefined") return
+  if (typeof window === "undefined" || !getAccessToken()) return
   window.localStorage.removeItem(ACCESS_TOKEN_KEY)
   notifyAuthChanged()
 }
 
 export function subscribeToAuthChanges(listener: () => void) {
   if (typeof window === "undefined") return () => undefined
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === ACCESS_TOKEN_KEY || event.key === null) listener()
+  }
   window.addEventListener(AUTH_CHANGED_EVENT, listener)
-  return () => window.removeEventListener(AUTH_CHANGED_EVENT, listener)
+  window.addEventListener("storage", onStorage)
+  return () => {
+    window.removeEventListener(AUTH_CHANGED_EVENT, listener)
+    window.removeEventListener("storage", onStorage)
+  }
 }

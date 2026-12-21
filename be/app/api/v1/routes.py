@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+from app.api.v1.endpoints.admin_category import router as admin_category_router
 from app.api.v1.endpoints.email_auth import router as email_auth_router
 
 from app.api.v1.endpoints.auth import router as auth_router
@@ -14,6 +15,7 @@ from app.rag.router import router as rag_router
 
 routers = APIRouter()
 router_list = [
+    admin_category_router,
     auth_router,
     email_auth_router,
     oauth_router,

@@ -14,7 +14,7 @@ export function safeReturnPath(value: string | null) {
       target.origin !== internalOrigin ||
       pathname.startsWith("//") ||
       pathname.includes("\\") ||
-      /^\/(?:sign-(?:in|up)|admin\/sign-in)\/?$/i.test(pathname)
+      /^\/(?:sign-(?:in|up)|auth\/callback|admin\/sign-in)\/?$/i.test(pathname)
     ) {
       return fallbackPath;
     }
@@ -22,5 +22,21 @@ export function safeReturnPath(value: string | null) {
     return `${target.pathname}${target.search}${target.hash}`;
   } catch {
     return fallbackPath;
+  }
+}
+
+export const oauthAttemptKey = "cyclego.oauth-attempt";
+export type OAuthAttempt = { provider: "google" | "facebook"; next: string; startedAt: number };
+
+export function readOAuthAttempt(value: string | null, now = Date.now()): OAuthAttempt | null {
+  try {
+    const attempt = JSON.parse(value ?? "null");
+    if (!attempt || !["google", "facebook"].includes(attempt.provider)
+        || typeof attempt.startedAt !== "number" || !Number.isFinite(attempt.startedAt)
+        || attempt.startedAt > now || now - attempt.startedAt > 10 * 60_000) return null;
+    return { provider: attempt.provider, startedAt: attempt.startedAt,
+      next: safeReturnPath(typeof attempt.next === "string" ? attempt.next : null) };
+  } catch {
+    return null;
   }
 }

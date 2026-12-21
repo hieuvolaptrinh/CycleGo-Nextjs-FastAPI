@@ -39,3 +39,19 @@ For WEB-12a, `pnpm test:unit` runs the same tests. With pnpm 11 and npm-installe
 Check `/admin` at 390 px and 1366 px with both roles. Verify the five menu items, admin name and sign-out, then check that a customer sees no menu. In another tab, sign out via `/account` and check that the admin menu disappears. Leave a short-lived session idle and check that sign-in restores the original page, query and fragment.
 
 For UI changes, also open the affected route and check the workflow described in the request. For API integration changes, exercise the relevant loading, success, empty, and error states. See [frontend agent instructions](AGENTS.md) for coding conventions.
+
+## Google and Facebook sign-in
+
+Both auth forms navigate to FastAPI OAuth login using NEXT_PUBLIC_API_URL. The frontend callback is /auth/callback. For the local frontend, set OAUTH_FRONTEND_CALLBACK_URL=http://localhost:3333/auth/callback in the repository-root .env. Configure backend GOOGLE_REDIRECT_URI and FACEBOOK_REDIRECT_URI to the corresponding public /api/v1/auth/oauth/{provider}/callback routes registered with the providers; supply their client IDs/secrets and a supported FACEBOOK_GRAPH_VERSION. See ../be/README-auth.md.
+
+Start login and return on the same frontend origin/tab: a short-lived sessionStorage entry preserves the provider and safe next destination. Callback removes the fragment, exchanges the one-time code once, saves the existing session, then navigates to next (default /account). Cancellation and failed/expired exchanges offer a return to sign-in. Header Tài khoản always links to /sign-in. Provider credentials and deployed consent still need real-environment verification.
+
+## Backend Docker access for the local frontend
+
+Place the application .env at the repository root, next to docker-compose.yml, be/ and fe/. Compose reads it for interpolation and passes it to the backend. From the repository root run:
+
+```powershell
+docker compose up -d --build
+```
+
+FastAPI is exposed on 127.0.0.1:8888, matching the frontend default NEXT_PUBLIC_API_URL. PostgreSQL data volumes are preserved. No local/override Compose file is required. The proxy network configured in the main Compose file must exist.

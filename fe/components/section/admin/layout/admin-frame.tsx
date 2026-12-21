@@ -70,7 +70,7 @@ type AdminFrameProps = {
 };
 
 export function AdminFrame({ children, pathname, user, signingOut, signOutError, onSignOut }: AdminFrameProps) {
-  const name = user.full_name?.trim() || user.email;
+  const name = user.full_name?.trim() || user.email || "Thành viên CycleGo";
   const initials = name.split(/\s+/).slice(-2).map((part) => part[0]).join("").toUpperCase();
   const current = links.find(({ href }) => pathname === href || pathname.startsWith(`${href}/`))
     ?? (pathname === "/admin/categories" ? links[0] : undefined);
@@ -92,7 +92,7 @@ export function AdminFrame({ children, pathname, user, signingOut, signOutError,
           <div className="ml-auto flex min-w-0 items-center gap-2 lg:gap-3">
             <span aria-hidden className="hidden size-10 shrink-0 place-items-center rounded-full bg-brand-100 text-body-sm font-semibold text-brand-900 sm:grid">{initials}</span>
             <div className="min-w-0 text-right text-body-sm lg:text-left">
-              <p className="max-w-52 font-semibold wrap-anywhere text-neutral-0 sm:truncate lg:text-fg" title={user.email}>{name}</p>
+              <p className="max-w-52 font-semibold wrap-anywhere text-neutral-0 sm:truncate lg:text-fg" title={user.email || undefined}>{name}</p>
               <p className="text-caption text-navy-200 lg:text-fg-muted">Quản trị viên</p>
             </div>
             <button

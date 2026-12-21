@@ -121,7 +121,7 @@ class UpdateUser(BaseModel):
 class Payload(BaseModel):
     sid: str
     id: int
-    email: str
+    email: str | None
 
 
 class UserResponse(BaseModel):
@@ -133,14 +133,14 @@ class UserResponse(BaseModel):
     address: str | None
     secondary_address: str | None
     third_address: str | None
-    email: str
+    email: str | None
     business_name: str | None
     company_size: int | None
     logo_img_url: str | None
     website_url: str | None
     business_owner_name: str | None
     mobile_number: str | None
-    phone_number: str
+    phone_number: str | None
     region: str | None
     tax_number: str | None
 

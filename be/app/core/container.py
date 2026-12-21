@@ -12,6 +12,8 @@ from app.repository.product_repository import ProductRepository
 from app.repository.promotion_repository import PromotionRepository
 from app.repository.user_repository import UserRepository
 from app.services.auth_service import AuthService
+from app.services.oauth_service import OAuthService
+from app.repository.oauth_repository import OAuthRepository
 from app.services.catalog_service import CatalogService
 from app.services.cart_service import CartService
 from app.services.payment_service import PaymentService
@@ -26,6 +28,7 @@ class Container(containers.DeclarativeContainer):
         modules=[
             "app.rag.router",
             "app.api.v1.endpoints.auth",
+            "app.api.v1.endpoints.oauth",
             "app.api.v1.endpoints.category",
             "app.api.v1.endpoints.cart",
             "app.api.v1.endpoints.payment",
@@ -92,4 +95,6 @@ class Container(containers.DeclarativeContainer):
         user_repository=user_repository,
         storage_service=storage_service,
     )
+    oauth_repository = providers.Factory(OAuthRepository, session_factory=db.provided.session)
+    oauth_service = providers.Factory(OAuthService, repository=oauth_repository, auth_service=auth_service)
     user_service = providers.Factory(UserService, user_repository=user_repository)

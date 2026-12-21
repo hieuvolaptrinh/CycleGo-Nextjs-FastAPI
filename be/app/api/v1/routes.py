@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints.auth import router as auth_router
+from app.api.v1.endpoints.oauth import router as oauth_router
 from app.api.v1.endpoints.category import router as category_router
 from app.api.v1.endpoints.cart import router as cart_router
 from app.api.v1.endpoints.payment import router as payment_router
@@ -13,6 +14,7 @@ from app.rag.router import router as rag_router
 routers = APIRouter()
 router_list = [
     auth_router,
+    oauth_router,
     user_router,
     category_router,
     cart_router,

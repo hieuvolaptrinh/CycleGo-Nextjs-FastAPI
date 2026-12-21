@@ -9,7 +9,7 @@ export type AuthUser = {
   id: number;
   role: string;
   full_name: string | null;
-  email: string;
+  email: string | null;
   phone_number: string | null;
 };
 

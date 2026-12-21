@@ -114,7 +114,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return (
       <AdminAccess>
         <AdminAccessDenied
-          email={guard.user.email}
+          email={guard.user.email || "Tài khoản CycleGo"}
           signingOut={signingOut}
           error={signOutError}
           onSignOut={handleSignOut}

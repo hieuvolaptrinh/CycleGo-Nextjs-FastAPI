@@ -1,4 +1,4 @@
-import { apiRequest } from "./client"
+import { apiRequest, apiUrl } from "./client"
 
 import type { AuthResponse, AuthUser } from "../types"
 
@@ -35,4 +35,18 @@ export function signUpWithApi(input: {
   body.set("password", input.password)
   body.set("phone_number", input.phoneNumber)
   return apiRequest<AuthResponse>("/auth/sign-up", { method: "POST", body })
+}
+
+export type OAuthProvider = "google" | "facebook"
+
+export function oauthLoginUrl(provider: OAuthProvider) {
+  return apiUrl(`/auth/oauth/${provider}/login`)
+}
+
+export function exchangeOAuthCode(provider: OAuthProvider, code: string) {
+  return apiRequest<AuthResponse>(`/auth/oauth/${provider}/exchange`, {
+    method: "POST",
+    body: JSON.stringify({ code }),
+    signal: AbortSignal.timeout(15_000),
+  })
 }

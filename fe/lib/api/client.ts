@@ -26,6 +26,13 @@ const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8888").
   "",
 )
 
+export function apiUrl(path: string) {
+  if (!/^https?:\/\/[^/?#@]+$/i.test(apiBaseUrl)) {
+    throw new ApiRequestError("NEXT_PUBLIC_API_URL phải là địa chỉ FastAPI không kèm đường dẫn.", 0)
+  }
+  return `${apiBaseUrl}/api/v1${path}`
+}
+
 export async function apiRequest<T>(
   path: string,
   init: RequestInit = {},
@@ -43,7 +50,7 @@ export async function apiRequest<T>(
 
   let response: Response
   try {
-    response = await fetch(`${apiBaseUrl}/api/v1${path}`, {
+    response = await fetch(apiUrl(path), {
       ...init,
       headers,
       cache: "no-store",

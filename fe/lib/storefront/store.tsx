@@ -165,8 +165,8 @@ function signIn(profile: Profile) {
 export function startSession({ access_token, user_info }: AuthResponse) {
   saveAccessToken(access_token);
   signIn({
-    name: user_info.full_name || user_info.email,
-    email: user_info.email,
+    name: user_info.full_name || user_info.email || "Thành viên CycleGo",
+    email: user_info.email || "",
     phone: user_info.phone_number || undefined,
   });
 }

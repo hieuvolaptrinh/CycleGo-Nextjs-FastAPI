@@ -11,6 +11,8 @@ from app.repository.payment_repository import PaymentRepository
 from app.repository.product_repository import ProductRepository
 from app.repository.promotion_repository import PromotionRepository
 from app.repository.user_repository import UserRepository
+from app.repository.address_repository import AddressRepository
+from app.services.profile_service import ProfileService
 from app.services.auth_service import AuthService
 from app.services.email_code_service import EmailCodeService
 from app.services.mail_service import MailService
@@ -19,8 +21,13 @@ from app.services.oauth_service import OAuthService
 from app.repository.oauth_repository import OAuthRepository
 from app.services.catalog_service import CatalogService
 from app.services.cart_service import CartService
+from app.services.order_service import (
+    CheckoutOrderService,
+    OrderReadService,
+    OrderSnapshotService,
+    OrderStatusService,
+)
 from app.services.payment_service import PaymentService
-from app.services.order_service import OrderSnapshotService, OrderStatusService
 from app.services.promotion_service import PromotionService
 from app.services.storage_service import StorageService
 from app.services.user_service import UserService
@@ -69,8 +76,16 @@ class Container(containers.DeclarativeContainer):
     order_snapshot_service = providers.Factory(
         OrderSnapshotService, repository=order_repository
     )
+    checkout_order_service = providers.Factory(
+        CheckoutOrderService,
+        snapshot_service=order_snapshot_service,
+        session_factory=db.provided.session,
+    )
     order_status_service = providers.Factory(
         OrderStatusService, repository=order_repository
+    )
+    order_read_service = providers.Factory(
+        OrderReadService, repository=order_repository
     )
 
     promotion_repository = providers.Factory(
@@ -109,3 +124,7 @@ class Container(containers.DeclarativeContainer):
     oauth_repository = providers.Factory(OAuthRepository, session_factory=db.provided.session)
     oauth_service = providers.Factory(OAuthService, repository=oauth_repository, auth_service=auth_service)
     user_service = providers.Factory(UserService, user_repository=user_repository)
+
+    address_repository = providers.Factory(AddressRepository, session_factory=db.provided.session)
+    profile_service = providers.Factory(ProfileService, user_repository=user_repository,
+                                        address_repository=address_repository, email_code_service=email_code_service)

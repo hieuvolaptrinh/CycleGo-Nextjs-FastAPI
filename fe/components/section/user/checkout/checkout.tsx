@@ -6,23 +6,13 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { formatPrice } from "@/lib/storefront/catalog";
-import { getTotals, shippingFees, useShop, type Address, type Order } from "@/lib/storefront/store";
+import { getTotals, shippingFees, useShop, type Order } from "@/lib/storefront/store";
 import {
   AddressDetails, CheckoutFrame, CheckoutGate, CheckoutMessage, ReviewItems, deliveryOptions,
 } from "./checkout-ui";
 import styles from "./checkout.module.css";
 
 type Delivery = Order["delivery"];
-
-const demoAddress: Address = {
-  id: "checkout-demo-address",
-  label: "Demo address",
-  name: "Alex Nguyen",
-  phone: "0900 000 000",
-  line1: "12 Demo Lane, District 1",
-  city: "Ho Chi Minh City",
-  isDefault: false,
-};
 
 const addressFields = [
   { name: "name", label: "Full name", autoComplete: "shipping name", type: "text", maxLength: 80 },
@@ -50,13 +40,18 @@ export function Checkout() {
   const shop = useShop();
   return (
     <CheckoutFrame step={0} title="Checkout" description="Choose where and how to send your order.">
-      <CheckoutGate ready={shop.ready} signedIn={Boolean(shop.state.profile)}>
+      {shop.state.accountError ? (
+        <div role="alert" className="p-6">
+          <p>{shop.state.accountError}</p>
+          <button type="button" className={styles.primary} onClick={() => void shop.refreshAccount()}>Try again</button>
+        </div>
+      ) : <CheckoutGate ready={shop.ready} signedIn={Boolean(shop.state.profile)}>
         {shop.lines.length ? <CheckoutForm shop={shop} /> : (
           <CheckoutMessage icon={<ShoppingBag aria-hidden="true" />} title="Your cart is empty" description="Add an item to your cart to check out.">
             <Link href="/products" className={styles.primary}>Browse products</Link>
           </CheckoutMessage>
         )}
-      </CheckoutGate>
+      </CheckoutGate>}
     </CheckoutFrame>
   );
 }
@@ -68,12 +63,13 @@ function CheckoutForm({ shop }: { shop: ReturnType<typeof useShop> }) {
   const [orderError, setOrderError] = useState("");
   const [submitting, startTransition] = useTransition();
   const { register, handleSubmit, formState: { errors } } = useForm<AddressFields>({
-    defaultValues: { name: "", phone: "", line1: "", city: "", postalCode: "" },
+    defaultValues: { name: shop.state.profile?.name ?? "", phone: shop.state.profile?.phone ?? "", line1: "", city: "", postalCode: "" },
   });
 
-  const addresses = shop.state.addresses.length ? shop.state.addresses : [demoAddress];
+  const addresses = shop.state.addresses;
   const savedAddress = addresses.find((address) => address.id === addressChoice) ??
     (addressChoice === "" ? undefined : addresses.find((address) => address.isDefault) ?? addresses[0]);
+  const completeSavedAddress = savedAddress?.city.trim() ? savedAddress : undefined;
   const total = getTotals(shop.lines, delivery);
   const itemCount = shop.lines.reduce((count, line) => count + line.quantity, 0);
 
@@ -81,7 +77,7 @@ function CheckoutForm({ shop }: { shop: ReturnType<typeof useShop> }) {
     if (submitting) return;
     setOrderError("");
 
-    let shippingAddress = savedAddress;
+    let shippingAddress = completeSavedAddress;
     if (!shippingAddress) {
       shippingAddress = {
         id: crypto.randomUUID(), label: "Shipping address", ...fields,
@@ -108,7 +104,7 @@ function CheckoutForm({ shop }: { shop: ReturnType<typeof useShop> }) {
           <fieldset aria-labelledby="shipping-address-heading" className="grid gap-2.5">
             {addresses.map((address) => (
               <label key={address.id} className={`${styles.choice} flex items-start gap-3 p-3.5`}>
-                <input type="radio" name="address" className="mt-1.5 size-4 shrink-0" checked={address.id === savedAddress?.id} onChange={() => setAddressChoice(address.id)} />
+                <input type="radio" name="address" className="mt-1.5 size-4 shrink-0" checked={address.id === completeSavedAddress?.id} onChange={() => setAddressChoice(address.id)} />
                 <span className="min-w-0 break-words">
                   <span className="mb-1 flex flex-wrap items-center gap-2 text-sm font-semibold">
                     {address.label}
@@ -119,11 +115,11 @@ function CheckoutForm({ shop }: { shop: ReturnType<typeof useShop> }) {
               </label>
             ))}
             <label className={`${styles.choice} flex min-h-12 items-center gap-3 px-3.5 py-2.5 text-sm font-semibold`}>
-              <input type="radio" name="address" className="size-4 shrink-0" checked={!savedAddress} onChange={() => setAddressChoice("")} />
+              <input type="radio" name="address" className="size-4 shrink-0" checked={!completeSavedAddress} onChange={() => setAddressChoice("")} />
               <Plus className="size-4" aria-hidden="true" /> Enter a new address
             </label>
           </fieldset>
-          <fieldset hidden={Boolean(savedAddress)} disabled={Boolean(savedAddress)} aria-label="New address">
+          <fieldset hidden={Boolean(completeSavedAddress)} disabled={Boolean(completeSavedAddress)} aria-label="New address">
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               {addressFields.map((field) => {
                 const id = `checkout-${field.name}`;
@@ -139,7 +135,7 @@ function CheckoutForm({ shop }: { shop: ReturnType<typeof useShop> }) {
                       required={required} aria-invalid={Boolean(error)}
                       aria-describedby={error ? `${id}-error` : undefined} className={styles.field}
                       {...register(field.name, {
-                        disabled: Boolean(savedAddress),
+                        disabled: Boolean(completeSavedAddress),
                         setValueAs: (value: string) => value.trim(),
                         validate: validators[field.name],
                       })} />

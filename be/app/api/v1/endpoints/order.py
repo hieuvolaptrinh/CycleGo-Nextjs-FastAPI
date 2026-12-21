@@ -3,20 +3,106 @@
 from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, Path, Query
 
 from app.core.container import Container
-from app.core.dependencies import get_admin_user
+from app.core.dependencies import get_admin_user, get_current_user
+from app.core.exceptions_handler import ConflictError
 from app.model.user import User
-from app.schema.order_schema import OrderStatusResponse, OrderStatusUpdate
-from app.services.order_service import OrderStatusService
+from app.schema.order_schema import (
+    CheckoutOrderCreate,
+    CheckoutOrderResponse,
+    CustomerOrderDetailResponse,
+    OrderPage,
+    OrderStatusResponse,
+    OrderStatusUpdate,
+)
+from app.services.inventory_service import InsufficientStock, ReservationConflict
+from app.services.order_service import (
+    CheckoutKeyConflict,
+    CheckoutOrderService,
+    EmptyCart,
+    OrderReadService,
+    OrderStatusService,
+    SnapshotVariantUnavailable,
+)
 
 
-router = APIRouter(prefix="/admin/orders", tags=["order"])
+router = APIRouter(tags=["order"])
 OrderCode = Annotated[str, Path(min_length=1, max_length=32)]
 
 
-@router.patch("/{order_code}/status", response_model=OrderStatusResponse)
+def _raise_checkout_error(error: Exception) -> None:
+    if isinstance(error, EmptyCart):
+        raise ConflictError("cart_empty")
+    if isinstance(error, CheckoutKeyConflict):
+        raise ConflictError("checkout_key_reused")
+    if isinstance(error, SnapshotVariantUnavailable):
+        conflict = ConflictError("checkout_variant_unavailable")
+        conflict.errors = [
+            {"variant_id": variant_id, "message": "variant_unavailable"}
+            for variant_id in error.variant_ids
+        ]
+        raise conflict
+    if isinstance(error, InsufficientStock):
+        conflict = ConflictError("insufficient_stock")
+        conflict.errors = [
+            {
+                "variant_id": shortage.variant_id,
+                "requested": shortage.requested,
+                "available": shortage.available,
+            }
+            for shortage in error.shortages
+        ]
+        raise conflict
+    if isinstance(error, ReservationConflict):
+        raise ConflictError(str(error))
+    raise error
+
+
+@router.post("/orders", response_model=CheckoutOrderResponse)
+@inject
+def create_order(
+    payload: CheckoutOrderCreate,
+    current_user: Annotated[User, Depends(get_current_user)],
+    service: Annotated[
+        CheckoutOrderService, Depends(Provide[Container.checkout_order_service])
+    ],
+) -> CheckoutOrderResponse:
+    try:
+        return service.create_order(current_user.id, payload)
+    except (
+        EmptyCart,
+        CheckoutKeyConflict,
+        SnapshotVariantUnavailable,
+        InsufficientStock,
+        ReservationConflict,
+    ) as error:
+        _raise_checkout_error(error)
+
+
+@router.get("/orders", response_model=OrderPage)
+@inject
+def list_orders(
+    service: Annotated[OrderReadService, Depends(Provide[Container.order_read_service])],
+    current_user: Annotated[User, Depends(get_current_user)],
+    page: Annotated[int, Query(ge=1, le=2_147_483_647)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> OrderPage:
+    return service.list_orders(current_user.id, page, page_size)
+
+
+@router.get("/orders/{order_code}", response_model=CustomerOrderDetailResponse)
+@inject
+def get_order(
+    order_code: OrderCode,
+    service: Annotated[OrderReadService, Depends(Provide[Container.order_read_service])],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> CustomerOrderDetailResponse:
+    return service.get_order(current_user.id, order_code)
+
+
+@router.patch("/admin/orders/{order_code}/status", response_model=OrderStatusResponse)
 @inject
 def update_order_status(
     order_code: OrderCode,

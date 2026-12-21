@@ -1,5 +1,5 @@
 from dependency_injector.wiring import Provide
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 
 from app.core.container import Container
 from app.core.dependencies import (
@@ -8,10 +8,15 @@ from app.core.dependencies import (
 )
 from app.core.middleware import inject
 from app.core.security import JWTBearer
-from app.schema.auth_schema import UserResponse
+from app.schema.auth_schema import UserResponse, EmailCodeRequest, EmailCodeResponse, VerifyEmailRequest
+from app.schema.profile_schema import ProfileUpdateResponse, PendingEmailChangeResponse
+from app.services.email_code_service import EmailCodeService
+from app.services.auth_service import to_user_response
 from app.schema.base_schema import Blank
 from app.schema.user_schema import FindUser, FindUserResult, UpsertUser, User
 from app.services.user_service import UserService
+from app.services.profile_service import ProfileService
+from app.schema.profile_schema import AddressCreate, AddressUpdate, AddressResponse, ProfileUpdate
 
 router = APIRouter(prefix="/user", tags=["user"], dependencies=[Depends(JWTBearer())])
 
@@ -23,6 +28,88 @@ def get_current_user(
     service: UserService = Depends(Provide[Container.user_service]),
 ):
     return service.get_by_id(current_user.id)
+
+
+@router.patch("/me", response_model=ProfileUpdateResponse, response_model_exclude_unset=True)
+@inject
+def update_my_profile(
+    payload: ProfileUpdate,
+    current_user: User = Depends(get_authenticated_user),
+    service: ProfileService = Depends(Provide[Container.profile_service]),
+):
+    return service.update_profile(current_user.id, payload)
+
+
+@router.get("/me/email-change", response_model=PendingEmailChangeResponse)
+@inject
+def pending_email_change(
+    current_user: User = Depends(get_authenticated_user),
+    service: EmailCodeService = Depends(Provide[Container.email_code_service]),
+):
+    return service.pending_email_change(current_user.id)
+
+
+@router.post("/me/email-change", response_model=EmailCodeResponse)
+@inject
+def resend_email_change(
+    payload: EmailCodeRequest,
+    current_user: User = Depends(get_authenticated_user),
+    service: EmailCodeService = Depends(Provide[Container.email_code_service]),
+):
+    _, delivery = service.request_email_change(current_user.id, str(payload.email))
+    return delivery
+
+
+@router.post("/me/email-change/verify", response_model=UserResponse)
+@inject
+def verify_email_change(
+    payload: VerifyEmailRequest,
+    current_user: User = Depends(get_authenticated_user),
+    service: EmailCodeService = Depends(Provide[Container.email_code_service]),
+):
+    user = service.consume(str(payload.email), payload.code, "change_email", user_id=current_user.id)
+    return to_user_response(user)
+
+
+@router.get("/me/addresses", response_model=list[AddressResponse])
+@inject
+def list_my_addresses(
+    current_user: User = Depends(get_authenticated_user),
+    service: ProfileService = Depends(Provide[Container.profile_service]),
+):
+    return service.list_addresses(current_user.id)
+
+
+@router.post("/me/addresses", response_model=AddressResponse, status_code=201)
+@inject
+def create_my_address(
+    payload: AddressCreate,
+    current_user: User = Depends(get_authenticated_user),
+    service: ProfileService = Depends(Provide[Container.profile_service]),
+):
+    return service.create_address(current_user.id, payload)
+
+
+@router.patch("/me/addresses/{address_id}", response_model=AddressResponse)
+@inject
+def update_my_address(
+    address_id: int,
+    payload: AddressUpdate,
+    current_user: User = Depends(get_authenticated_user),
+    service: ProfileService = Depends(Provide[Container.profile_service]),
+):
+    return service.update_address(current_user.id, address_id, payload)
+
+
+@router.delete("/me/addresses/{address_id}", status_code=204)
+@inject
+def delete_my_address(
+    address_id: int,
+    current_user: User = Depends(get_authenticated_user),
+    service: ProfileService = Depends(Provide[Container.profile_service]),
+):
+    service.delete_address(current_user.id, address_id)
+    return Response(status_code=204)
 
 
 @router.get("/{user_id}", response_model=User)

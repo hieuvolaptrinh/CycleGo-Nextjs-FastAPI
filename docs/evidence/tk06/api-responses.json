@@ -1,0 +1,214 @@
+[
+  {
+    "method": "PATCH",
+    "path": "/api/v1/user/me",
+    "account": "An",
+    "status": 200,
+    "response": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 1,
+        "role": "customer",
+        "full_name": "Nguyen An Updated",
+        "created_at": null,
+        "updated_at": null,
+        "address": null,
+        "secondary_address": null,
+        "third_address": null,
+        "email": "an@example.com",
+        "business_name": null,
+        "company_size": null,
+        "logo_img_url": null,
+        "website_url": null,
+        "business_owner_name": null,
+        "mobile_number": null,
+        "phone_number": "0912345678",
+        "region": null,
+        "tax_number": null
+      },
+      "errors": null
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/user/me",
+    "account": "Binh",
+    "status": 200,
+    "response": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 2,
+        "role": "customer",
+        "full_name": "Tran Binh",
+        "created_at": null,
+        "updated_at": null,
+        "address": null,
+        "secondary_address": null,
+        "third_address": null,
+        "email": "binh@example.com",
+        "business_name": null,
+        "company_size": null,
+        "logo_img_url": null,
+        "website_url": null,
+        "business_owner_name": null,
+        "mobile_number": null,
+        "phone_number": "0901234567",
+        "region": null,
+        "tax_number": null
+      },
+      "errors": null
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/user/me/addresses",
+    "account": "An",
+    "status": 201,
+    "response": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "label": "Home",
+        "recipient_name": "Nguyen An",
+        "recipient_phone": "0901234567",
+        "address_text": "12 Nguyen Van Bao",
+        "city": "Ho Chi Minh City",
+        "postal_code": "70000",
+        "is_default": true,
+        "id": 1
+      },
+      "errors": null
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/user/me/addresses",
+    "account": "An",
+    "status": 200,
+    "response": {
+      "success": true,
+      "message": "Success",
+      "data": [
+        {
+          "label": "Home",
+          "recipient_name": "Nguyen An",
+          "recipient_phone": "0901234567",
+          "address_text": "12 Nguyen Van Bao",
+          "city": "Ho Chi Minh City",
+          "postal_code": "70000",
+          "is_default": true,
+          "id": 1
+        }
+      ],
+      "errors": null
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/user/me/addresses",
+    "account": "Binh",
+    "status": 200,
+    "response": {
+      "success": true,
+      "message": "Success",
+      "data": [],
+      "errors": null
+    }
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/user/me/addresses/1",
+    "account": "Binh",
+    "status": 404,
+    "response": {
+      "success": false,
+      "message": "Address not found",
+      "data": null,
+      "errors": null
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/user/me/addresses/1",
+    "account": "Binh",
+    "status": 404,
+    "response": {
+      "success": false,
+      "message": "Address not found",
+      "data": null,
+      "errors": null
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/user/1",
+    "account": "Binh",
+    "status": 403,
+    "response": {
+      "success": false,
+      "message": "Admin access required",
+      "data": null,
+      "errors": null
+    }
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/user/1",
+    "account": "Binh",
+    "status": 403,
+    "response": {
+      "success": false,
+      "message": "Admin access required",
+      "data": null,
+      "errors": null
+    }
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/user/me",
+    "account": "An",
+    "status": 422,
+    "response": {
+      "success": false,
+      "message": "Invalid request data",
+      "data": null,
+      "errors": [
+        {
+          "field": "phone_number",
+          "message": "String should have at least 8 characters"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/user/me/addresses",
+    "account": "An",
+    "status": 422,
+    "response": {
+      "success": false,
+      "message": "Invalid request data",
+      "data": null,
+      "errors": [
+        {
+          "field": "recipient_name",
+          "message": "Field required"
+        },
+        {
+          "field": "recipient_phone",
+          "message": "Field required"
+        },
+        {
+          "field": "address_text",
+          "message": "Field required"
+        },
+        {
+          "field": "city",
+          "message": "Field required"
+        }
+      ]
+    }
+  }
+]

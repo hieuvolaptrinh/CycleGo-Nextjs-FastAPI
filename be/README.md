@@ -148,3 +148,11 @@ PostgreSQL database whose `DB_NAME` contains `test`. The fixture drops and recre
 its tables. Checks cover duplicate email, wrong credentials, password validation,
 session revocation and isolation, guest access, admin permissions and role changes,
 and v2/OpenAPI contracts.
+
+## TK06: hồ sơ và địa chỉ
+
+API self-service, migration, UI tài khoản/Checkout và hướng dẫn kiểm thử được mô tả trong [README-TK06.md](README-TK06.md).
+
+## TK07: chỉnh sửa hồ sơ cá nhân
+
+Validation tên/số điện thoại, lỗi theo trường, trạng thái lưu và bằng chứng tải lại được mô tả trong [README-TK07.md](README-TK07.md).

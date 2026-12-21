@@ -72,7 +72,7 @@ Sign-up keeps v1 multipart and v2 JSON requests, but now returns delivery metada
 
 Codes contain exactly six ASCII digits (including leading zeros), expire after 10 minutes and are single-use. A successful resend invalidates the previous code. Per user and purpose: 60-second send interval, at most 5 sends and 5 incorrect attempts in an hour. Resending does not reset the incorrect-attempt counter. Throttled send requests receive the same acknowledgement without sending another message; wrong/expired/consumed codes return 400, locked verification attempts 429, malformed requests 422, missing SMTP/signing config or SMTP failure 503. Unknown, social and ineligible accounts receive the same send acknowledgement; they do not receive a code. Password recovery applies to verified local accounts only.
 
-Only an HMAC digest of each code is stored. Codes and SMTP server replies are never logged or returned by the API. User row locks serialize concurrent sends and consumption across workers. Failed SMTP delivery rolls back code replacement, so the previous valid code remains usable. A first-send failure can leave an unverified account; use resend to recover. No profile/email linking happens during verification. Self-service profile changes cannot change an already verified email; email changes need a separate verification flow.
+Only an HMAC digest of each code is stored. Codes and SMTP server replies are never logged or returned by the API. User row locks serialize concurrent sends and consumption across workers. Failed SMTP delivery rolls back code replacement, so the previous valid code remains usable. A first-send failure can leave an unverified account; use resend to recover. No profile/email linking happens during verification. The legacy multipart `/auth/me` route rejects direct email replacement. The JSON profile route `/user/me` uses the pending-email verification flow below.
 
 Reset passwords must contain at least 8 characters and at most 72 UTF-8 bytes. Password replacement, code consumption and revocation of every account session commit atomically. The user then signs in again. Session creation checks credentials again under the same user lock, preventing a password check that raced with reset from creating a stale session. Auth responses use `Cache-Control: no-store`.
 
@@ -83,3 +83,22 @@ python -m pytest tests/integration_tests/test_email_auth.py tests/integration_te
 ```
 
 These tests mock SMTP delivery; they do not prove delivery through real Mailtrap credentials.
+
+
+## Verifying a changed profile email
+
+After merging main, migration `b624de91af03` combines the auth and address heads. Migration `c735e0b2a419` adds a target email bound to a `change_email` OTP. `python -m alembic upgrade head` now works from either branch history.
+
+`PATCH /api/v1/user/me` still returns the profile for ordinary name/phone updates. If `email` differs from the current address, validated name/phone fields are saved and the email stays unchanged. The response includes `email_verification: {email, expires_in, resend_after}`. Mail delivery failure rolls back both the profile edit and the new challenge, preserving the previous valid challenge.
+
+Authenticated endpoints:
+
+| Method | Path | Request/result |
+| --- | --- | --- |
+| GET | `/api/v1/user/me/email-change` | `{pending: {email, expires_in, resend_after}}`, or `{pending:null}` if no live request. |
+| POST | `/api/v1/user/me/email-change` | `{email}` requests/resends a code to the proposed address; returns delivery metadata. |
+| POST | `/api/v1/user/me/email-change/verify` | `{email, code}` confirms the new address and returns the updated profile. |
+
+Codes are bound to the authenticated user, proposed address and change-email purpose. Existing sessions remain valid; the profile read from the database reflects the newly verified address. Local users then sign in with the new address. Reset/registration codes for the previous address are invalidated. Social provider identity is retained. Email availability is rechecked at confirmation and the database unique constraint handles simultaneous claims. Resend and failed-attempt counters retain the same hourly limits as other OTPs; authenticated attempts to switch targets during cooldown or exceed the limits return 429.
+
+The profile UI shows the OTP panel, preserves the original email until confirmation, offers resend and editing the proposed address, and resumes an unexpired request after reload. Password reset and signup verification continue to use their existing screens.

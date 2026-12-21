@@ -1,6 +1,9 @@
 import { ApiRequestError } from "@/lib/api/client";
 
 const messages: Record<string, string> = {
+  "Please wait before requesting another code": "Vui lòng chờ hết 60 giây trước khi gửi mã đến email khác.",
+  "Too many code requests. Please try again in one hour": "Bạn đã yêu cầu quá nhiều mã. Vui lòng thử lại sau một giờ.",
+  "Email is already verified for this account": "Email này đã được xác thực cho tài khoản của bạn.",
   "Credentials changed. Please sign in again": "Thông tin đăng nhập đã thay đổi. Vui lòng đăng nhập lại.",
   "Email change requires verification": "Chưa thể thay đổi email trong hồ sơ. Email mới cần được xác thực.",
   "Incorrect email or password": "Email hoặc mật khẩu chưa đúng.",

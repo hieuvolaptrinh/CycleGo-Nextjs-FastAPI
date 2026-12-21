@@ -14,7 +14,8 @@ class MailService:
 
     def send_code(self, email: str, code: str, purpose: str):
         self.ensure_configured()
-        action = "xác thực email" if purpose == "verify_email" else "đặt lại mật khẩu"
+        action = {"verify_email": "xác thực email", "reset_password": "đặt lại mật khẩu",
+                  "change_email": "xác thực email mới"}[purpose]
         message = EmailMessage()
         message["From"] = configs.MAILTRAP_SENDER
         message["To"] = email

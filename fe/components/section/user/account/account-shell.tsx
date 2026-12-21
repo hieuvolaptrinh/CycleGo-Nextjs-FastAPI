@@ -18,11 +18,18 @@ export function AccountLoading() {
 }
 
 export function AccountShell({ children }: { children: ReactNode }) {
-  const { ready, state, signOut } = useShop();
+  const { ready, state, signOut, refreshAccount } = useShop();
   const pathname = usePathname();
   const router = useRouter();
 
   if (!ready) return <AccountLoading />;
+
+  if (state.accountError) return (
+    <main className="mx-auto max-w-6xl px-4 py-16">
+      <p role="alert" className="text-red-700">{state.accountError}</p>
+      <button type="button" className={primaryAction} onClick={() => void refreshAccount()}>Try again</button>
+    </main>
+  );
 
   if (!state.profile) {
     const next = pathname || "/account";

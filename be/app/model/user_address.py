@@ -16,6 +16,9 @@ class UserAddress(ShopRecord, table=True):
     )
 
     user_id: int = Field(foreign_key="users.id", index=True)
+    label: str = Field(default="Home", max_length=60, sa_column_kwargs={"server_default": "Home"})
+    city: str = Field(default="", max_length=100, sa_column_kwargs={"server_default": ""})
+    postal_code: str | None = Field(default=None, max_length=20)
     recipient_name: str
     recipient_phone: str
     address_text: str

@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 MAX_IDENTIFIER = 2_147_483_647
@@ -72,6 +72,26 @@ class OrderSnapshotResponse(BaseModel):
     items: list[OrderSnapshotItemResponse]
 
 
+class CheckoutOrderCreate(BaseModel):
+    """Create an order from the authenticated customer's current cart."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    checkout_key: str = Field(min_length=1, max_length=128)
+    address_id: int = Field(gt=0, le=MAX_IDENTIFIER)
+
+    @field_validator("checkout_key", mode="before")
+    @classmethod
+    def strip_checkout_key(cls, value: str) -> str:
+        if not isinstance(value, str) or not (text := value.strip()):
+            raise ValueError("must not be blank")
+        return text
+
+
+class CheckoutOrderResponse(OrderSnapshotResponse):
+    expires_at: datetime
+
+
 AdminOrderStatus = Literal["processing", "shipping", "completed"]
 
 
@@ -85,3 +105,31 @@ class OrderStatusResponse(BaseModel):
     order_code: str
     status: str
     completed_at: datetime | None
+
+
+class OrderSummaryResponse(BaseModel):
+    order_code: str
+    status: str
+    payment_status: str | None
+    created_at: datetime
+    completed_at: datetime | None
+    currency: str
+    total_minor: int
+    item_count: int
+
+
+class OrderPage(BaseModel):
+    items: list[OrderSummaryResponse]
+    page: int
+    page_size: int
+    total: int
+
+
+class CustomerOrderDetailResponse(OrderSummaryResponse):
+    recipient_name: str
+    recipient_phone: str
+    shipping_address_text: str
+    subtotal_minor: int
+    discount_minor: int
+    shipping_fee_minor: int
+    items: list[OrderSnapshotItemResponse]

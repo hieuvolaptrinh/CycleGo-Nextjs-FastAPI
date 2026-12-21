@@ -64,3 +64,8 @@ FastAPI is exposed on 127.0.0.1:8888, matching the frontend default NEXT_PUBLIC_
 `/sign-in` links to `/forgot-password`: request a code, enter it with a new password and confirmation, then return to sign-in. Password reset ends all previous backend sessions and clears the current browser session. Loading, delivery errors, invalid/expired codes and attempt lockouts are shown in Vietnamese with accessible status/error messages. Passwords and codes stay in the form and are not stored in URL or browser storage.
 
 The backend must have the latest migration and Mailtrap SMTP configuration from `../be/README-auth.md`. Mailtrap Sandbox captures messages in its inbox; configure Mailtrap live sending credentials for delivery to real recipients.
+
+
+## Verifying a new profile email
+
+Saving a different email on `/account` opens a six-digit OTP panel. The displayed current email remains unchanged until the code sent to the new address is confirmed. The panel supports resend, editing the proposed address, and resuming an unexpired request after reload. Name/phone edits still save normally. Account state is updated only after the verification API succeeds. See `be/README-auth.md` for the authenticated pending-email endpoints.

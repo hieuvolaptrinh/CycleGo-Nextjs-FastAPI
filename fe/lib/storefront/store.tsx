@@ -242,7 +242,9 @@ async function updateProfile(profile: Profile) {
   const user = await patchProfile(profile, token);
   verifySession(token);
   ++accountVersion;
-  update((state) => ({ ...state, profile: { name: user.full_name || "", email: user.email || "", phone: user.phone_number || undefined } }));
+  const savedProfile = { name: user.full_name || "", email: user.email || "", phone: user.phone_number || undefined };
+  update((state) => ({ ...state, profile: savedProfile }));
+  return savedProfile;
 }
 
 export async function signOut() {

@@ -1,8 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { clearAccessToken, getAccessToken, saveAccessToken } from "@/lib/auth-session";
-import { signOutWithApi } from "@/lib/api/auth";
+import { clearAccessToken, getAccessToken, saveAccessToken, subscribeToAuthChanges } from "@/lib/auth-session";
+import { defaultAddress, deleteAddress, listAddresses, patchProfile, persistAddress } from "@/lib/api/profile";
+import { getCurrentUser, signOutWithApi } from "@/lib/api/auth";
 import { ApiRequestError } from "@/lib/api/client";
 import type { AuthResponse } from "@/lib/types";
 import { products, type Product, type Variant } from "./catalog";
@@ -62,6 +63,9 @@ export type CartLine = {
 };
 
 type ShopState = {
+  accountStatus: "idle" | "loading" | "ready" | "error";
+  accountError: string;
+  userId: number | null;
   profile: Profile | null;
   addresses: Address[];
   orders: Order[];
@@ -70,7 +74,7 @@ type ShopState = {
 };
 
 const storageKey = "cyclego.shop.v1";
-const defaultState: ShopState = { profile: null, addresses: [], orders: [], pendingOrderCode: null, cart: {} };
+const defaultState: ShopState = { accountStatus: "idle", accountError: "", userId: null, profile: null, addresses: [], orders: [], pendingOrderCode: null, cart: {} };
 const subscriptions = new Set<() => void>();
 let browserState: ShopState | undefined;
 
@@ -79,7 +83,9 @@ function getStoreSnapshot(): ShopState {
   if (!browserState) {
     try {
       const saved = window.localStorage.getItem(storageKey);
-      browserState = saved ? { ...defaultState, ...JSON.parse(saved) } : defaultState;
+      const persisted = saved ? JSON.parse(saved) : {};
+      browserState = { ...defaultState, cart: persisted.cart ?? {}, orders: persisted.orders ?? [],
+        pendingOrderCode: persisted.pendingOrderCode ?? null, userId: persisted.userId ?? null };
     } catch {
       browserState = defaultState;
     }
@@ -89,16 +95,35 @@ function getStoreSnapshot(): ShopState {
 
 function onStorage(event: StorageEvent) {
   if (event.key !== storageKey && event.key !== null) return;
+  // Only the demo cart/orders are persisted. Account details are always fetched.
+  const previous = getStoreSnapshot();
   browserState = undefined;
+  const persisted = getStoreSnapshot();
+  browserState = { ...previous, cart: persisted.cart,
+    orders: persisted.userId === previous.userId ? persisted.orders : [],
+    pendingOrderCode: persisted.userId === previous.userId ? persisted.pendingOrderCode : null };
   subscriptions.forEach((listener) => listener());
 }
 
+let unsubscribeAuth: (() => void) | undefined;
+
 function subscribe(listener: () => void) {
-  if (!subscriptions.size) window.addEventListener("storage", onStorage);
+  if (!subscriptions.size) {
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", refreshAccountOnFocus);
+    unsubscribeAuth = subscribeToAuthChanges(() => { void refreshAccount(); });
+    queueMicrotask(() => {
+      if (accountToken !== getAccessToken() || getStoreSnapshot().accountStatus === "idle") void refreshAccount();
+    });
+  }
   subscriptions.add(listener);
   return () => {
     subscriptions.delete(listener);
-    if (!subscriptions.size) window.removeEventListener("storage", onStorage);
+    if (!subscriptions.size) {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", refreshAccountOnFocus);
+      unsubscribeAuth?.();
+    }
   };
 }
 
@@ -108,7 +133,7 @@ function update(updater: (state: ShopState) => ShopState) {
   if (previous === next) return;
   browserState = next;
   try {
-    window.localStorage.setItem(storageKey, JSON.stringify(next));
+    window.localStorage.setItem(storageKey, JSON.stringify({ cart: next.cart, orders: next.orders, pendingOrderCode: next.pendingOrderCode, userId: next.userId }));
   } catch {
     // The demo continues in memory when browser storage is unavailable.
   }
@@ -158,22 +183,66 @@ function removeItem(variantId: string) {
   return setQuantity(variantId, 0);
 }
 
-function signIn(profile: Profile) {
-  update((state) => ({ ...state, profile }));
+let accountToken: string | null | undefined;
+let accountVersion = 0;
+
+function refreshAccountOnFocus() { void refreshAccount(true); }
+
+export async function refreshAccount(background = false) {
+  const token = getAccessToken();
+  const version = ++accountVersion;
+  const changed = accountToken !== undefined && accountToken !== token;
+  accountToken = token;
+  update((state) => ({ ...state, accountStatus: token ? (background && !changed && state.profile ? "ready" : "loading") : "ready", accountError: "",
+    ...(background && !changed ? {} : { profile: null, addresses: [] }),
+    ...(!token || changed ? { orders: [], pendingOrderCode: null, userId: null } : {}),
+  }));
+  if (!token) return;
+  try {
+    const [user, addresses] = await Promise.all([getCurrentUser(token), listAddresses(token)]);
+    if (version !== accountVersion || getAccessToken() !== token) return;
+    update((state) => ({ ...state, accountStatus: "ready", accountError: "", userId: user.id,
+      profile: { name: user.full_name || "", email: user.email || "", phone: user.phone_number || undefined },
+      addresses, orders: state.userId === user.id ? state.orders : [],
+      pendingOrderCode: state.userId === user.id ? state.pendingOrderCode : null,
+    }));
+  } catch (error) {
+    if (version !== accountVersion || getAccessToken() !== token) return;
+    if (error instanceof ApiRequestError && [401, 403].includes(error.status)) {
+      clearSession();
+      return;
+    }
+    update((state) => ({ ...state, accountStatus: "error", accountError: error instanceof Error ? error.message : "Could not load your account." }));
+  }
 }
 
-export function startSession({ access_token, user_info }: AuthResponse) {
+export function startSession({ access_token }: AuthResponse) {
   saveAccessToken(access_token);
-  signIn({
-    name: user_info.full_name || user_info.email || "Thành viên CycleGo",
-    email: user_info.email || "",
-    phone: user_info.phone_number || undefined,
-  });
 }
 
 export function clearSession() {
-  update((state) => state.profile ? { ...state, profile: null } : state);
+  ++accountVersion;
+  update((state) => ({ ...state, profile: null, addresses: [], orders: [], pendingOrderCode: null,
+    userId: null, accountStatus: "ready", accountError: "" }));
   clearAccessToken();
+}
+
+function requireToken() {
+  const token = getAccessToken();
+  if (!token) throw new Error("Sign in to update your account.");
+  return token;
+}
+
+function verifySession(token: string) {
+  if (getAccessToken() !== token) throw new Error("Your account changed. Please try again.");
+}
+
+async function updateProfile(profile: Profile) {
+  const token = requireToken();
+  const user = await patchProfile(profile, token);
+  verifySession(token);
+  ++accountVersion;
+  update((state) => ({ ...state, profile: { name: user.full_name || "", email: user.email || "", phone: user.phone_number || undefined } }));
 }
 
 export async function signOut() {
@@ -188,31 +257,31 @@ export async function signOut() {
   }
 }
 
-function saveAddress(address: Address) {
-  update((state) => {
-    const existing = state.addresses.find((entry) => entry.id === address.id);
-    const next = { ...address, isDefault: address.isDefault || !state.addresses.length };
-    const addresses = existing
-      ? state.addresses.map((entry) => entry.id === next.id ? next : entry)
-      : [...state.addresses, next];
-    if (next.isDefault) return { ...state, addresses: addresses.map((entry) => ({ ...entry, isDefault: entry.id === next.id })) };
-    if (addresses.some((entry) => entry.isDefault)) return { ...state, addresses };
-    return { ...state, addresses: addresses.map((entry, index) => ({ ...entry, isDefault: index === 0 })) };
-  });
+async function refreshAddresses(token: string) {
+  const addresses = await listAddresses(token);
+  verifySession(token);
+  update((state) => ({ ...state, addresses }));
 }
 
-function setDefaultAddress(id: string) {
-  update((state) => state.addresses.some((address) => address.id === id)
-    ? { ...state, addresses: state.addresses.map((address) => ({ ...address, isDefault: address.id === id })) }
-    : state);
+async function saveAddress(address: Address) {
+  const token = requireToken();
+  await persistAddress(address, token);
+  verifySession(token);
+  await refreshAddresses(token);
 }
 
-function removeAddress(id: string) {
-  update((state) => {
-    const remaining = state.addresses.filter((address) => address.id !== id);
-    if (remaining.some((address) => address.isDefault)) return { ...state, addresses: remaining };
-    return { ...state, addresses: remaining.map((address, index) => ({ ...address, isDefault: index === 0 })) };
-  });
+async function setDefaultAddress(id: string) {
+  const token = requireToken();
+  await defaultAddress(id, token);
+  verifySession(token);
+  await refreshAddresses(token);
+}
+
+async function removeAddress(id: string) {
+  const token = requireToken();
+  await deleteAddress(id, token);
+  verifySession(token);
+  await refreshAddresses(token);
 }
 
 function createOrder(address: Address, delivery: Delivery): string | null {
@@ -295,7 +364,7 @@ function advanceOrder(code: string) {
 }
 
 const getServerSnapshot = () => defaultState;
-const isReady = () => true;
+const isReady = () => !["idle", "loading"].includes(getStoreSnapshot().accountStatus);
 const isServer = () => false;
 
 export function useShop() {
@@ -304,7 +373,7 @@ export function useShop() {
   const lines = getCartLines(state.cart);
   return {
     state, ready, lines, total: getTotals(lines), count: lines.reduce((sum, line) => sum + line.quantity, 0),
-    addItem, setQuantity, removeItem, signIn, signOut, updateProfile: signIn,
+    addItem, setQuantity, removeItem, signOut, updateProfile, refreshAccount,
     saveAddress, setDefaultAddress, removeAddress, createOrder, payOrder, selectPendingOrder, advanceOrder,
   };
 }

@@ -11,6 +11,8 @@ from app.repository.payment_repository import PaymentRepository
 from app.repository.product_repository import ProductRepository
 from app.repository.promotion_repository import PromotionRepository
 from app.repository.user_repository import UserRepository
+from app.repository.address_repository import AddressRepository
+from app.services.profile_service import ProfileService
 from app.services.auth_service import AuthService
 from app.services.oauth_service import OAuthService
 from app.repository.oauth_repository import OAuthRepository
@@ -105,3 +107,6 @@ class Container(containers.DeclarativeContainer):
     oauth_repository = providers.Factory(OAuthRepository, session_factory=db.provided.session)
     oauth_service = providers.Factory(OAuthService, repository=oauth_repository, auth_service=auth_service)
     user_service = providers.Factory(UserService, user_repository=user_repository)
+
+    address_repository = providers.Factory(AddressRepository, session_factory=db.provided.session)
+    profile_service = providers.Factory(ProfileService, user_repository=user_repository, address_repository=address_repository)

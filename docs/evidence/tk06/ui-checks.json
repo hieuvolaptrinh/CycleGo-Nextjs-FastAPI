@@ -1,0 +1,18 @@
+{
+  "checks": [
+    "Guest cannot open account forms",
+    "Profile is fetched after sign-in",
+    "Failed profile save reports an error and preserves server data",
+    "Profile rejects an invalid phone in the browser",
+    "Profile saves and survives reload",
+    "Address editor prefills contact details and rejects missing address",
+    "Address saves through API and survives reload",
+    "Checkout selects the authenticated user's saved address",
+    "New checkout address prefills the authenticated profile",
+    "Account data failure has a retry action",
+    "Sign-out clears account data in another tab",
+    "Second account cannot see the first profile or address"
+  ],
+  "browserErrors": [],
+  "note": "Real local account/address API; existing demo cart seeded only to reach checkout shipping."
+}

@@ -4,9 +4,10 @@ from contextlib import AbstractContextManager
 from datetime import datetime
 
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.exceptions_handler import NotFoundError
+from app.core.exceptions_handler import NotFoundError, DuplicatedError
 from app.model.user import User
 from app.model.auth_session import AuthSession
 from app.repository.base_repository import BaseRepository
@@ -38,7 +39,11 @@ class UserRepository(BaseRepository):
             for field, value in data.items():
                 setattr(user, field, value)
 
-            session.commit()
+            try:
+                session.commit()
+            except IntegrityError:
+                session.rollback()
+                raise DuplicatedError("Email is already registered") from None
             session.refresh(user)
 
             return user

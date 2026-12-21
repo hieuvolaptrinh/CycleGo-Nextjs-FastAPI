@@ -3,23 +3,33 @@
 import hashlib
 import json
 import secrets
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from datetime import datetime
+
+from sqlalchemy.orm import Session
 
 from app.core.exceptions_handler import ConflictError, NotFoundError
 from app.model.order import Order
 from app.model.order_item import OrderItem
 from app.model.product_variant import ProductVariant
+from app.model.user_address import UserAddress
+from app.repository.cart_repository import CartRepository
 from app.repository.order_repository import OrderRepository, SnapshotSource
 from app.schema.order_schema import (
     AdminOrderStatus,
+    CheckoutOrderCreate,
+    CheckoutOrderResponse,
     CustomerOrderDetailResponse,
     OrderPage,
     OrderSnapshotCreate,
+    OrderSnapshotItemCreate,
     OrderSnapshotItemResponse,
     OrderSnapshotResponse,
     OrderSummaryResponse,
     OrderStatusResponse,
 )
+from app.services.inventory_service import InventoryService
 
 
 PENDING_PAYMENT = "PENDING_PAYMENT"
@@ -46,77 +56,75 @@ class SnapshotVariantUnavailable(Exception):
         super().__init__(f"Active product variants not found: {variant_ids}")
 
 
+class EmptyCart(Exception):
+    """The current checkout cannot create an order without cart lines."""
+
+
 class OrderSnapshotService:
     def __init__(self, repository: OrderRepository) -> None:
         self.repository = repository
 
     def create_snapshot(self, user_id: int, payload: OrderSnapshotCreate) -> OrderSnapshotResponse:
-        """Create one server-priced order snapshot or return its idempotent retry.
+        """Create one server-priced order snapshot or return its idempotent retry."""
+        with self.repository.session_factory() as session:
+            with session.begin():
+                return self.create_snapshot_in_session(session, user_id, payload)
 
-        This service intentionally does not reserve stock, open payment, clear a cart, or
-        expose an HTTP endpoint. Those side effects belong to later Checkout tasks.
-        """
+    def create_snapshot_in_session(
+        self, session: Session, user_id: int, payload: OrderSnapshotCreate
+    ) -> OrderSnapshotResponse:
+        """Persist a snapshot in a transaction owned by a checkout caller."""
         fingerprint = self._fingerprint(payload)
         quantities = {item.variant_id: item.quantity for item in payload.items}
 
-        with self.repository.session_factory() as session:
-            with session.begin():
-                existing = self.repository.find_by_checkout_key(
-                    session, user_id, payload.checkout_key
-                )
-                if existing is not None:
-                    if existing.checkout_fingerprint != fingerprint:
-                        raise CheckoutKeyConflict("checkout_key_reused")
-                    return self._to_response(
-                        existing, self.repository.list_items(session, self._order_id(existing))
-                    )
+        existing = self.repository.find_by_checkout_key(session, user_id, payload.checkout_key)
+        if existing is not None:
+            if existing.checkout_fingerprint != fingerprint:
+                raise CheckoutKeyConflict("checkout_key_reused")
+            return self._to_response(
+                existing, self.repository.list_items(session, self._order_id(existing))
+            )
 
-                sources = self.repository.lock_active_snapshot_sources(
-                    session, sorted(quantities)
-                )
-                missing_ids = sorted(set(quantities) - set(sources))
-                if missing_ids:
-                    raise SnapshotVariantUnavailable(missing_ids)
+        sources = self.repository.lock_active_snapshot_sources(session, sorted(quantities))
+        missing_ids = sorted(set(quantities) - set(sources))
+        if missing_ids:
+            raise SnapshotVariantUnavailable(missing_ids)
 
-                subtotal_minor = sum(
-                    sources[variant_id].variant.unit_price_minor * quantity
-                    for variant_id, quantity in quantities.items()
-                )
-                if payload.discount_minor > subtotal_minor:
-                    raise OrderSnapshotValidationError(
-                        "discount_minor must not exceed the server-calculated subtotal"
-                    )
-                total_minor = (
-                    subtotal_minor - payload.discount_minor + payload.shipping_fee_minor
-                )
-                now = self.repository.database_time(session)
-                order = Order(
-                    user_id=user_id,
-                    order_code=self._new_order_code(now),
-                    checkout_key=payload.checkout_key,
-                    checkout_fingerprint=fingerprint,
-                    status=PENDING_PAYMENT,
-                    recipient_name=payload.recipient_name,
-                    recipient_phone=payload.recipient_phone,
-                    shipping_address_text=payload.shipping_address_text,
-                    currency=VND,
-                    subtotal_minor=subtotal_minor,
-                    discount_minor=payload.discount_minor,
-                    shipping_fee_minor=payload.shipping_fee_minor,
-                    total_minor=total_minor,
-                )
-                session.add(order)
-                session.flush()
+        subtotal_minor = sum(
+            sources[variant_id].variant.unit_price_minor * quantity
+            for variant_id, quantity in quantities.items()
+        )
+        if payload.discount_minor > subtotal_minor:
+            raise OrderSnapshotValidationError(
+                "discount_minor must not exceed the server-calculated subtotal"
+            )
+        total_minor = subtotal_minor - payload.discount_minor + payload.shipping_fee_minor
+        now = self.repository.database_time(session)
+        order = Order(
+            user_id=user_id,
+            order_code=self._new_order_code(now),
+            checkout_key=payload.checkout_key,
+            checkout_fingerprint=fingerprint,
+            status=PENDING_PAYMENT,
+            recipient_name=payload.recipient_name,
+            recipient_phone=payload.recipient_phone,
+            shipping_address_text=payload.shipping_address_text,
+            currency=VND,
+            subtotal_minor=subtotal_minor,
+            discount_minor=payload.discount_minor,
+            shipping_fee_minor=payload.shipping_fee_minor,
+            total_minor=total_minor,
+        )
+        session.add(order)
+        session.flush()
 
-                order_items = [
-                    self._snapshot_item(self._order_id(order), sources[variant_id], quantity)
-                    for variant_id, quantity in sorted(quantities.items())
-                ]
-                session.add_all(order_items)
-                session.flush()
-                response = self._to_response(order, order_items)
-
-        return response
+        order_items = [
+            self._snapshot_item(self._order_id(order), sources[variant_id], quantity)
+            for variant_id, quantity in sorted(quantities.items())
+        ]
+        session.add_all(order_items)
+        session.flush()
+        return self._to_response(order, order_items)
 
     @staticmethod
     def _snapshot_item(order_id: int, source: SnapshotSource, quantity: int) -> OrderItem:
@@ -194,6 +202,55 @@ class OrderSnapshotService:
         if variant_id is None:
             raise RuntimeError("Product variant must be persisted before it is used")
         return variant_id
+
+
+class CheckoutOrderService:
+    """Turn the current cart into one idempotent, stock-reserved order."""
+
+    def __init__(
+        self,
+        snapshot_service: OrderSnapshotService,
+        session_factory: Callable[[], AbstractContextManager[Session]],
+    ) -> None:
+        self.snapshot_service = snapshot_service
+        self.session_factory = session_factory
+
+    def create_order(
+        self, user_id: int, payload: CheckoutOrderCreate
+    ) -> CheckoutOrderResponse:
+        with self.session_factory() as session:
+            with session.begin():
+                address = session.get(UserAddress, payload.address_id)
+                if address is None or address.user_id != user_id:
+                    raise NotFoundError("address_not_found")
+
+                cart = CartRepository.find_active_cart(session, user_id, lock=True)
+                if cart is None or cart.id is None:
+                    raise EmptyCart("cart_empty")
+                quantities = CartRepository.item_quantities(session, cart.id)
+                if not quantities:
+                    raise EmptyCart("cart_empty")
+
+                snapshot = self.snapshot_service.create_snapshot_in_session(
+                    session,
+                    user_id,
+                    OrderSnapshotCreate(
+                        checkout_key=payload.checkout_key,
+                        recipient_name=address.recipient_name,
+                        recipient_phone=address.recipient_phone,
+                        shipping_address_text=address.address_text,
+                        discount_minor=0,
+                        shipping_fee_minor=0,
+                        items=[
+                            OrderSnapshotItemCreate(
+                                variant_id=variant_id, quantity=quantity
+                            )
+                            for variant_id, quantity in quantities.items()
+                        ],
+                    ),
+                )
+                expires_at = InventoryService(session).reserve(snapshot.id)
+                return CheckoutOrderResponse(**snapshot.model_dump(), expires_at=expires_at)
 
 
 class OrderStatusService:

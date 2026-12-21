@@ -15,6 +15,7 @@ from app.services.auth_service import AuthService
 from app.services.catalog_service import CatalogService
 from app.services.cart_service import CartService
 from app.services.order_service import (
+    CheckoutOrderService,
     OrderReadService,
     OrderSnapshotService,
     OrderStatusService,
@@ -65,6 +66,11 @@ class Container(containers.DeclarativeContainer):
     )
     order_snapshot_service = providers.Factory(
         OrderSnapshotService, repository=order_repository
+    )
+    checkout_order_service = providers.Factory(
+        CheckoutOrderService,
+        snapshot_service=order_snapshot_service,
+        session_factory=db.provided.session,
     )
     order_status_service = providers.Factory(
         OrderStatusService, repository=order_repository

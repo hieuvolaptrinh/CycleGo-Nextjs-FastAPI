@@ -7,18 +7,78 @@ from fastapi import APIRouter, Depends, Path, Query
 
 from app.core.container import Container
 from app.core.dependencies import get_admin_user, get_current_user
+from app.core.exceptions_handler import ConflictError
 from app.model.user import User
 from app.schema.order_schema import (
+    CheckoutOrderCreate,
+    CheckoutOrderResponse,
     CustomerOrderDetailResponse,
     OrderPage,
     OrderStatusResponse,
     OrderStatusUpdate,
 )
-from app.services.order_service import OrderReadService, OrderStatusService
+from app.services.inventory_service import InsufficientStock, ReservationConflict
+from app.services.order_service import (
+    CheckoutKeyConflict,
+    CheckoutOrderService,
+    EmptyCart,
+    OrderReadService,
+    OrderStatusService,
+    SnapshotVariantUnavailable,
+)
 
 
 router = APIRouter(tags=["order"])
 OrderCode = Annotated[str, Path(min_length=1, max_length=32)]
+
+
+def _raise_checkout_error(error: Exception) -> None:
+    if isinstance(error, EmptyCart):
+        raise ConflictError("cart_empty")
+    if isinstance(error, CheckoutKeyConflict):
+        raise ConflictError("checkout_key_reused")
+    if isinstance(error, SnapshotVariantUnavailable):
+        conflict = ConflictError("checkout_variant_unavailable")
+        conflict.errors = [
+            {"variant_id": variant_id, "message": "variant_unavailable"}
+            for variant_id in error.variant_ids
+        ]
+        raise conflict
+    if isinstance(error, InsufficientStock):
+        conflict = ConflictError("insufficient_stock")
+        conflict.errors = [
+            {
+                "variant_id": shortage.variant_id,
+                "requested": shortage.requested,
+                "available": shortage.available,
+            }
+            for shortage in error.shortages
+        ]
+        raise conflict
+    if isinstance(error, ReservationConflict):
+        raise ConflictError(str(error))
+    raise error
+
+
+@router.post("/orders", response_model=CheckoutOrderResponse)
+@inject
+def create_order(
+    payload: CheckoutOrderCreate,
+    current_user: Annotated[User, Depends(get_current_user)],
+    service: Annotated[
+        CheckoutOrderService, Depends(Provide[Container.checkout_order_service])
+    ],
+) -> CheckoutOrderResponse:
+    try:
+        return service.create_order(current_user.id, payload)
+    except (
+        EmptyCart,
+        CheckoutKeyConflict,
+        SnapshotVariantUnavailable,
+        InsufficientStock,
+        ReservationConflict,
+    ) as error:
+        _raise_checkout_error(error)
 
 
 @router.get("/orders", response_model=OrderPage)

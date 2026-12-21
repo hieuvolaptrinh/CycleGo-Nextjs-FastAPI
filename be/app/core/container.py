@@ -14,8 +14,12 @@ from app.repository.user_repository import UserRepository
 from app.services.auth_service import AuthService
 from app.services.catalog_service import CatalogService
 from app.services.cart_service import CartService
+from app.services.order_service import (
+    OrderReadService,
+    OrderSnapshotService,
+    OrderStatusService,
+)
 from app.services.payment_service import PaymentService
-from app.services.order_service import OrderSnapshotService, OrderStatusService
 from app.services.promotion_service import PromotionService
 from app.services.storage_service import StorageService
 from app.services.user_service import UserService
@@ -64,6 +68,9 @@ class Container(containers.DeclarativeContainer):
     )
     order_status_service = providers.Factory(
         OrderStatusService, repository=order_repository
+    )
+    order_read_service = providers.Factory(
+        OrderReadService, repository=order_repository
     )
 
     promotion_repository = providers.Factory(

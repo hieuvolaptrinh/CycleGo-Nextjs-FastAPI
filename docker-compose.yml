@@ -6,6 +6,13 @@ services:
     extends:
       file: be/database/docker-compose.yml
       service: postgres
+    command: ["postgres", "-p", "1543"]
+    environment:
+      PGPORT: "1543"
+    ports: !override
+      - "127.0.0.1:1543:1543"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
 
   backend:
     build:
@@ -14,7 +21,7 @@ services:
       - ./be/.env
     environment:
       DB_HOST: postgres
-      DB_PORT: "5432"
+      DB_PORT: "1543"
       DB_NAME: ${DB_NAME:-ai-invoice}
       DB_USER: ${DB_USER:-root}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in be/.env}
@@ -30,7 +37,7 @@ services:
         aliases:
           - cyclego-backend
     healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8888/', timeout=3)"]
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:1888/', timeout=3)"]
       interval: 10s
       timeout: 5s
       start_period: 30s

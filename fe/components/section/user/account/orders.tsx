@@ -45,23 +45,20 @@ const dateFormat = new Intl.DateTimeFormat("vi-VN", {
 })
 
 const orderStatusMeta: Record<string, { label: string; className: string; step: number }> = {
-  pending_payment: { label: "Chờ thanh toán", className: "bg-amber-50 text-amber-800", step: 0 },
-  paid: { label: "Đã thanh toán", className: "bg-success-50 text-success-600", step: 1 },
-  processing: { label: "Đang xử lý", className: "bg-brand-50 text-brand-700", step: 2 },
-  shipping: { label: "Đang giao", className: "bg-brand-50 text-brand-700", step: 3 },
-  completed: { label: "Hoàn tất", className: "bg-success-50 text-success-600", step: 4 },
-  cancelled: { label: "Đã hủy", className: "bg-danger-50 text-danger-600", step: 0 },
+  PENDING_PAYMENT: { label: "Chờ thanh toán", className: "bg-amber-50 text-amber-800", step: 0 },
+  PAID: { label: "Đã thanh toán", className: "bg-success-50 text-success-600", step: 1 },
+  PROCESSING: { label: "Đang xử lý", className: "bg-brand-50 text-brand-700", step: 2 },
+  SHIPPING: { label: "Đang giao", className: "bg-brand-50 text-brand-700", step: 3 },
+  COMPLETED: { label: "Hoàn tất", className: "bg-success-50 text-success-600", step: 4 },
+  CANCELLED: { label: "Đã hủy", className: "bg-danger-50 text-danger-600", step: 0 },
 }
 
 const paymentStatusLabels: Record<string, string> = {
-  pending: "Đang chờ thanh toán",
-  processing: "Đang xử lý thanh toán",
-  succeeded: "Đã thanh toán",
-  paid: "Đã thanh toán",
-  failed: "Thanh toán thất bại",
-  expired: "Thanh toán hết hạn",
-  refunded: "Đã hoàn tiền",
-  cancelled: "Đã hủy thanh toán",
+  PENDING: "Đang chờ thanh toán",
+  PAID: "Đã thanh toán",
+  FAILED: "Thanh toán thất bại",
+  EXPIRED: "Thanh toán hết hạn",
+  REFUNDED: "Đã hoàn tiền",
 }
 
 function emptyState<T>(): LoadState<T> {
@@ -267,9 +264,10 @@ function OrderDetailContent({ order }: { order: CustomerOrderDetail }) {
 }
 
 function Tracking({ order }: { order: CustomerOrderDetail }) {
-  const currentStep = orderStatusMeta[order.status]?.step ?? 0
+  const currentStep = orderStatusMeta[order.status.toUpperCase()]?.step ?? 0
   const labels = ["Thanh toán", "Đã thanh toán", "Đang xử lý", "Đang giao", "Hoàn tất"]
-  return <Card className="border-navy-100 bg-white shadow-sm"><CardHeader className="border-b border-navy-100 pb-4"><CardTitle className="text-h3 text-navy-900">Theo dõi đơn hàng</CardTitle></CardHeader><CardContent className="pt-5"><ol className="grid gap-3 sm:grid-cols-5">{labels.map((label, index) => { const active = index <= currentStep && order.status !== "cancelled"; const current = index === currentStep; return <li key={label} aria-current={current ? "step" : undefined} className={cn("flex items-center gap-2 rounded-lg border p-3 text-caption font-semibold", active ? "border-brand-200 bg-brand-50 text-brand-800" : "border-navy-100 text-fg-muted")}><span className="grid size-6 shrink-0 place-items-center rounded-full bg-white text-xs">{index < currentStep ? <Check className="size-3.5" aria-hidden="true" /> : index + 1}</span>{label}</li> })}</ol>{order.status === "cancelled" && <p className="mt-4 flex items-center gap-2 text-body-sm text-danger-600"><CircleAlert className="size-4 shrink-0" aria-hidden="true" /> Đơn hàng này đã hủy.</p>}</CardContent></Card>
+  const isCancelled = order.status.toUpperCase() === "CANCELLED"
+  return <Card className="border-navy-100 bg-white shadow-sm"><CardHeader className="border-b border-navy-100 pb-4"><CardTitle className="text-h3 text-navy-900">Theo dõi đơn hàng</CardTitle></CardHeader><CardContent className="pt-5"><ol className="grid gap-3 sm:grid-cols-5">{labels.map((label, index) => { const active = index <= currentStep && !isCancelled; const current = index === currentStep; return <li key={label} aria-current={current ? "step" : undefined} className={cn("flex items-center gap-2 rounded-lg border p-3 text-caption font-semibold", active ? "border-brand-200 bg-brand-50 text-brand-800" : "border-navy-100 text-fg-muted")}><span className="grid size-6 shrink-0 place-items-center rounded-full bg-white text-xs">{index < currentStep ? <Check className="size-3.5" aria-hidden="true" /> : index + 1}</span>{label}</li> })}</ol>{isCancelled && <p className="mt-4 flex items-center gap-2 text-body-sm text-danger-600"><CircleAlert className="size-4 shrink-0" aria-hidden="true" /> Đơn hàng này đã hủy.</p>}</CardContent></Card>
 }
 
 function PaymentSummary({ order }: { order: CustomerOrderDetail }) {
@@ -283,7 +281,7 @@ function Invoice({ order }: { order: CustomerOrderDetail }) {
 }
 
 function OrderStatusBadge({ status }: { status: string }) {
-  const meta = orderStatusMeta[status] || { label: status, className: "bg-navy-50 text-navy-700", step: 0 }
+  const meta = orderStatusMeta[status.toUpperCase()] || { label: status, className: "bg-navy-50 text-navy-700", step: 0 }
   return <Badge className={cn("rounded-full", meta.className)}>{meta.label}</Badge>
 }
 
@@ -292,11 +290,11 @@ function PaymentStatusBadge({ status }: { status: string | null }) {
 }
 
 function paymentLabel(status: string | null) {
-  return status ? paymentStatusLabels[status] || status : "Chưa tạo thanh toán"
+  return status ? paymentStatusLabels[status.toUpperCase()] || status : "Chưa tạo thanh toán"
 }
 
 function isPaid(status: string | null) {
-  return status === "succeeded" || status === "paid"
+  return status?.toUpperCase() === "PAID"
 }
 
 function SignInRequired({ next }: { next: string }) {

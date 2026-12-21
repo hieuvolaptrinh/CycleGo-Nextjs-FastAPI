@@ -22,7 +22,7 @@ from app.schema.order_schema import (
 )
 
 
-PENDING_PAYMENT = "pending_payment"
+PENDING_PAYMENT = "PENDING_PAYMENT"
 VND = "VND"
 ORDER_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 ORDER_STATUS_TRANSITIONS: dict[str, AdminOrderStatus] = {

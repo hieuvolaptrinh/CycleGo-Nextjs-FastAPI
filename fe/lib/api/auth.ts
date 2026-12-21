@@ -1,17 +1,19 @@
 import { apiRequest } from "./client"
 
-export type AuthUser = {
-  id: number
-  role: string
-  full_name: string | null
-  email: string
-  phone_number: string | null
+import type { AuthResponse, AuthUser } from "../types"
+
+export type { AuthUser } from "../types"
+
+export function getCurrentUser(accessToken: string) {
+  return apiRequest<AuthUser>("/auth/me", { signal: AbortSignal.timeout(10_000) }, accessToken)
 }
 
-type AuthResponse = {
-  access_token: string
-  expiration: string
-  user_info: AuthUser
+export function signOutWithApi(accessToken: string) {
+  return apiRequest<{ signed_out: boolean }>(
+    "/auth/sign-out",
+    { method: "POST", signal: AbortSignal.timeout(10_000), keepalive: true },
+    accessToken,
+  )
 }
 
 export function signInWithApi(email: string, password: string) {

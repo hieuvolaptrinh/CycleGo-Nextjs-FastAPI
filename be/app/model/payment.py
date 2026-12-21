@@ -11,11 +11,16 @@ class Payment(ShopRecord, table=True):
         UniqueConstraint("method", "external_session_id", name="uq_payments_session"),
         UniqueConstraint("method", "external_transaction_id", name="uq_payments_transaction"),
         CheckConstraint("amount_minor >= 0", name="ck_payments_amount"),
+        CheckConstraint("currency = 'VND'", name="ck_payments_currency"),
+        CheckConstraint(
+            "status IN ('PENDING', 'PAID', 'FAILED', 'EXPIRED', 'REFUNDED')",
+            name="ck_payments_status",
+        ),
         Index(
             "uq_payments_successful_order",
             "order_id",
             unique=True,
-            postgresql_where=text("status = 'succeeded'"),
+            postgresql_where=text("status = 'PAID'"),
         ),
     )
 

@@ -38,7 +38,7 @@ jobs:
             exit 1
           fi
           docker compose --env-file be/.env exec -T backend python -c \
-            "from urllib.request import urlopen; urlopen('http://127.0.0.1:8888/api/v1/categories', timeout=5).close()"
+            "from urllib.request import urlopen; urlopen('http://127.0.0.1:1888/api/v1/categories', timeout=5).close()"
 
   deploy:
     name: Deploy FastAPI to production
@@ -83,4 +83,4 @@ jobs:
             fi
             docker compose --env-file be/.env up -d --build --wait --wait-timeout 120 backend
             docker compose --env-file be/.env exec -T backend python -c \
-              "from urllib.request import urlopen; urlopen('http://127.0.0.1:8888/api/v1/categories', timeout=5).close()"
+              "from urllib.request import urlopen; urlopen('http://127.0.0.1:1888/api/v1/categories', timeout=5).close()"

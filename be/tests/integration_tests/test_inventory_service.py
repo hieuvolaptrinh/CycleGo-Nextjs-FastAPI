@@ -98,7 +98,7 @@ def make_order(session, buyer=1, variants=(1,)):
         order_code=str(buyer),
         checkout_key=str(buyer),
         checkout_fingerprint=str(buyer),
-        status="pending_payment",
+        status="PENDING_PAYMENT",
         recipient_name="Buyer",
         recipient_phone="000",
         shipping_address_text="Test",

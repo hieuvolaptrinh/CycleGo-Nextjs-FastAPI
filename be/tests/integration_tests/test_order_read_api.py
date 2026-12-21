@@ -90,21 +90,21 @@ def order_read_seed(client):
             user_id=buyer_id,
             order_code="CG-20122026-OLDER1",
             checkout_key="older-order",
-            status="pending_payment",
+            status="PENDING_PAYMENT",
             created_at=datetime(2026, 12, 20, 8, tzinfo=timezone.utc),
         )
         latest_order = make_order(
             user_id=buyer_id,
             order_code="CG-20122026-LATEST",
             checkout_key="latest-order",
-            status="paid",
+            status="PAID",
             created_at=datetime(2026, 12, 20, 9, tzinfo=timezone.utc),
         )
         other_order = make_order(
             user_id=other_buyer_id,
             order_code="CG-20122026-PRIVATE",
             checkout_key="private-order",
-            status="paid",
+            status="PAID",
             created_at=datetime(2026, 12, 20, 10, tzinfo=timezone.utc),
         )
         session.add_all([older_order, latest_order, other_order])
@@ -125,7 +125,7 @@ def order_read_seed(client):
                     order_id=latest_order.id,
                     method="stripe",
                     external_session_id="cs_latest",
-                    status="succeeded",
+                    status="PAID",
                     amount_minor=210_000,
                     currency="VND",
                 ),
@@ -133,7 +133,7 @@ def order_read_seed(client):
                     order_id=other_order.id,
                     method="stripe",
                     external_session_id="cs_private",
-                    status="succeeded",
+                    status="PAID",
                     amount_minor=210_000,
                     currency="VND",
                 ),
@@ -163,8 +163,8 @@ def test_list_orders_is_paginated_and_scoped_to_current_user(client, order_read_
     assert len(page["items"]) == 1
     item = page["items"][0]
     assert item["order_code"] == "CG-20122026-LATEST"
-    assert item["status"] == "paid"
-    assert item["payment_status"] == "succeeded"
+    assert item["status"] == "PAID"
+    assert item["payment_status"] == "PAID"
     assert item["created_at"].startswith("2026-12-20T09:00:00")
     assert item["completed_at"] is None
     assert item["currency"] == "VND"
@@ -185,7 +185,7 @@ def test_order_detail_returns_snapshot_and_payment_status(client, order_read_see
     assert response.status_code == 200
     order = data(response)
     assert order["order_code"] == "CG-20122026-LATEST"
-    assert order["payment_status"] == "succeeded"
+    assert order["payment_status"] == "PAID"
     assert order["shipping_address_text"] == "1 Nguyen Hue, Quan 1, Ho Chi Minh City"
     assert order["subtotal_minor"] == 200_000
     assert order["discount_minor"] == 10_000

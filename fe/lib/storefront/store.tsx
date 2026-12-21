@@ -2,14 +2,15 @@
 
 import { useSyncExternalStore } from "react";
 import { clearAccessToken, getAccessToken, saveAccessToken, subscribeToAuthChanges } from "@/lib/auth-session";
-import { defaultAddress, deleteAddress, listAddresses, patchProfile, persistAddress } from "@/lib/api/profile";
-import { getCurrentUser, signOutWithApi } from "@/lib/api/auth";
+import { defaultAddress, deleteAddress, listAddresses, patchProfile, persistAddress, getPendingEmailChange, resendEmailChange, verifyEmailChange } from "@/lib/api/profile";
+import { getCurrentUser, signOutWithApi, type EmailCodeDelivery } from "@/lib/api/auth";
 import { ApiRequestError } from "@/lib/api/client";
 import type { AuthResponse } from "@/lib/types";
 import { products, type Product, type Variant } from "./catalog";
 import { getPromotionProgress } from "./promotions";
 
 export type Profile = { name: string; email: string; phone?: string };
+export type ProfileSaveResult = Profile & { emailVerification?: EmailCodeDelivery };
 
 export type Address = {
   id: string;
@@ -244,7 +245,31 @@ async function updateProfile(profile: Profile) {
   ++accountVersion;
   const savedProfile = { name: user.full_name || "", email: user.email || "", phone: user.phone_number || undefined };
   update((state) => ({ ...state, profile: savedProfile }));
-  return savedProfile;
+  return { ...savedProfile, emailVerification: user.email_verification };
+}
+
+export async function loadPendingProfileEmailChange() {
+  const token = requireToken();
+  const response = await getPendingEmailChange(token);
+  verifySession(token);
+  return response.pending;
+}
+
+export async function resendProfileEmailChange(email: string) {
+  const token = requireToken();
+  const response = await resendEmailChange(email, token);
+  verifySession(token);
+  return response;
+}
+
+export async function confirmProfileEmailChange(email: string, code: string): Promise<Profile> {
+  const token = requireToken();
+  const user = await verifyEmailChange(email, code, token);
+  verifySession(token);
+  ++accountVersion;
+  const profile = { name: user.full_name || "", email: user.email || "", phone: user.phone_number || undefined };
+  update((state) => ({ ...state, profile }));
+  return profile;
 }
 
 export async function signOut() {

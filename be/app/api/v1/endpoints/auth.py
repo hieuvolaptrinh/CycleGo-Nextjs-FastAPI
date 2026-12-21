@@ -11,6 +11,7 @@ from app.model.user import User
 from app.schema.auth_schema import (
     SignIn,
     SignInResponse,
+    EmailCodeResponse,
     SignUp,
     UpdateUser,
     UserResponse,
@@ -31,7 +32,7 @@ def sign_in(
     return service.sign_in(user_info)
 
 
-@router.post("/sign-up", response_model=SignInResponse, status_code=201)
+@router.post("/sign-up", response_model=EmailCodeResponse, status_code=201)
 @inject
 def sign_up(
     user_info: SignUp = Depends(SignUp.as_form),

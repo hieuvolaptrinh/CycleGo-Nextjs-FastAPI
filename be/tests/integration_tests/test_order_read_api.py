@@ -14,11 +14,11 @@ from app.model.product_variant import ProductVariant
 
 
 @pytest.fixture(autouse=True)
-def auth_key(monkeypatch):
+def auth_key(monkeypatch, mail_outbox):
     monkeypatch.setattr(configs, "SECRET_KEY", "order-read-test-secret")
 
 
-def register(client, email: str):
+def register(client, email: str, mail_outbox):
     response = client.post(
         "/api/v1/auth/sign-up",
         data={
@@ -28,7 +28,9 @@ def register(client, email: str):
         },
     )
     assert response.status_code == 201
-    return response.json()["data"]
+    verified = client.post("/api/v1/auth/verify-email", json={"email": email, "code": mail_outbox[-1]["code"]})
+    assert verified.status_code == 200
+    return verified.json()["data"]
 
 
 def make_order(
@@ -58,9 +60,9 @@ def make_order(
 
 
 @pytest.fixture
-def order_read_seed(client):
-    buyer = register(client, "buyer@example.com")
-    other_buyer = register(client, "other@example.com")
+def order_read_seed(client, mail_outbox):
+    buyer = register(client, "buyer@example.com", mail_outbox)
+    other_buyer = register(client, "other@example.com", mail_outbox)
     buyer_id = buyer["user_info"]["id"]
     other_buyer_id = other_buyer["user_info"]["id"]
 

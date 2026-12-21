@@ -46,3 +46,14 @@ def container():
 @pytest.fixture
 def test_name(request):
     return request.node.name
+
+
+@pytest.fixture
+def mail_outbox(monkeypatch):
+    from app.services.mail_service import MailService
+    outbox = []
+    monkeypatch.setattr(configs, "MAILTRAP_USER", "smtp-test-user")
+    monkeypatch.setattr(configs, "MAILTRAP_PASS", "smtp-test-password")
+    monkeypatch.setattr(MailService, "send_code", lambda self, email, code, purpose:
+                        outbox.append({"email": email, "code": code, "purpose": purpose}))
+    return outbox

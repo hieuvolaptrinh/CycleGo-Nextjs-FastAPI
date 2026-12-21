@@ -1,5 +1,8 @@
 import { apiRequest } from "./client";
 import type { AuthUser } from "../types";
+import type { EmailCodeDelivery } from "./auth";
+
+export type ProfileUpdateResponse = AuthUser & { email_verification?: EmailCodeDelivery };
 import type { Address, Profile } from "../storefront/store";
 
 type ApiAddress = {
@@ -18,7 +21,7 @@ export async function listAddresses(token: string) {
 }
 
 export function patchProfile(profile: Profile, token: string) {
-  return apiRequest<AuthUser>("/user/me", { method: "PATCH", body: JSON.stringify({
+  return apiRequest<ProfileUpdateResponse>("/user/me", { method: "PATCH", body: JSON.stringify({
     full_name: profile.name, email: profile.email || undefined, phone_number: profile.phone,
   }), signal: AbortSignal.timeout(10_000) }, token);
 }
@@ -42,4 +45,22 @@ export function defaultAddress(id: string, token: string) {
 
 export function deleteAddress(id: string, token: string) {
   return apiRequest<void>(`/user/me/addresses/${id}`, { method: "DELETE", signal: AbortSignal.timeout(10_000) }, token);
+}
+
+export function getPendingEmailChange(token: string) {
+  return apiRequest<{ pending: EmailCodeDelivery | null }>("/user/me/email-change", {
+    signal: AbortSignal.timeout(10_000),
+  }, token);
+}
+
+export function resendEmailChange(email: string, token: string) {
+  return apiRequest<EmailCodeDelivery>("/user/me/email-change", {
+    method: "POST", body: JSON.stringify({ email }), signal: AbortSignal.timeout(15_000),
+  }, token);
+}
+
+export function verifyEmailChange(email: string, code: string, token: string) {
+  return apiRequest<AuthUser>("/user/me/email-change/verify", {
+    method: "POST", body: JSON.stringify({ email, code }), signal: AbortSignal.timeout(10_000),
+  }, token);
 }

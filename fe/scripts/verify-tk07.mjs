@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
+import { completeTestSignup } from "./verify-signup.mjs";
 
 const { chromium } = await import(process.env.TK07_PLAYWRIGHT_MODULE
   ? pathToFileURL(process.env.TK07_PLAYWRIGHT_MODULE).href : "playwright");
@@ -43,7 +44,7 @@ try {
     form: { full_name: "Nguyen An", email, password, phone_number: "0901234567" },
   });
   assert.equal(registered.status(), 201);
-  const account = (await registered.json()).data;
+  const account = await completeTestSignup(context.request, api, (await registered.json()).data);
   const headers = { Authorization: `Bearer ${account.access_token}` };
   async function persisted() {
     const result = await context.request.get(`${api}/user/me`, { headers });
@@ -57,8 +58,8 @@ try {
   });
   await check("Sign-in loads the current profile from the API", async () => {
     await page.goto(`${origin}/sign-in?next=/account`);
-    await page.locator('input[name="email"]').fill(email);
-    await page.locator('input[name="password"]').fill(password);
+    await page.locator('input[name="email"]:visible').fill(email);
+    await page.locator('input[name="password"]:visible').fill(password);
     await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
     await visible(name());
     assert.equal(await name().inputValue(), "Nguyen An");

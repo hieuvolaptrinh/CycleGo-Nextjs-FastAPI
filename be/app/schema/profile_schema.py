@@ -4,6 +4,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator, model_validator
 
+from app.schema.auth_schema import EmailCodeResponse, UserResponse
+
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Phone = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=32, pattern=r"^\+?[0-9 ().-]+$")]
 
@@ -68,3 +70,12 @@ class AddressResponse(AddressCreate):
     id: int
     # Existing addresses may predate the structured city field.
     city: str
+
+
+
+class ProfileUpdateResponse(UserResponse):
+    email_verification: EmailCodeResponse | None = None
+
+
+class PendingEmailChangeResponse(BaseModel):
+    pending: EmailCodeResponse | None = None

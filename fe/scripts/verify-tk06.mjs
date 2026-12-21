@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
+import { completeTestSignup } from "./verify-signup.mjs";
 
 const { chromium } = await import(process.env.TK06_PLAYWRIGHT_MODULE
   ? pathToFileURL(process.env.TK06_PLAYWRIGHT_MODULE).href : "playwright");
@@ -35,12 +36,13 @@ async function account(name, suffix, phone) {
     form: { full_name: name, email, password, phone_number: phone },
   });
   assert.equal(response.status(), 201);
+  await completeTestSignup(context.request, api, (await response.json()).data);
   return { email, name, phone };
 }
 async function login(user) {
   await page.goto(`${origin}/sign-in?next=/account`);
-  await page.locator('input[name="email"]').fill(user.email);
-  await page.locator('input[name="password"]').fill(password);
+  await page.locator('input[name="email"]:visible').fill(user.email);
+  await page.locator('input[name="password"]:visible').fill(password);
   const button = page.getByRole("button", { name: "Đăng nhập", exact: true });
   await button.waitFor({ state: "visible" });
   await button.click();

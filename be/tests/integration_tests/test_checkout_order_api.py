@@ -1,6 +1,9 @@
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from sqlalchemy import select
+
+from app.core.config import configs
 
 from app.main import db
 from app.model.cart import Cart
@@ -15,7 +18,12 @@ from app.model.product_variant import ProductVariant
 from app.model.user_address import UserAddress
 
 
-def register(client, email: str) -> dict:
+@pytest.fixture(autouse=True)
+def auth_settings(monkeypatch, mail_outbox):
+    monkeypatch.setattr(configs, "SECRET_KEY", "checkout-email-test-key")
+
+
+def register(client, email: str, mail_outbox) -> dict:
     response = client.post(
         "/api/v1/auth/sign-up",
         data={
@@ -25,11 +33,13 @@ def register(client, email: str) -> dict:
         },
     )
     assert response.status_code == 201
-    return response.json()["data"]
+    verified = client.post("/api/v1/auth/verify-email", json={"email": email, "code": mail_outbox[-1]["code"]})
+    assert verified.status_code == 200
+    return verified.json()["data"]
 
 
-def seed_checkout(client, *, on_hand: int = 3) -> dict:
-    buyer = register(client, "checkout-buyer@example.com")
+def seed_checkout(client, mail_outbox, *, on_hand: int = 3) -> dict:
+    buyer = register(client, "checkout-buyer@example.com", mail_outbox)
     buyer_id = buyer["user_info"]["id"]
 
     with db.session() as session:
@@ -85,8 +95,8 @@ def checkout(client, seed: dict, checkout_key: str = "checkout-key-1"):
     )
 
 
-def test_checkout_creates_server_priced_order_and_inventory_hold(client):
-    seed = seed_checkout(client)
+def test_checkout_creates_server_priced_order_and_inventory_hold(client, mail_outbox):
+    seed = seed_checkout(client, mail_outbox)
 
     response = checkout(client, seed)
 
@@ -126,8 +136,8 @@ def test_checkout_creates_server_priced_order_and_inventory_hold(client):
         assert session.get(Inventory, seed["variant_id"]).reserved == 2
 
 
-def test_checkout_retry_reuses_order_but_changed_cart_conflicts(client):
-    seed = seed_checkout(client)
+def test_checkout_retry_reuses_order_but_changed_cart_conflicts(client, mail_outbox):
+    seed = seed_checkout(client, mail_outbox)
     first = checkout(client, seed, "retry-key")
     retry = checkout(client, seed, "retry-key")
 
@@ -149,8 +159,8 @@ def test_checkout_retry_reuses_order_but_changed_cart_conflicts(client):
         assert session.get(Inventory, seed["variant_id"]).reserved == 2
 
 
-def test_checkout_retry_with_an_expired_hold_returns_a_conflict(client):
-    seed = seed_checkout(client)
+def test_checkout_retry_with_an_expired_hold_returns_a_conflict(client, mail_outbox):
+    seed = seed_checkout(client, mail_outbox)
     assert checkout(client, seed, "expired-retry").status_code == 200
 
     with db.session() as session:
@@ -165,8 +175,8 @@ def test_checkout_retry_with_an_expired_hold_returns_a_conflict(client):
         assert len(session.scalars(select(Order)).all()) == 1
 
 
-def test_checkout_stock_shortage_rolls_back_everything(client):
-    seed = seed_checkout(client, on_hand=1)
+def test_checkout_stock_shortage_rolls_back_everything(client, mail_outbox):
+    seed = seed_checkout(client, mail_outbox, on_hand=1)
 
     response = checkout(client, seed)
 
@@ -182,8 +192,8 @@ def test_checkout_stock_shortage_rolls_back_everything(client):
         assert session.get(Inventory, seed["variant_id"]).reserved == 0
 
 
-def test_checkout_rejects_client_supplied_totals(client):
-    seed = seed_checkout(client)
+def test_checkout_rejects_client_supplied_totals(client, mail_outbox):
+    seed = seed_checkout(client, mail_outbox)
 
     response = client.post(
         "/api/v1/orders",
@@ -201,14 +211,14 @@ def test_checkout_rejects_client_supplied_totals(client):
         assert session.get(Inventory, seed["variant_id"]).reserved == 0
 
 
-def test_checkout_requires_authentication_and_owned_address(client):
-    seed = seed_checkout(client)
+def test_checkout_requires_authentication_and_owned_address(client, mail_outbox):
+    seed = seed_checkout(client, mail_outbox)
     assert client.post(
         "/api/v1/orders",
         json={"checkout_key": "anonymous", "address_id": seed["address_id"]},
     ).status_code == 401
 
-    other = register(client, "another-buyer@example.com")
+    other = register(client, "another-buyer@example.com", mail_outbox)
     with db.session() as session:
         other_address = UserAddress(
             user_id=other["user_info"]["id"],

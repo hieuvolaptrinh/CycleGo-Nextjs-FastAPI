@@ -10,12 +10,16 @@ import { ApiRequestError } from "@/lib/api/client";
 import { startSession, useShop } from "@/lib/storefront/store";
 import { Field, fieldValue } from "./form-ui";
 import { safeReturnPath, oauthAttemptKey } from "./return-path";
+import { EmailCodeForm } from "./email-code-form";
+import { authErrorMessage } from "./auth-errors";
 
 const authLink = "cursor-pointer inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-semibold text-navy-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700";
 const authInput = "h-12 rounded-md border-neutral-200 bg-neutral-0 px-3.5 text-base text-navy-900 placeholder:text-neutral-400 focus-visible:border-navy-600 focus-visible:ring-navy-200/40";
 
-export function AuthScreen({ mode }: { mode: "sign-in" | "sign-up" }) {
+export function AuthScreen({ mode }: { mode: "sign-in" | "sign-up" | "verify-email" | "forgot-password" }) {
   const isSignUp = mode === "sign-up";
+  const title = { "sign-in": "Chào mừng trở lại", "sign-up": "Tạo tài khoản", "verify-email": "Xác thực email", "forgot-password": "Quên mật khẩu" }[mode];
+  const description = { "sign-in": "Đăng nhập để tiếp tục hành trình của bạn.", "sign-up": "Đăng ký và xác thực email để bắt đầu.", "verify-email": "Nhập mã 6 số được gửi đến email của bạn.", "forgot-password": "Nhận mã qua email để đặt lại mật khẩu của bạn." }[mode];
 
   return (
     <main lang="vi" className="flex-1 bg-bg-subtle px-4 pt-4 pb-10 text-navy-900 sm:px-6 sm:pt-6 sm:pb-16 lg:px-8">
@@ -45,12 +49,14 @@ export function AuthScreen({ mode }: { mode: "sign-in" | "sign-up" }) {
           </aside>
           <section aria-labelledby="auth-title" className="min-w-0 px-6 py-8 sm:px-10 sm:py-10 lg:px-14 lg:py-12">
             <p className="mb-2 text-xs font-semibold tracking-[0.16em] text-neutral-600 uppercase">Tài khoản CycleGo</p>
-            <h1 id="auth-title" className="text-3xl font-bold tracking-tight sm:text-4xl">{isSignUp ? "Tạo tài khoản" : "Chào mừng trở lại"}</h1>
+            <h1 id="auth-title" className="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
             <p className="mt-3 text-sm leading-6 text-neutral-600">
-              {isSignUp ? "Đăng ký để việc mua sắm thuận tiện hơn." : "Đăng nhập để tiếp tục hành trình của bạn."}
+              {description}
             </p>
             <Suspense fallback={<p role="status" className="mt-8 text-sm text-neutral-600">Đang tải biểu mẫu…</p>}>
-              <AuthForm key={mode} isSignUp={isSignUp} />
+              {mode === "verify-email" || mode === "forgot-password"
+                ? <EmailCodeForm key={mode} purpose={mode === "verify-email" ? "verify" : "reset"} />
+                : <AuthForm key={mode} isSignUp={isSignUp} />}
             </Suspense>
           </section>
         </div>
@@ -94,22 +100,23 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
     setError("");
     setIsSubmitting(true);
     try {
-      const response = isSignUp
-        ? await signUpWithApi({
-            fullName: fieldValue(form, "full_name"),
-            email,
-            password,
-            phoneNumber: fieldValue(form, "phone_number"),
-          })
-        : await signInWithApi(email, password);
-      startSession(response);
-      router.replace(next);
+      if (isSignUp) {
+        const delivery = await signUpWithApi({
+          fullName: fieldValue(form, "full_name"), email, password,
+          phoneNumber: fieldValue(form, "phone_number"),
+        });
+        router.push(`/verify-email?${new URLSearchParams({ email: delivery.email, next, sent: "1" })}`);
+      } else {
+        const response = await signInWithApi(email, password);
+        startSession(response);
+        router.replace(next);
+      }
     } catch (requestError) {
-      setError(
-        requestError instanceof ApiRequestError
-          ? ({ "Incorrect email or password": "Email hoặc mật khẩu chưa đúng.", "Email is already registered": "Email này đã được đăng ký. Vui lòng đăng nhập hoặc dùng email khác." }[requestError.message] ?? requestError.message)
-          : "Không thể đăng nhập. Hãy thử lại.",
-      );
+      if (requestError instanceof ApiRequestError && requestError.message === "Email is not verified") {
+        router.push(`/verify-email?${new URLSearchParams({ email, next })}`);
+      } else {
+        setError(authErrorMessage(requestError));
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -136,7 +143,8 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
         </button>
       </div>
       <div className="my-6 flex items-center gap-4 text-xs text-neutral-600"><span className="h-px flex-1 bg-neutral-200" /><span>hoặc tiếp tục bằng email</span><span className="h-px flex-1 bg-neutral-200" /></div>
-      <form className="space-y-5 space-y-5" onSubmit={submit} aria-busy={isSubmitting}>
+      <form className="space-y-5" onSubmit={submit} aria-busy={isSubmitting}>
+        {reason === "password-reset" && <p role="status" className="rounded-md bg-navy-50 px-4 py-3 text-sm leading-6 text-navy-700">Đã đặt lại mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới.</p>}
         {reason === "expired" && <p role="status" className="rounded-md border border-brand-200 bg-brand-50 px-4 py-3 text-sm leading-6 text-brand-900">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</p>}
         {reason === "logout-unconfirmed" && <p role="status" className="rounded-md bg-navy-50 px-4 py-3 text-sm leading-6 text-navy-700">Đã đăng xuất trên trình duyệt này. Chưa xác nhận được việc thu hồi phiên trên máy chủ.</p>}
         {isSignUp && <Field className={authInput} label="Họ và tên" name="full_name" placeholder="Nguyễn Minh Anh" autoComplete="name" maxLength={100} required />}
@@ -161,11 +169,13 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
           </div>
           {isSignUp && <p id="password-hint" className="mt-2 text-xs leading-5 text-neutral-600">Sử dụng ít nhất 8 ký tự cho mật khẩu.</p>}
         </div>
+        {!isSignUp && <Link className={authLink} href={{ pathname: "/forgot-password", query: { next } }}>Quên mật khẩu?</Link>}
         {error && <p role="alert" className="rounded-md border border-danger-600/20 bg-danger-50 px-4 py-3 text-sm leading-6 text-danger-600">{error}</p>}
         <button type="submit" disabled={!ready || isSubmitting} className="cursor-pointer inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand-600 px-5 py-3 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:opacity-50">
           {isSubmitting ? <><LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" /> Đang xử lý…</> : <>{isSignUp ? "Tạo tài khoản" : "Đăng nhập"}<ArrowRight aria-hidden="true" className="size-4" /></>}
         </button>
       </form>
+      <p className="mt-4 text-center"><Link className={authLink} href={{ pathname: "/verify-email", query: { next } }}>Đã đăng ký nhưng chưa xác thực email?</Link></p>
       <p className="mt-4 flex items-center justify-center gap-2 text-xs leading-5 text-neutral-600">
         <ShieldCheck aria-hidden="true" className="size-4 shrink-0" /> Thông tin đăng nhập của bạn được bảo vệ.
       </p>

@@ -1,6 +1,6 @@
 # TK07 — Chỉnh sửa hồ sơ cá nhân
 
-Trang `/account` (đường dẫn `/account/profile` chuyển về đây) đọc hồ sơ của người đăng nhập từ API. Form cho phép sửa tên, số điện thoại và giữ chức năng sửa email đã có của TK06.
+Trang `/account` (đường dẫn `/account/profile` chuyển về đây) đọc hồ sơ của người đăng nhập từ API. Form cho phép sửa tên, số điện thoại và cho phép đổi email qua bước xác thực OTP 6 số trước khi áp dụng email mới.
 
 ## Luồng lưu
 
@@ -45,3 +45,11 @@ node scripts/verify-tk07.mjs
 Script trình duyệt cần Playwright và Microsoft Edge. Nếu Playwright cài ngoài dự án, đặt `TK07_PLAYWRIGHT_MODULE` tới `playwright/index.mjs`. Có thể đặt `TK07_FRONTEND_URL`, `TK07_API_URL`, `TK07_OUTPUT`; mặc định localhost:3333, 127.0.0.1:8888/api/v1 và `docs/evidence/tk07/`. Script chỉ nhận localhost/127.0.0.1, tạo tài khoản giả và không lưu mật khẩu/token vào bằng chứng. Khởi động frontend/backend local theo README trước khi chạy.
 
 Xem [ảnh và kết quả TK07](../docs/evidence/tk07/README.md).
+
+
+## Đổi email sau khi tích hợp OTP
+
+Lưu email khác sẽ mở phần xác thực trên trang hồ sơ. API giữ email cũ, gửi mã đến email mới; xác thực đúng mới đổi email đăng nhập. Có gửi lại mã, thời gian chờ, giới hạn nhập sai và khôi phục yêu cầu đang chờ khi tải lại trang. Xem [README-auth.md](README-auth.md#verifying-a-changed-profile-email).
+
+
+Các script nghiệm thu TK06/TK07 hiện xác thực OTP ngay sau khi tạo tài khoản giả. Khi chạy tương tác, nhập mã từ Mailtrap ở terminal. Với SMTP giả lập, đặt `CYCLEGO_TEST_OUTBOX` tới outbox JSONL chứa các trường `email`, `code`, `purpose`; script chỉ đọc mã của chính tài khoản test và không ghi token/mã vào bằng chứng.

@@ -1,9 +1,11 @@
 "use client";
 
-import { useRef, useState, type ComponentProps, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from "react";
 import { ApiRequestError } from "@/lib/api/client";
 import { profilePhonePattern, validateProfile, type ProfileFieldErrors } from "@/lib/profile-validation";
-import { useShop, type Profile } from "@/lib/storefront/store";
+import { useShop, loadPendingProfileEmailChange, resendProfileEmailChange, confirmProfileEmailChange, type Profile, type ProfileSaveResult } from "@/lib/storefront/store";
+import type { EmailCodeDelivery } from "@/lib/api/auth";
+import { EmailChangeVerification } from "./email-change-verification";
 import { Field, primaryAction } from "../auth/form-ui";
 
 function ProfileField({ error, ...props }: ComponentProps<typeof Field> & { error?: string }) {
@@ -17,12 +19,24 @@ function ProfileField({ error, ...props }: ComponentProps<typeof Field> & { erro
   );
 }
 
-function ProfileForm({ profile, saveProfile }: { profile: Profile; saveProfile: (profile: Profile) => Promise<Profile> }) {
+function ProfileForm({ profile, saveProfile }: { profile: Profile; saveProfile: (profile: Profile) => Promise<ProfileSaveResult> }) {
   const [values, setValues] = useState(profile);
   const [errors, setErrors] = useState<ProfileFieldErrors>({});
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const pending = useRef(false);
+  const [emailVerification, setEmailVerification] = useState<EmailCodeDelivery | null>(null);
+  const [checkingEmail, setCheckingEmail] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadPendingProfileEmailChange().then((delivery) => {
+      if (!cancelled) setEmailVerification(delivery);
+    }).catch(() => {
+      if (!cancelled) setNotice({ type: "error", text: "Chưa tải được yêu cầu đổi email. Bạn có thể nhập lại email mới và lưu để tiếp tục." });
+    }).finally(() => { if (!cancelled) setCheckingEmail(false); });
+    return () => { cancelled = true; };
+  }, []);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,8 +57,12 @@ function ProfileForm({ profile, saveProfile }: { profile: Profile; saveProfile: 
     setSaving(true);
     setNotice(null);
     try {
-      setValues(await saveProfile(next));
-      setNotice({ type: "success", text: "Profile saved." });
+      const saved = await saveProfile(next);
+      setValues(saved);
+      setEmailVerification(saved.emailVerification ?? null);
+      setNotice({ type: "success", text: saved.emailVerification
+        ? "Hồ sơ đã lưu. Hãy xác thực email mới để hoàn tất đổi email."
+        : "Profile saved." });
     } catch (error) {
       if (error instanceof ApiRequestError) {
         const fields = { full_name: "name", phone_number: "phone", email: "email" } as const;
@@ -73,7 +91,7 @@ function ProfileForm({ profile, saveProfile }: { profile: Profile; saveProfile: 
       <h2 className="text-2xl font-semibold tracking-tight text-emerald-950">Profile</h2>
       <p className="mt-2 text-sm leading-6 text-zinc-600">Update the contact details you use for CycleGo.</p>
       <form className="mt-6 max-w-xl" onSubmit={save} noValidate aria-label="Profile" aria-busy={saving}>
-        <fieldset disabled={saving} className="space-y-4">
+        <fieldset disabled={saving || checkingEmail || Boolean(emailVerification)} className="space-y-4">
           <legend className="sr-only">Contact details</legend>
           <ProfileField label="Full name" name="name" autoComplete="name" value={values.name}
             onChange={(event) => change("name", event.target.value)} maxLength={100} required error={errors.name} />
@@ -90,6 +108,19 @@ function ProfileForm({ profile, saveProfile }: { profile: Profile; saveProfile: 
         {notice && <p role={notice.type === "error" ? "alert" : "status"}
           className={`mt-4 text-sm ${notice.type === "error" ? "text-red-700" : "text-emerald-800"}`}>{notice.text}</p>}
       </form>
+      {checkingEmail && <p role="status" className="mt-4 text-sm text-zinc-600">Đang kiểm tra yêu cầu đổi email…</p>}
+      {emailVerification && <EmailChangeVerification key={emailVerification.email} delivery={emailVerification}
+        onVerify={async (code) => {
+          setValues(await confirmProfileEmailChange(emailVerification.email, code));
+          setEmailVerification(null);
+          setNotice({ type: "success", text: "Đã xác thực và cập nhật email mới." });
+        }}
+        onResend={() => resendProfileEmailChange(emailVerification.email)}
+        onEdit={() => {
+          setValues((previous) => ({ ...previous, email: emailVerification.email }));
+          setEmailVerification(null);
+          setNotice(null);
+        }} />}
     </section>
   );
 }

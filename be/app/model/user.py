@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import CheckConstraint, Column, Index, String, UniqueConstraint, text
 from sqlmodel import Field
 
@@ -29,6 +31,7 @@ class User(BaseModel, table=True):
     third_address: str | None = Field(default=None, nullable=True)
     email: str | None = Field(default=None, max_length=255)
     password: str | None = Field(default=None, sa_column=Column("password_hash", String))
+    email_verified_at: datetime | None = Field(default=None)
     auth_provider: str = Field(default="local", sa_column_kwargs={"server_default": "local"})
     provider_subject: str | None = None
     full_name: str | None = None

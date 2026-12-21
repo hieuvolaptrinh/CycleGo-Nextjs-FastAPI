@@ -8,7 +8,10 @@ from app.core.dependencies import (
 )
 from app.core.middleware import inject
 from app.core.security import JWTBearer
-from app.schema.auth_schema import UserResponse
+from app.schema.auth_schema import UserResponse, EmailCodeRequest, EmailCodeResponse, VerifyEmailRequest
+from app.schema.profile_schema import ProfileUpdateResponse, PendingEmailChangeResponse
+from app.services.email_code_service import EmailCodeService
+from app.services.auth_service import to_user_response
 from app.schema.base_schema import Blank
 from app.schema.user_schema import FindUser, FindUserResult, UpsertUser, User
 from app.services.user_service import UserService
@@ -27,7 +30,7 @@ def get_current_user(
     return service.get_by_id(current_user.id)
 
 
-@router.patch("/me", response_model=UserResponse)
+@router.patch("/me", response_model=ProfileUpdateResponse, response_model_exclude_unset=True)
 @inject
 def update_my_profile(
     payload: ProfileUpdate,
@@ -35,6 +38,37 @@ def update_my_profile(
     service: ProfileService = Depends(Provide[Container.profile_service]),
 ):
     return service.update_profile(current_user.id, payload)
+
+
+@router.get("/me/email-change", response_model=PendingEmailChangeResponse)
+@inject
+def pending_email_change(
+    current_user: User = Depends(get_authenticated_user),
+    service: EmailCodeService = Depends(Provide[Container.email_code_service]),
+):
+    return service.pending_email_change(current_user.id)
+
+
+@router.post("/me/email-change", response_model=EmailCodeResponse)
+@inject
+def resend_email_change(
+    payload: EmailCodeRequest,
+    current_user: User = Depends(get_authenticated_user),
+    service: EmailCodeService = Depends(Provide[Container.email_code_service]),
+):
+    _, delivery = service.request_email_change(current_user.id, str(payload.email))
+    return delivery
+
+
+@router.post("/me/email-change/verify", response_model=UserResponse)
+@inject
+def verify_email_change(
+    payload: VerifyEmailRequest,
+    current_user: User = Depends(get_authenticated_user),
+    service: EmailCodeService = Depends(Provide[Container.email_code_service]),
+):
+    user = service.consume(str(payload.email), payload.code, "change_email", user_id=current_user.id)
+    return to_user_response(user)
 
 
 @router.get("/me/addresses", response_model=list[AddressResponse])

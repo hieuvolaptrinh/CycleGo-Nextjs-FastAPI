@@ -13,7 +13,7 @@ Tất cả endpoint dưới đây yêu cầu bearer token hợp lệ. Thành cô
 | Method | Path | Body / kết quả |
 | --- | --- | --- |
 | GET | `/api/v1/user/me` | Hồ sơ của người đăng nhập; `/api/v1/auth/me` vẫn hoạt động. |
-| PATCH | `/api/v1/user/me` | JSON gồm một hoặc nhiều trường `full_name`, `phone_number`, `email`. Trả hồ sơ đã lưu. |
+| PATCH | `/api/v1/user/me` | JSON gồm một hoặc nhiều trường `full_name`, `phone_number`, `email`. Trả hồ sơ đã lưu; email mới chờ OTP, xem README-auth.md. |
 | GET | `/api/v1/user/me/addresses` | Danh sách địa chỉ của người đăng nhập, mặc định trước rồi ID tăng dần. |
 | POST | `/api/v1/user/me/addresses` | Tạo địa chỉ, trả 201. |
 | PATCH | `/api/v1/user/me/addresses/{address_id}` | Cập nhật một hoặc nhiều trường; trả địa chỉ sau cập nhật. |
@@ -56,3 +56,9 @@ Dùng port/user/database phù hợp với môi trường của bạn. Trên môi
 Frontend: từ `fe/`, chạy `npm run test:unit`, `npx tsc --noEmit`, `npm run lint`, `npm run build`. Smoke test `node scripts/verify-tk06.mjs` cần Playwright và Microsoft Edge; nếu Playwright được cài ngoài dự án, đặt `TK06_PLAYWRIGHT_MODULE` trỏ đến `playwright/index.mjs`. Script chỉ chấp nhận localhost/127.0.0.1, tạo hai tài khoản giả trên API local và không lưu mật khẩu/token vào bằng chứng. Có thể đặt `TK06_FRONTEND_URL`, `TK06_API_URL`, `TK06_OUTPUT` để đổi URL và thư mục kết quả.
 
 Xem [bằng chứng kiểm thử TK06](../docs/evidence/tk06/README.md). Checkout hiện có vẫn dùng giỏ và đơn demo; smoke test seed riêng giỏ demo để mở bước shipping, còn hồ sơ và địa chỉ đều đi qua API thật. TK06 chưa thay thế luồng tạo đơn/thanh toán demo.
+
+
+Sau khi tích hợp xác thực email, thay đổi `email` gửi mã 6 số đến email mới và trả thêm `email_verification`. Email hiện tại chỉ đổi sau `POST /api/v1/user/me/email-change/verify`. Tên/số điện thoại vẫn lưu như bình thường. Xem [luồng đổi email](README-auth.md#verifying-a-changed-profile-email).
+
+
+Các script nghiệm thu TK06/TK07 hiện xác thực OTP ngay sau khi tạo tài khoản giả. Khi chạy tương tác, nhập mã từ Mailtrap ở terminal. Với SMTP giả lập, đặt `CYCLEGO_TEST_OUTBOX` tới outbox JSONL chứa các trường `email`, `code`, `purpose`; script chỉ đọc mã của chính tài khoản test và không ghi token/mã vào bằng chứng.

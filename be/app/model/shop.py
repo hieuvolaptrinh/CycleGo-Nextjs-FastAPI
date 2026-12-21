@@ -1,6 +1,7 @@
 """Register all CycleGo shop tables with SQLModel metadata."""
 
 from app.model.auth_session import AuthSession
+from app.model.oauth_ticket import OAuthTicket
 from app.model.bicycle_specs import BicycleSpecs
 from app.model.brand import Brand
 from app.model.cart import Cart
@@ -26,6 +27,7 @@ from app.model.vip_tier import VipTier
 
 __all__ = [
     "AuthSession",
+    "OAuthTicket",
     "BicycleSpecs",
     "Brand",
     "Cart",

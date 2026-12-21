@@ -32,6 +32,15 @@ class Configs(BaseSettings):
         60 * 24 * 180  # 60 minutes * 24 hours * 180 days = 30 days
     )
 
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_REDIRECT_URI: str = ""
+    FACEBOOK_CLIENT_ID: str = ""
+    FACEBOOK_CLIENT_SECRET: str = ""
+    FACEBOOK_REDIRECT_URI: str = ""
+    FACEBOOK_GRAPH_VERSION: str = ""
+    OAUTH_FRONTEND_CALLBACK_URL: str = ""
+
     # Stripe Checkout (test mode)
     STRIPE_SECRET_KEY: str = os.getenv("STRIPE_SECRET_KEY", "")
     STRIPE_WEBHOOK_SECRET: str = os.getenv("STRIPE_WEBHOOK_SECRET", "")

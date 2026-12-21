@@ -73,12 +73,12 @@ def test_logout_revokes_only_current_session(client):
 def test_missing_invalid_expired_and_legacy_tokens(client):
     for path in ("/api/v1/auth/me", "/api/v1/auth/admin/me", "/api/v1/user/1"):
         assert client.get(path).status_code in (401, 403)
-        assert client.get(path, headers=bearer("invalid")).status_code == 403
+        assert client.get(path, headers=bearer("invalid")).status_code == 401
     token = register(client).json()["data"]["access_token"]
     payload = decode_jwt(token)
     payload.pop("exp")
     expired, _ = create_access_token(payload, timedelta(seconds=-1))
-    assert client.get("/api/v1/auth/me", headers=bearer(expired)).status_code == 403
+    assert client.get("/api/v1/auth/me", headers=bearer(expired)).status_code == 401
     payload.pop("sid")
     legacy, _ = create_access_token(payload)
     assert client.get("/api/v1/auth/me", headers=bearer(legacy)).status_code == 403

@@ -2,7 +2,8 @@
 
 import * as React from "react"
 
-import { clearAccessToken, getAccessToken, subscribeToAuthChanges } from "@/lib/auth-session"
+import { getAccessToken, subscribeToAuthChanges } from "@/lib/auth-session"
+import { clearSession } from "@/lib/storefront/store"
 import { ApiRequestError } from "@/lib/api/client"
 import {
   getCart,
@@ -55,11 +56,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setStatus("loading")
     setError(null)
     try {
-      setCart(await getCart(token))
+      const next = await getCart(token)
+      if (getAccessToken() !== token) return
+      setCart(next)
       setStatus("ready")
     } catch (requestError) {
+      if (getAccessToken() !== token) return
       if (isExpiredSession(requestError)) {
-        clearAccessToken()
+        clearSession()
         setCart(emptyCart)
         setStatus("unauthenticated")
         return
@@ -71,7 +75,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     const timer = window.setTimeout(() => void refresh(), 0)
-    const unsubscribe = subscribeToAuthChanges(() => void refresh())
+    const unsubscribe = subscribeToAuthChanges(() => {
+      setCart(emptyCart)
+      setMutationItemId(null)
+      void refresh()
+    })
     return () => {
       window.clearTimeout(timer)
       unsubscribe()
@@ -88,11 +96,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setMutationItemId(itemId)
       setError(null)
       try {
-        setCart(await updateCartItem(token, itemId, quantity))
+        const next = await updateCartItem(token, itemId, quantity)
+        if (getAccessToken() !== token) return
+        setCart(next)
         setStatus("ready")
       } catch (requestError) {
+        if (getAccessToken() !== token) return
         if (isExpiredSession(requestError)) {
-          clearAccessToken()
+          clearSession()
           setCart(emptyCart)
           setStatus("unauthenticated")
         } else {
@@ -100,7 +111,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
         throw requestError
       } finally {
-        setMutationItemId(null)
+        if (getAccessToken() === token) setMutationItemId(null)
       }
     },
     [],
@@ -117,11 +128,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setError(null)
       try {
         await removeCartItem(token, itemId)
-        setCart(await getCart(token))
+        if (getAccessToken() !== token) return
+        const next = await getCart(token)
+        if (getAccessToken() !== token) return
+        setCart(next)
         setStatus("ready")
       } catch (requestError) {
+        if (getAccessToken() !== token) return
         if (isExpiredSession(requestError)) {
-          clearAccessToken()
+          clearSession()
           setCart(emptyCart)
           setStatus("unauthenticated")
         } else {
@@ -129,7 +144,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
         throw requestError
       } finally {
-        setMutationItemId(null)
+        if (getAccessToken() === token) setMutationItemId(null)
       }
     },
     [],

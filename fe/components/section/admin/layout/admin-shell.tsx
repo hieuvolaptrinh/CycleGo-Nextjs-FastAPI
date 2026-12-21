@@ -1,56 +1,170 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { ArrowUpRight, Bike, Boxes, LayoutDashboard, Package, ShoppingBag, Tags, TicketPercent, Users } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { AlertTriangle, LoaderCircle } from "lucide-react";
+import { AdminAccess, AdminAccessDenied } from "../auth/admin-access";
+import { AdminFrame } from "./admin-frame";
+import { EmptyState, StoreButton, storeButtonVariants } from "@/components/storefront";
+import { getAccessToken, subscribeToAuthChanges } from "@/lib/auth-session";
+import { clearSession, signOut } from "@/lib/storefront/store";
+import {
+  adminSignInUrl,
+  checkAdminAccess,
+  type AdminAccessResult,
+} from "@/lib/session";
 import { cn } from "@/lib/utils";
 
-const links = [
-  { label: "Overview", href: "/admin", icon: LayoutDashboard },
-  { label: "Products", href: "/admin/products", icon: Package },
-  { label: "Categories & brands", href: "/admin/categories", icon: Tags },
-  { label: "Inventory", href: "/admin/inventory", icon: Boxes },
-  { label: "Orders", href: "/admin/orders", icon: ShoppingBag },
-  { label: "Customers", href: "/admin/customers", icon: Users },
-  { label: "Promotions", href: "/admin/promotions", icon: TicketPercent },
-];
+type GuardState = { status: "loading" } | AdminAccessResult;
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  return (
-    <div className="min-h-screen bg-[#f5f8f6] text-zinc-950 lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
-      <aside className="flex flex-col border-b border-emerald-950/10 bg-white lg:sticky lg:top-0 lg:h-dvh lg:border-r lg:border-b-0">
-        <div className="flex items-center justify-between gap-3 px-5 py-4 lg:px-6 lg:py-6">
-          <Link href="/admin" className="inline-flex items-center gap-2 text-xl font-heading font-bold tracking-tight">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-trail-ink text-white"><Bike size={19} aria-hidden /></span>
-            CycleGo
-          </Link>
-          <span className="rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-800">Admin</span>
-        </div>
-        <nav aria-label="Administration" className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:px-4">
-          {links.map(({ label, href, icon: Icon }) => {
-            const active = href === "/admin" ? pathname === href : pathname.startsWith(href);
-            return (
-              <Link key={href} href={href} aria-current={active ? "page" : undefined} className={cn("flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors", active ? "bg-emerald-50 text-emerald-900" : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950")}>
-                <Icon size={17} aria-hidden />{label}
-              </Link>
-            );
-          })}
-        </nav>
-        <Link href="/" className="m-4 mt-auto hidden items-center justify-between rounded-lg border border-zinc-200 px-3 py-3 text-sm font-medium hover:bg-zinc-50 lg:flex">
-          View storefront <ArrowUpRight size={16} aria-hidden />
-        </Link>
-      </aside>
-      <div className="min-w-0">
-        <header className="flex min-h-16 items-center justify-between gap-3 border-b border-emerald-950/10 bg-white px-5 lg:px-10">
-          <p className="text-sm font-semibold text-trail-ink">Store management</p>
-          <div className="flex items-center gap-3">
-            <Link href="/" aria-label="View storefront" className="rounded-md p-2 hover:bg-zinc-100 lg:hidden"><ArrowUpRight size={18} /></Link>
-            <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900">Demo workspace</span>
-          </div>
-        </header>
-        <main className="mx-auto max-w-[1440px] px-5 py-8 lg:px-10 lg:py-10">{children}</main>
+  const router = useRouter();
+  const [guard, setGuard] = useState<GuardState>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
+  const leaving = useRef(false);
+  const wasAuthorized = useEffectEvent(() => guard.status === "authorized");
+
+  useEffect(() => {
+    if (signingOut) return;
+    let active = true;
+    let checking = false;
+    let revision = 0;
+    let timer: number | undefined;
+
+    function redirect(reason: "missing" | "expired") {
+      active = false;
+      clearSession();
+      setGuard({ status: "unauthenticated", reason });
+      router.replace(adminSignInUrl(pathname + window.location.search + window.location.hash, reason));
+    }
+
+    async function verifySession() {
+      if (!active || checking || leaving.current) return;
+      const current = ++revision;
+      const token = getAccessToken();
+      checking = true;
+      window.clearTimeout(timer);
+      const result = await checkAdminAccess();
+      if (!active || current !== revision || leaving.current) return;
+      checking = false;
+      if (token !== getAccessToken()) {
+        accountChanged();
+        return;
+      }
+      if (result.status === "unauthenticated") {
+        redirect(wasAuthorized() ? "expired" : result.reason);
+        return;
+      }
+      setGuard(result);
+      if (result.status === "authorized") {
+        timer = window.setTimeout(verifySession, result.recheckAfterMs ?? 60_000);
+      }
+    }
+
+    function accountChanged() {
+      if (!active || leaving.current) return;
+      checking = false;
+      setGuard({ status: "loading" });
+      void verifySession();
+    }
+
+    const unsubscribe = subscribeToAuthChanges(accountChanged);
+    window.addEventListener("focus", verifySession);
+    void verifySession();
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", verifySession);
+      unsubscribe();
+    };
+  }, [attempt, pathname, router, signingOut]);
+
+  async function handleSignOut() {
+    leaving.current = true;
+    setSigningOut(true);
+    setSignOutError("");
+    try {
+      const { revoked } = await signOut();
+      setGuard({ status: "unauthenticated", reason: "missing" });
+      const next = guard.status === "forbidden" ? pathname + window.location.search + window.location.hash : "/admin";
+      router.replace(adminSignInUrl(next, revoked ? undefined : "logout-unconfirmed"));
+    } catch {
+      leaving.current = false;
+      setSignOutError("Không thể đăng xuất. Vui lòng thử lại.");
+      setSigningOut(false);
+    }
+  }
+
+  if (guard.status === "loading" || guard.status === "unauthenticated") {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-bg-subtle px-4">
+        <p role="status" className="flex items-center gap-3 text-body-sm text-fg-muted">
+          <LoaderCircle aria-hidden className="size-5 animate-spin text-brand-700" />
+          {guard.status === "unauthenticated" ? "Đang chuyển đến trang đăng nhập…" : "Đang kiểm tra quyền quản trị…"}
+        </p>
       </div>
-    </div>
+    );
+  }
+
+  if (guard.status === "forbidden") {
+    return (
+      <AdminAccess>
+        <AdminAccessDenied
+          email={guard.user.email}
+          signingOut={signingOut}
+          error={signOutError}
+          onSignOut={handleSignOut}
+        />
+      </AdminAccess>
+    );
+  }
+
+  if (guard.status === "error") {
+    return (
+      <main className="flex min-h-dvh items-center justify-center bg-bg-subtle px-4 py-12 text-fg">
+        <div role="alert" className="w-full max-w-lg wrap-anywhere">
+          <EmptyState
+            icon={<AlertTriangle aria-hidden="true" className="size-8 text-warning-600" />}
+            title="Không thể tải phiên quản trị"
+            description={guard.message}
+          >
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+              <StoreButton
+                variant="primary"
+                size="md"
+                onClick={() => {
+                  setGuard({ status: "loading" });
+                  setAttempt((value) => value + 1);
+                }}
+              >
+                Thử lại
+              </StoreButton>
+              <Link
+                href={adminSignInUrl(pathname)}
+                className={cn(storeButtonVariants({ variant: "secondary", size: "md" }))}
+              >
+                Đi tới đăng nhập
+              </Link>
+            </div>
+          </EmptyState>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <AdminFrame
+      pathname={pathname}
+      user={guard.user}
+      signingOut={signingOut}
+      signOutError={signOutError}
+      onSignOut={handleSignOut}
+    >
+      {children}
+    </AdminFrame>
   );
 }

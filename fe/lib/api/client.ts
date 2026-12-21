@@ -1,17 +1,23 @@
-export type ApiEnvelope<T> = {
-  success: boolean
-  message: string
-  data: T | null
-  errors: Array<{ field: string | null; message: string }> | null
-}
+import type { ApiEnvelope } from "../types"
+
+export type { ApiEnvelope } from "../types"
 
 export class ApiRequestError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
+  readonly status: number
+  readonly errors: ApiEnvelope<unknown>["errors"]
+
+  constructor(message: string, status: number, errors: ApiEnvelope<unknown>["errors"] = null) {
     super(message)
     this.name = "ApiRequestError"
+    this.status = status
+    this.errors = errors
+  }
+
+  get code() {
+    if (this.status === 401) return "UNAUTHORIZED"
+    if (this.status === 403) return "FORBIDDEN"
+    if (this.status === 0) return "NETWORK_ERROR"
+    return "HTTP_ERROR"
   }
 }
 
@@ -25,6 +31,10 @@ export async function apiRequest<T>(
   init: RequestInit = {},
   accessToken?: string | null,
 ): Promise<T> {
+  // Only send account credentials to the configured FastAPI origin.
+  if (!/^https?:\/\/[^/?#@]+$/i.test(apiBaseUrl)) {
+    throw new ApiRequestError("NEXT_PUBLIC_API_URL phải là địa chỉ FastAPI không kèm đường dẫn.", 0)
+  }
   const headers = new Headers(init.headers)
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`)
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
@@ -37,6 +47,7 @@ export async function apiRequest<T>(
       ...init,
       headers,
       cache: "no-store",
+      redirect: "error",
     })
   } catch {
     throw new ApiRequestError(
@@ -50,10 +61,11 @@ export async function apiRequest<T>(
   }
 
   const payload = (await response.json().catch(() => null)) as ApiEnvelope<T> | null
-  if (!response.ok || !payload?.success || payload.data === null) {
+  if (!response.ok || payload?.success !== true || payload.data == null) {
     throw new ApiRequestError(
       payload?.message || "Yêu cầu không thể hoàn thành.",
-      response.status,
+      response.ok ? 502 : response.status,
+      payload?.errors ?? null,
     )
   }
   return payload.data

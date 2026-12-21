@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { storeButtonVariants } from "@/components/storefront/button";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -42,7 +44,14 @@ export function AdminProducts() {
 
   return (
     <>
-      <AdminHeading title="Products" description="Manage bikes and components in the demo catalog." action={<Button size="lg" onClick={() => setEditor("new")}><Plus aria-hidden /> Add product</Button>} />
+      <AdminHeading title="Products" description="Manage bikes and components in the demo catalog." action={
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/categories" className={storeButtonVariants({ variant: "secondary" })}>
+            Categories &amp; brands
+          </Link>
+          <Button size="lg" onClick={() => setEditor("new")}><Plus aria-hidden /> Add product</Button>
+        </div>
+      } />
       <div className="overflow-hidden rounded-2xl border border-emerald-950/10 bg-white">
         <div className="relative m-4 max-w-sm">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-500" />

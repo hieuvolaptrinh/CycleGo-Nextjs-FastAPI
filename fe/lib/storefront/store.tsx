@@ -1,7 +1,10 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { clearAccessToken } from "@/lib/auth-session";
+import { clearAccessToken, getAccessToken, saveAccessToken } from "@/lib/auth-session";
+import { signOutWithApi } from "@/lib/api/auth";
+import { ApiRequestError } from "@/lib/api/client";
+import type { AuthResponse } from "@/lib/types";
 import { products, type Product, type Variant } from "./catalog";
 import { getPromotionProgress } from "./promotions";
 
@@ -84,9 +87,19 @@ function getStoreSnapshot(): ShopState {
   return browserState!;
 }
 
+function onStorage(event: StorageEvent) {
+  if (event.key !== storageKey && event.key !== null) return;
+  browserState = undefined;
+  subscriptions.forEach((listener) => listener());
+}
+
 function subscribe(listener: () => void) {
+  if (!subscriptions.size) window.addEventListener("storage", onStorage);
   subscriptions.add(listener);
-  return () => subscriptions.delete(listener);
+  return () => {
+    subscriptions.delete(listener);
+    if (!subscriptions.size) window.removeEventListener("storage", onStorage);
+  };
 }
 
 function update(updater: (state: ShopState) => ShopState) {
@@ -149,9 +162,30 @@ function signIn(profile: Profile) {
   update((state) => ({ ...state, profile }));
 }
 
-function signOut() {
+export function startSession({ access_token, user_info }: AuthResponse) {
+  saveAccessToken(access_token);
+  signIn({
+    name: user_info.full_name || user_info.email,
+    email: user_info.email,
+    phone: user_info.phone_number || undefined,
+  });
+}
+
+export function clearSession() {
+  update((state) => state.profile ? { ...state, profile: null } : state);
   clearAccessToken();
-  update((state) => ({ ...state, profile: null }));
+}
+
+export async function signOut() {
+  const token = getAccessToken();
+  clearSession();
+  if (!token) return { revoked: true };
+  try {
+    const result = await signOutWithApi(token);
+    return { revoked: result.signed_out };
+  } catch (error) {
+    return { revoked: error instanceof ApiRequestError && [401, 403].includes(error.status) };
+  }
 }
 
 function saveAddress(address: Address) {

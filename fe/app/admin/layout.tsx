@@ -3,7 +3,7 @@ import { AdminShell } from "@/components/section/admin/layout/admin-shell";
 
 export default function Layout({ children }: LayoutProps<"/admin">) {
   return (
-    <Suspense fallback={<p role="status" className="p-6 text-sm text-zinc-600">Loading store management…</p>}>
+    <Suspense fallback={<p role="status" className="p-6 text-body-sm text-fg-muted">Đang tải trang quản trị…</p>}>
       <AdminShell>{children}</AdminShell>
     </Suspense>
   );

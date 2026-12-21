@@ -14,7 +14,7 @@ export function safeReturnPath(value: string | null) {
       target.origin !== internalOrigin ||
       pathname.startsWith("//") ||
       pathname.includes("\\") ||
-      /^\/sign-(in|up)\/?$/i.test(pathname)
+      /^\/(?:sign-(?:in|up)|admin\/sign-in)\/?$/i.test(pathname)
     ) {
       return fallbackPath;
     }

@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Bike, Eye, EyeOff, LoaderCircle, MapPin, Package, ShieldCheck } from "lucide-react";
-import { oauthLoginUrl, signInWithApi, signUpWithApi, type OAuthProvider } from "@/lib/api/auth";
+import { oauthLoginUrl, requestEmailCode, signInWithApi, signUpWithApi, type OAuthProvider } from "@/lib/api/auth";
 import { ApiRequestError } from "@/lib/api/client";
 import { startSession, useShop } from "@/lib/storefront/store";
 import { Field, fieldValue } from "./form-ui";
@@ -74,6 +74,8 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [confirmPasswordError, setConfirmPasswordError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   function socialSignIn(provider: OAuthProvider) {
@@ -98,6 +100,12 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
     const email = fieldValue(form, "email").toLowerCase();
     const password = String(form.get("password") ?? "");
     setError("");
+    setConfirmPasswordError("");
+    if (isSignUp && password !== String(form.get("confirm_password") ?? "")) {
+      setConfirmPasswordError("Mật khẩu xác nhận chưa khớp.");
+      (event.currentTarget.elements.namedItem("confirm_password") as HTMLInputElement | null)?.focus();
+      return;
+    }
     setIsSubmitting(true);
     try {
       if (isSignUp) {
@@ -105,15 +113,24 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
           fullName: fieldValue(form, "full_name"), email, password,
           phoneNumber: fieldValue(form, "phone_number"),
         });
-        router.push(`/verify-email?${new URLSearchParams({ email: delivery.email, next, sent: "1" })}`);
+        router.push(`/verify-email?${new URLSearchParams({ email: delivery.email || email, next, sent: "1" })}`);
       } else {
         const response = await signInWithApi(email, password);
         startSession(response);
         router.replace(next);
       }
     } catch (requestError) {
-      if (requestError instanceof ApiRequestError && requestError.message === "Email is not verified") {
-        router.push(`/verify-email?${new URLSearchParams({ email, next })}`);
+      if (!isSignUp && requestError instanceof ApiRequestError && requestError.status === 403 && requestError.message === "Email is not verified") {
+        // The sign-in API checks the password before exposing this state.
+        const query = new URLSearchParams({ email, next });
+        try {
+          const delivery = await requestEmailCode(email, "verify");
+          query.set("email", delivery.email || email);
+          query.set("sent", "1");
+        } catch {
+          query.set("delivery", "failed");
+        }
+        router.push(`/verify-email?${query}`);
       } else {
         setError(authErrorMessage(requestError));
       }
@@ -160,6 +177,8 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
               placeholder={isSignUp ? "Tạo mật khẩu của bạn" : "Nhập mật khẩu"}
               autoComplete={isSignUp ? "new-password" : "current-password"}
               minLength={isSignUp ? 8 : 6}
+              maxLength={isSignUp ? 72 : undefined}
+              onChange={() => setConfirmPasswordError("")}
               aria-describedby={isSignUp ? "password-hint" : undefined}
               required
             />
@@ -169,13 +188,34 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
           </div>
           {isSignUp && <p id="password-hint" className="mt-2 text-xs leading-5 text-neutral-600">Sử dụng ít nhất 8 ký tự cho mật khẩu.</p>}
         </div>
+        {isSignUp && <div>
+          <div className="relative">
+            <Field
+              className={`${authInput} pr-14`}
+              label="Xác nhận mật khẩu"
+              name="confirm_password"
+              type={showConfirmPassword ? "text" : "password"}
+              placeholder="Nhập lại mật khẩu của bạn"
+              autoComplete="new-password"
+              minLength={8}
+              maxLength={72}
+              required
+              aria-invalid={Boolean(confirmPasswordError) || undefined}
+              aria-describedby={confirmPasswordError ? "confirm-password-error" : undefined}
+              onChange={() => setConfirmPasswordError("")}
+            />
+            <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} aria-label={showConfirmPassword ? "Ẩn mật khẩu xác nhận" : "Hiện mật khẩu xác nhận"} aria-pressed={showConfirmPassword} className="cursor-pointer absolute right-1 bottom-1 grid size-10 place-items-center rounded-sm text-neutral-600 hover:bg-navy-50 hover:text-navy-900 focus-visible:outline-2 focus-visible:outline-navy-600">
+              {showConfirmPassword ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
+            </button>
+          </div>
+          {confirmPasswordError && <p id="confirm-password-error" role="alert" className="mt-2 text-sm leading-6 text-danger-600">{confirmPasswordError}</p>}
+        </div>}
         {!isSignUp && <Link className={authLink} href={{ pathname: "/forgot-password", query: { next } }}>Quên mật khẩu?</Link>}
         {error && <p role="alert" className="rounded-md border border-danger-600/20 bg-danger-50 px-4 py-3 text-sm leading-6 text-danger-600">{error}</p>}
         <button type="submit" disabled={!ready || isSubmitting} className="cursor-pointer inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand-600 px-5 py-3 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:opacity-50">
           {isSubmitting ? <><LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" /> Đang xử lý…</> : <>{isSignUp ? "Tạo tài khoản" : "Đăng nhập"}<ArrowRight aria-hidden="true" className="size-4" /></>}
         </button>
       </form>
-      <p className="mt-4 text-center"><Link className={authLink} href={{ pathname: "/verify-email", query: { next } }}>Đã đăng ký nhưng chưa xác thực email?</Link></p>
       <p className="mt-4 flex items-center justify-center gap-2 text-xs leading-5 text-neutral-600">
         <ShieldCheck aria-hidden="true" className="size-4 shrink-0" /> Thông tin đăng nhập của bạn được bảo vệ.
       </p>

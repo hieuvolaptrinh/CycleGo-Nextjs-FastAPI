@@ -7,12 +7,12 @@ const messages: Record<string, string> = {
   "Credentials changed. Please sign in again": "Thông tin đăng nhập đã thay đổi. Vui lòng đăng nhập lại.",
   "Email change requires verification": "Chưa thể thay đổi email trong hồ sơ. Email mới cần được xác thực.",
   "Incorrect email or password": "Email hoặc mật khẩu chưa đúng.",
-  "Email is already registered": "Email này đã được đăng ký. Nếu chưa xác thực, hãy chọn Xác thực email bên dưới.",
+  "Email is already registered": "Email này đã được đăng ký. Vui lòng đăng nhập để tiếp tục và xác thực email nếu cần.",
   "Email is not verified": "Vui lòng xác thực email trước khi đăng nhập.",
   "Invalid or expired code": "Mã không đúng hoặc đã hết hạn. Kiểm tra lại mã hoặc yêu cầu gửi mã mới.",
   "Too many incorrect attempts. Please try again in one hour": "Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau một giờ.",
   "Email delivery is not configured": "Dịch vụ gửi email chưa được cấu hình. Vui lòng liên hệ quản trị viên.",
-  "Could not send email. Please try again": "Chưa gửi được email. Vui lòng thử lại. Nếu đã đăng ký, bạn có thể tiếp tục ở Xác thực email.",
+  "Could not send email. Please try again": "Chưa gửi được email. Vui lòng thử lại. Nếu đã đăng ký, hãy đăng nhập để tiếp tục xác thực email.",
   "Authentication is not configured": "Dịch vụ tài khoản chưa được cấu hình. Vui lòng thử lại sau.",
 };
 

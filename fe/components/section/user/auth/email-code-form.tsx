@@ -16,14 +16,20 @@ const linkClass = "cursor-pointer inline-flex min-h-11 items-center justify-cent
 
 export function EmailCodeForm({ purpose }: { purpose: "verify" | "reset" }) {
   const params = useSearchParams();
+  return <EmailCodeFields key={`${purpose}:${params.toString()}`} purpose={purpose} />;
+}
+
+function EmailCodeFields({ purpose }: { purpose: "verify" | "reset" }) {
+  const params = useSearchParams();
   const router = useRouter();
   const next = safeReturnPath(params.get("next"));
   const wasSent = purpose === "verify" && params.get("sent") === "1";
-  const [phase, setPhase] = useState<"request" | "code" | "done">(wasSent ? "code" : "request");
+  const deliveryFailed = purpose === "verify" && params.get("delivery") === "failed";
+  const [phase, setPhase] = useState<"request" | "code" | "done">(purpose === "verify" ? "code" : "request");
   const [email, setEmail] = useState(params.get("email") ?? "");
   const [code, setCode] = useState("");
   const [cooldown, setCooldown] = useState(wasSent ? 60 : 0);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(deliveryFailed ? "Chưa gửi được mã xác thực. Vui lòng chọn Gửi lại mã để thử lại." : "");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -48,6 +54,9 @@ export function EmailCodeForm({ purpose }: { purpose: "verify" | "reset" }) {
       setCode("");
       setPhase("code");
       setCooldown(delivery.resend_after);
+      if (purpose === "verify") {
+        router.replace(`/verify-email?${new URLSearchParams({ email: delivery.email, next, sent: "1" })}`, { scroll: false });
+      }
       setNotice(purpose === "reset"
         ? "Nếu email này thuộc tài khoản đã xác thực, bạn sẽ nhận được mã đặt lại mật khẩu."
         : "Yêu cầu gửi mã đã được tiếp nhận. Hãy kiểm tra hộp thư và thư rác.");
@@ -95,6 +104,13 @@ export function EmailCodeForm({ purpose }: { purpose: "verify" | "reset" }) {
     }
   }
 
+  if (purpose === "verify" && !email.trim()) return (
+    <div className="mt-7 space-y-4">
+      <p role="alert" className="text-sm leading-6 text-neutral-600">Vui lòng đăng nhập để tiếp tục xác thực email.</p>
+      <Link className={linkClass} href={{ pathname: "/sign-in", query: { next } }}>Đến trang đăng nhập</Link>
+    </div>
+  );
+
   if (phase === "done") return (
     <div className="mt-7 space-y-5">
       <div role="status" className="rounded-md border border-navy-200 bg-navy-50 p-5 text-navy-800">
@@ -140,7 +156,13 @@ export function EmailCodeForm({ purpose }: { purpose: "verify" | "reset" }) {
       </form>
       {phase === "code" && <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <button type="button" className={linkClass} disabled={busy || cooldown > 0} onClick={sendCode}>{cooldown > 0 ? `Gửi lại mã sau ${cooldown}s` : "Gửi lại mã"}</button>
-        <button type="button" className={linkClass} disabled={busy} onClick={() => { setPhase("request"); setCode(""); setError(""); setNotice(""); }}>Dùng email khác</button>
+        <button type="button" className={linkClass} disabled={busy} onClick={() => {
+          if (purpose === "verify") {
+            router.push(`/sign-in?${new URLSearchParams({ next })}`);
+            return;
+          }
+          setPhase("request"); setCode(""); setError(""); setNotice("");
+        }}>Dùng email khác</button>
       </div>}
       {phase === "request" && cooldown > 0 && <p role="status" className="mt-3 text-sm text-neutral-600">Bạn có thể gửi lại sau {cooldown}s.</p>}
       <div className="mt-6 border-t border-neutral-200 pt-5 text-center"><Link className={linkClass} href={{ pathname: "/sign-in", query: { next } }}>Quay lại đăng nhập</Link></div>

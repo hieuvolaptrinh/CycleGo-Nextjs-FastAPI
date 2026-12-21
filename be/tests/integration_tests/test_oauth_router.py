@@ -7,7 +7,7 @@ from app.services.oauth_service import OAuthService
 
 
 @pytest.fixture(autouse=True)
-def oauth_settings(monkeypatch):
+def oauth_settings(monkeypatch, mail_outbox):
     monkeypatch.setattr(configs, "SECRET_KEY", "test-oauth-key")
     monkeypatch.setattr(configs, "OAUTH_FRONTEND_CALLBACK_URL", "http://localhost:3000/auth/callback")
     monkeypatch.setattr(configs, "FACEBOOK_GRAPH_VERSION", "v23.0")
@@ -116,9 +116,11 @@ def test_http_exchange_and_expired_grant(client, monkeypatch, provider):
     assert exchange(client, provider, response).status_code == 403
 
 
-def test_oauth_does_not_merge_local_email(client, monkeypatch):
-    local = client.post("/api/v1/auth/sign-up", data={"email": "same@example.com",
-        "password": "test-password", "phone_number": "0123456789"}).json()["data"]["user_info"]
+def test_oauth_does_not_merge_local_email(client, monkeypatch, mail_outbox):
+    assert client.post("/api/v1/auth/sign-up", data={"email": "same@example.com",
+        "password": "test-password", "phone_number": "0123456789"}).status_code == 201
+    local = client.post("/api/v1/auth/verify-email", json={"email": "same@example.com",
+        "code": mail_outbox[-1]["code"]}).json()["data"]["user_info"]
     monkeypatch.setattr(OAuthService, "fetch_profile", lambda *args: {"sub": "social-id", "email": "same@example.com"})
     social = exchange(client, "google", finish(client, "google", start(client, "google"), code="ok")).json()["data"]["user_info"]
     assert social["id"] != local["id"]

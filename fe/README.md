@@ -55,3 +55,12 @@ docker compose up -d --build
 ```
 
 FastAPI is exposed on 127.0.0.1:8888, matching the frontend default NEXT_PUBLIC_API_URL. PostgreSQL data volumes are preserved. No local/override Compose file is required. The proxy network configured in the main Compose file must exist.
+
+
+## Email verification and forgotten passwords
+
+`/sign-up` now opens `/verify-email` after registering. The six-digit code must be confirmed before a session is stored. The page supports pasting the full code, resending with a 60-second countdown, and changing the email address used to request a code. Returning unverified users can continue from the sign-in page. The safe `next` destination is preserved through these pages.
+
+`/sign-in` links to `/forgot-password`: request a code, enter it with a new password and confirmation, then return to sign-in. Password reset ends all previous backend sessions and clears the current browser session. Loading, delivery errors, invalid/expired codes and attempt lockouts are shown in Vietnamese with accessible status/error messages. Passwords and codes stay in the form and are not stored in URL or browser storage.
+
+The backend must have the latest migration and Mailtrap SMTP configuration from `../be/README-auth.md`. Mailtrap Sandbox captures messages in its inbox; configure Mailtrap live sending credentials for delivery to real recipients.

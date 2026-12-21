@@ -12,6 +12,9 @@ from app.repository.product_repository import ProductRepository
 from app.repository.promotion_repository import PromotionRepository
 from app.repository.user_repository import UserRepository
 from app.services.auth_service import AuthService
+from app.services.email_code_service import EmailCodeService
+from app.services.mail_service import MailService
+from app.repository.email_code_repository import EmailCodeRepository
 from app.services.oauth_service import OAuthService
 from app.repository.oauth_repository import OAuthRepository
 from app.services.catalog_service import CatalogService
@@ -28,6 +31,7 @@ class Container(containers.DeclarativeContainer):
         modules=[
             "app.rag.router",
             "app.api.v1.endpoints.auth",
+            "app.api.v1.endpoints.email_auth",
             "app.api.v1.endpoints.oauth",
             "app.api.v1.endpoints.category",
             "app.api.v1.endpoints.cart",
@@ -90,10 +94,17 @@ class Container(containers.DeclarativeContainer):
         secure=configs.MINIO_SECURE,
     )
 
+    mail_service = providers.Singleton(MailService)
+    email_code_repository = providers.Factory(EmailCodeRepository, session_factory=db.provided.session)
+    email_code_service = providers.Factory(
+        EmailCodeService, repository=email_code_repository, mail_service=mail_service,
+    )
+
     auth_service = providers.Factory(
         AuthService,
         user_repository=user_repository,
         storage_service=storage_service,
+        email_code_service=email_code_service,
     )
     oauth_repository = providers.Factory(OAuthRepository, session_factory=db.provided.session)
     oauth_service = providers.Factory(OAuthService, repository=oauth_repository, auth_service=auth_service)

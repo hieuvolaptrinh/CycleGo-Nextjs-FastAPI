@@ -17,6 +17,8 @@ class ResponseFormatMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         response = await call_next(request)
+        if request.url.path.startswith(("/api/v1/auth/", "/api/v2/auth/")):
+            response.headers["Cache-Control"] = "no-store"
         content_type = response.headers.get("content-type", "")
 
         if (

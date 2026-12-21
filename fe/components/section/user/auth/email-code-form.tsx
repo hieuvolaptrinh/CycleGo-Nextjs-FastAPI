@@ -1,0 +1,149 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowRight, CheckCircle2, Eye, EyeOff, LoaderCircle, Mail } from "lucide-react";
+import { requestEmailCode, resetPassword, verifyEmail } from "@/lib/api/auth";
+import { clearSession, startSession } from "@/lib/storefront/store";
+import { Field, fieldValue } from "./form-ui";
+import { safeReturnPath } from "./return-path";
+import { authErrorMessage } from "./auth-errors";
+
+const inputClass = "h-12 rounded-md border-neutral-200 bg-neutral-0 px-3.5 text-base text-navy-900 focus-visible:border-navy-600 focus-visible:ring-navy-200/40";
+const buttonClass = "cursor-pointer inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand-600 px-5 py-3 text-sm font-bold text-navy-900 hover:bg-brand-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:opacity-50";
+const linkClass = "cursor-pointer inline-flex min-h-11 items-center justify-center rounded-sm text-sm font-semibold text-navy-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:opacity-50";
+
+export function EmailCodeForm({ purpose }: { purpose: "verify" | "reset" }) {
+  const params = useSearchParams();
+  const router = useRouter();
+  const next = safeReturnPath(params.get("next"));
+  const wasSent = purpose === "verify" && params.get("sent") === "1";
+  const [phase, setPhase] = useState<"request" | "code" | "done">(wasSent ? "code" : "request");
+  const [email, setEmail] = useState(params.get("email") ?? "");
+  const [code, setCode] = useState("");
+  const [cooldown, setCooldown] = useState(wasSent ? 60 : 0);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const inFlight = useRef(false);
+  const counting = cooldown > 0;
+
+  useEffect(() => {
+    if (!counting) return;
+    const timer = window.setInterval(() => setCooldown((value) => Math.max(0, value - 1)), 1000);
+    return () => window.clearInterval(timer);
+  }, [counting]);
+
+  async function sendCode() {
+    if (inFlight.current || cooldown > 0) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const delivery = await requestEmailCode(email.trim().toLowerCase(), purpose);
+      setEmail(delivery.email);
+      setCode("");
+      setPhase("code");
+      setCooldown(delivery.resend_after);
+      setNotice(purpose === "reset"
+        ? "Nếu email này thuộc tài khoản đã xác thực, bạn sẽ nhận được mã đặt lại mật khẩu."
+        : "Yêu cầu gửi mã đã được tiếp nhận. Hãy kiểm tra hộp thư và thư rác.");
+    } catch (requestError) {
+      setError(authErrorMessage(requestError));
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (inFlight.current) return;
+    if (phase === "request") { await sendCode(); return; }
+    const form = new FormData(event.currentTarget);
+    const password = String(form.get("new_password") ?? "");
+    if (purpose === "reset" && password !== String(form.get("confirm_password") ?? "")) {
+      setError("Mật khẩu xác nhận chưa khớp.");
+      return;
+    }
+    if (purpose === "reset" && new TextEncoder().encode(password).length > 72) {
+      setError("Mật khẩu không được vượt quá 72 byte UTF-8. Vui lòng dùng mật khẩu ngắn hơn.");
+      return;
+    }
+    inFlight.current = true;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      if (purpose === "verify") {
+        const response = await verifyEmail(email.trim().toLowerCase(), fieldValue(form, "code"));
+        startSession(response);
+        router.replace(next);
+      } else {
+        await resetPassword(email.trim().toLowerCase(), fieldValue(form, "code"), password);
+        clearSession();
+        setPhase("done");
+      }
+    } catch (requestError) {
+      setError(authErrorMessage(requestError));
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  if (phase === "done") return (
+    <div className="mt-7 space-y-5">
+      <div role="status" className="rounded-md border border-navy-200 bg-navy-50 p-5 text-navy-800">
+        <CheckCircle2 aria-hidden="true" className="mb-3 size-7" />
+        <h2 className="text-lg font-bold">Đã đặt lại mật khẩu</h2>
+        <p className="mt-2 text-sm leading-6">Các phiên đăng nhập cũ đã kết thúc. Hãy đăng nhập bằng mật khẩu mới để tiếp tục.</p>
+      </div>
+      <Link className={buttonClass} href={{ pathname: "/sign-in", query: { next, reason: "password-reset" } }}>Đến trang đăng nhập <ArrowRight aria-hidden="true" className="size-4" /></Link>
+    </div>
+  );
+
+  return (
+    <div className="mt-7">
+      <form className="space-y-5" onSubmit={submit} aria-busy={busy}>
+        {phase === "request" ? (
+          <Field className={inputClass} label="Email" name="email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="ban@example.com" disabled={busy} />
+        ) : (
+          <>
+            <div className="rounded-md border border-neutral-200 bg-bg-subtle p-4 text-sm leading-6">
+              <p className="flex items-center gap-2 font-semibold"><Mail aria-hidden="true" className="size-4 shrink-0" />Email nhận mã</p>
+              <p className="mt-1 break-all">{email}</p>
+              <p className="mt-2 text-neutral-600">Mã có hiệu lực 10 phút. Bạn được nhập sai tối đa 5 lần trong một giờ. Mã mới thay thế mã cũ. Tối đa 5 lần gửi mỗi giờ.</p>
+            </div>
+            <Field className={`${inputClass} text-center font-mono text-2xl tracking-[0.4em]`} label="Mã xác thực 6 số" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} required value={code} onChange={(event) => setCode(event.target.value.replace(/[^0-9]/g, "").slice(0, 6))} placeholder="000000" disabled={busy} aria-describedby="email-code-help" />
+            <p id="email-code-help" className="text-xs leading-5 text-neutral-600">Bạn có thể dán toàn bộ mã từ email vào ô trên.</p>
+            {purpose === "reset" && (
+              <>
+                <div className="relative">
+                  <Field className={`${inputClass} pr-14`} label="Mật khẩu mới" name="new_password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={8} maxLength={72} required disabled={busy} aria-describedby="reset-password-hint" />
+                  <button className="absolute right-1 bottom-1 grid size-10 cursor-pointer place-items-center rounded-sm text-neutral-600 focus-visible:outline-2 focus-visible:outline-navy-600" type="button" aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}</button>
+                </div>
+                <Field className={inputClass} label="Xác nhận mật khẩu mới" name="confirm_password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={8} maxLength={72} required disabled={busy} />
+                <p id="reset-password-hint" className="text-xs leading-5 text-neutral-600">Ít nhất 8 ký tự, tối đa 72 byte UTF-8. Các phiên đăng nhập cũ sẽ kết thúc.</p>
+              </>
+            )}
+          </>
+        )}
+        {notice && <p role="status" className="rounded-md bg-navy-50 px-4 py-3 text-sm leading-6 text-navy-700">{notice}</p>}
+        {error && <p role="alert" className="rounded-md border border-danger-600/20 bg-danger-50 px-4 py-3 text-sm leading-6 text-danger-600">{error}</p>}
+        <button className={buttonClass} type="submit" disabled={busy || (phase === "request" && cooldown > 0)}>
+          {busy ? <><LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />Đang xử lý…</> : <>{phase === "request" ? "Gửi mã xác thực" : purpose === "verify" ? "Xác thực email và tiếp tục" : "Đặt lại mật khẩu"}<ArrowRight aria-hidden="true" className="size-4" /></>}
+        </button>
+      </form>
+      {phase === "code" && <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <button type="button" className={linkClass} disabled={busy || cooldown > 0} onClick={sendCode}>{cooldown > 0 ? `Gửi lại mã sau ${cooldown}s` : "Gửi lại mã"}</button>
+        <button type="button" className={linkClass} disabled={busy} onClick={() => { setPhase("request"); setCode(""); setError(""); setNotice(""); }}>Dùng email khác</button>
+      </div>}
+      {phase === "request" && cooldown > 0 && <p role="status" className="mt-3 text-sm text-neutral-600">Bạn có thể gửi lại sau {cooldown}s.</p>}
+      <div className="mt-6 border-t border-neutral-200 pt-5 text-center"><Link className={linkClass} href={{ pathname: "/sign-in", query: { next } }}>Quay lại đăng nhập</Link></div>
+    </div>
+  );
+}

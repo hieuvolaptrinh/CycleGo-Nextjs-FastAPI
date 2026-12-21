@@ -32,6 +32,13 @@ class Configs(BaseSettings):
         60 * 24 * 180  # 60 minutes * 24 hours * 180 days = 30 days
     )
 
+    # Mailtrap SMTP: STARTTLS by default, implicit TLS on port 465.
+    MAILTRAP_HOST: str = "sandbox.smtp.mailtrap.io"
+    MAILTRAP_PORT: int = 2525
+    MAILTRAP_USER: str = ""
+    MAILTRAP_PASS: str = ""
+    MAILTRAP_SENDER: str = "CycleGo <no-reply@cyclego.example>"
+
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
     GOOGLE_REDIRECT_URI: str = ""

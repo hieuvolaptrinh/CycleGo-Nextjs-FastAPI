@@ -40,9 +40,11 @@ class AuthService:
         self,
         user_repository: UserRepository,
         storage_service: StorageService,
+        email_code_service,
     ):
         self.user_repository = user_repository
         self.storage_service = storage_service
+        self.email_code_service = email_code_service
 
     def sign_in(self, sign_in_info: SignIn) -> dict:
         user = self.user_repository.find_by_email(sign_in_info.email)
@@ -54,6 +56,8 @@ class AuthService:
         return self._create_auth_response(user)
 
     def _create_auth_response(self, user: User) -> dict:
+        if user.auth_provider == "local" and user.email_verified_at is None:
+            raise AuthError(detail="Email is not verified")
         token_lifespan = timedelta(minutes=configs.ACCESS_TOKEN_EXPIRE_MINUTES)
         session_id = uuid4().hex
         access_token, expiration = create_access_token(
@@ -61,7 +65,7 @@ class AuthService:
             token_lifespan,
         )
         self.user_repository.create_session(
-            session_id, user.id, datetime.strptime(expiration, configs.DATETIME_FORMAT)
+            session_id, user.id, datetime.strptime(expiration, configs.DATETIME_FORMAT), user.password
         )
         return {
             "access_token": access_token,
@@ -72,6 +76,7 @@ class AuthService:
     def sign_up(self, user_info: SignUp, logo_file: UploadFile | None = None) -> dict:
         if not configs.SECRET_KEY:
             raise AppError(503, "AUTH_NOT_CONFIGURED", "Authentication is not configured")
+        self.email_code_service.mail_service.ensure_configured()
         if self.user_repository.find_by_email(user_info.email):
             raise DuplicatedError("Email is already registered")
         user_data = user_info.model_dump(exclude={"password"})
@@ -88,19 +93,24 @@ class AuthService:
             created_user = self.user_repository.create(user)
         except DuplicatedError:
             raise DuplicatedError("Email is already registered") from None
-        return self._create_auth_response(created_user)
+        return self.email_code_service.send(created_user.email, "verify_email")
 
     def update_profile(
         self, user_id: int, user_info: UpdateUser, logo_file: UploadFile | None = None
     ) -> dict:
         # chuyển thành dict nhưng chỉ lấy những field có giá trị khác None (nhớ là =true)
         update_data = user_info.model_dump(exclude_unset=True)
+        if "email" in update_data:
+            user = self.user_repository.read_by_id(user_id)
+            if str(update_data["email"]).strip().lower() != (user.email or "").strip().lower():
+                raise AuthError(detail="Email change requires verification")
+            update_data.pop("email")
         if logo_file is not None:
             logo_url = self.storage_service.upload_image(logo_file, f"users/{user_id}")
             update_data["logo_img_url"] = logo_url
 
         if not update_data:
-            raise ValueError("No data provided for update")
+            return to_user_response(self.user_repository.read_by_id(user_id))
 
         updated_user = self.user_repository.update_profile(user_id, data=update_data)
 

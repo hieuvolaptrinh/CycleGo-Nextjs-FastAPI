@@ -118,6 +118,28 @@ class UpdateUser(BaseModel):
         return cls(**{key: value for key, value in values.items() if value is not None})
 
 
+class EmailCodeRequest(BaseModel):
+    email: EmailStr
+
+
+class VerifyEmailRequest(EmailCodeRequest):
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+class ResetPasswordRequest(VerifyEmailRequest):
+    new_password: Annotated[str, Field(min_length=8, max_length=72), AfterValidator(validate_password)]
+
+
+class EmailCodeResponse(BaseModel):
+    email: str
+    expires_in: int
+    resend_after: int
+
+
+class PasswordResetResponse(BaseModel):
+    password_reset: bool
+
+
 class Payload(BaseModel):
     sid: str
     id: int

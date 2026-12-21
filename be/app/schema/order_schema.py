@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 MAX_IDENTIFIER = 2_147_483_647
@@ -70,6 +70,26 @@ class OrderSnapshotResponse(BaseModel):
     shipping_fee_minor: int
     total_minor: int
     items: list[OrderSnapshotItemResponse]
+
+
+class CheckoutOrderCreate(BaseModel):
+    """Create an order from the authenticated customer's current cart."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    checkout_key: str = Field(min_length=1, max_length=128)
+    address_id: int = Field(gt=0, le=MAX_IDENTIFIER)
+
+    @field_validator("checkout_key", mode="before")
+    @classmethod
+    def strip_checkout_key(cls, value: str) -> str:
+        if not isinstance(value, str) or not (text := value.strip()):
+            raise ValueError("must not be blank")
+        return text
+
+
+class CheckoutOrderResponse(OrderSnapshotResponse):
+    expires_at: datetime
 
 
 AdminOrderStatus = Literal["processing", "shipping", "completed"]

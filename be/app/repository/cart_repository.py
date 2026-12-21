@@ -93,6 +93,22 @@ class CartRepository:
         return session.scalar(statement)
 
     @staticmethod
+    def item_quantities(session: Session, cart_id: int) -> dict[int, int]:
+        """Read every line while the caller owns the active-cart lock.
+
+        Inactive variants intentionally remain in this result. The order snapshot service
+        rejects them atomically instead of silently dropping a line at checkout.
+        """
+        return dict(
+            session.execute(
+                select(CartItem.variant_id, CartItem.quantity)
+                .where(CartItem.cart_id == cart_id)
+                .order_by(CartItem.variant_id)
+                .with_for_update()
+            ).tuples().all()
+        )
+
+    @staticmethod
     def active_variant_stock(session: Session, variant_id: int) -> VariantStock | None:
         available = func.coalesce(Inventory.on_hand - Inventory.reserved, 0)
         row = session.execute(

@@ -1,0 +1,17 @@
+{
+  "checks": [
+    "Guest cannot edit a profile",
+    "Sign-in loads the current profile from the API",
+    "Blank names and invalid emails show field errors without a request",
+    "Invalid phones show inline errors and never reach the API",
+    "Backend returns 422 field errors and rejects the entire invalid update",
+    "UI displays field details returned by a 422 response",
+    "Failed API save preserves the draft and allows retry",
+    "Network failure unlocks the form and does not report success",
+    "Saving locks fields and prevents duplicate submissions",
+    "Fresh reload displays the saved name and phone from PostgreSQL",
+    "Profile fits a 390px mobile viewport"
+  ],
+  "browserErrors": [],
+  "note": "Real local FastAPI/PostgreSQL for sign-in, profile reads and successful saves. 422 UI mapping, 503, network failure and request delay are injected only for failure/pending states. Fake account data; no credentials stored."
+}

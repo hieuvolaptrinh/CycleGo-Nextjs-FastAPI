@@ -1,4 +1,4 @@
-"""TK06 HTTP checks with real PostgreSQL, login sessions and isolated schemas.
+"""TK06/TK07 HTTP checks with real PostgreSQL, login sessions and isolated schemas.
 
 Run with --noconftest; this fixture never drops application tables.
 """
@@ -160,3 +160,44 @@ def test_concurrent_defaults_have_one_winner(account_api):
     with sessions() as session:
         addresses = session.scalars(select(UserAddress).where(UserAddress.user_id == user_id)).all()
         assert sum(row.is_default for row in addresses) == 1
+
+
+@pytest.mark.parametrize("phone", ["12345678", "123456789012345", "+84 (90) 123-45.67", "  0912345678  "])
+def test_profile_reload_uses_persisted_contact_details(account_api, phone):
+    client, ((headers, user_id), (other, _)), sessions = account_api
+    response = client.patch("/api/v1/user/me", headers=headers,
+        json={"full_name": "  Nguyễn An TK07  ", "phone_number": phone})
+    assert response.status_code == 200, response.text
+    saved = response.json()["data"]
+    assert saved["full_name"] == "Nguyễn An TK07"
+    assert saved["phone_number"] == phone.strip()
+    assert saved["email"] == "an@example.com"
+    assert not {"password", "password_hash", "auth_sessions"}.intersection(saved)
+    # A fresh HTTP client has no cached account state or sign-in response.
+    with TestClient(app_creator.app) as reloaded:
+        for path in ("/api/v1/user/me", "/api/v1/auth/me"):
+            result = reloaded.get(path, headers=headers)
+            assert result.status_code == 200, result.text
+            assert result.json()["data"] == saved
+    with sessions() as session:
+        user = session.get(User, user_id)
+        assert (user.full_name, user.phone_number) == (saved["full_name"], saved["phone_number"])
+    assert client.get("/api/v1/user/me", headers=other).json()["data"]["full_name"] == "Tran Binh"
+
+
+@pytest.mark.parametrize("phone", ["", "   ", "1234567", "1234567890123456", "........",
+    "12......", "090abc1234", "09+01234567", "++0901234567", "٠١٢٣٤٥٦٧٨٩", "090\t1234567",
+    "0" + "." * 25 + "1234567"])
+def test_invalid_phone_returns_field_error_and_saves_nothing(account_api, phone):
+    client, ((headers, user_id), _), sessions = account_api
+    response = client.patch("/api/v1/user/me", headers=headers,
+        json={"full_name": "Must not be saved", "phone_number": phone})
+    assert response.status_code == 422, response.text
+    body = response.json()
+    assert body["success"] is False and body["data"] is None
+    assert any(error["field"] == "phone_number" for error in body["errors"])
+    reloaded = client.get("/api/v1/user/me", headers=headers).json()["data"]
+    assert (reloaded["full_name"], reloaded["phone_number"]) == ("Nguyen An", "0901234567")
+    with sessions() as session:
+        user = session.get(User, user_id)
+        assert (user.full_name, user.phone_number) == ("Nguyen An", "0901234567")

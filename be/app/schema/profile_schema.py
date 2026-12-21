@@ -5,11 +5,11 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator, model_validator
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
-Phone = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=32)]
+Phone = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=32, pattern=r"^\+?[0-9 ().-]+$")]
 
 
 def valid_phone(value: str) -> str:
-    if not re.fullmatch(r"\+?[\d ().-]+", value) or not 8 <= sum(c.isdigit() for c in value) <= 15:
+    if not re.fullmatch(r"\+?[0-9 ().-]+", value) or not 8 <= sum("0" <= c <= "9" for c in value) <= 15:
         raise ValueError("Enter a valid phone number with 8 to 15 digits")
     return value
 

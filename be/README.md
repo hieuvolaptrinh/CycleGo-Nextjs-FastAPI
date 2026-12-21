@@ -152,3 +152,7 @@ and v2/OpenAPI contracts.
 ## TK06: hồ sơ và địa chỉ
 
 API self-service, migration, UI tài khoản/Checkout và hướng dẫn kiểm thử được mô tả trong [README-TK06.md](README-TK06.md).
+
+## TK07: chỉnh sửa hồ sơ cá nhân
+
+Validation tên/số điện thoại, lỗi theo trường, trạng thái lưu và bằng chứng tải lại được mô tả trong [README-TK07.md](README-TK07.md).

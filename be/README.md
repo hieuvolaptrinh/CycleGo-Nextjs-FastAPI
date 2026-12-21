@@ -156,3 +156,30 @@ API self-service, migration, UI tài khoản/Checkout và hướng dẫn kiểm 
 ## TK07: chỉnh sửa hồ sơ cá nhân
 
 Validation tên/số điện thoại, lỗi theo trường, trạng thái lưu và bằng chứng tải lại được mô tả trong [README-TK07.md](README-TK07.md).
+
+## VH02 admin categories
+
+Run `python -m alembic upgrade head` before using the admin category API.
+Migration `a177c0de0001` adds a unique index on `lower(btrim(categories.name))`.
+If existing names collide after trimming and case folding, the migration fails.
+Review and resolve those names before retrying.
+
+All routes require an admin bearer token. Responses use the existing API envelope.
+
+| Method | Route | Request / response |
+| --- | --- | --- |
+| GET | `/api/v1/admin/categories?page=1&page_size=12` | `items, page, page_size, total`, each item includes `product_count` |
+| POST | `/api/v1/admin/categories` | JSON `name, slug`, returns the created category with HTTP 200 |
+| PATCH | `/api/v1/admin/categories/{id}` | JSON `name` and/or `slug`, returns the updated category with HTTP 200 |
+| DELETE | `/api/v1/admin/categories/{id}` | HTTP 200 with `id, deleted` for an empty category |
+
+Slug values use lowercase ASCII letters, digits and single hyphens between segments.
+Names are trimmed and compared case-insensitively. Duplicate names or slugs return
+409. Product counts include inactive products. Deleting a category with products
+returns 409 with the count. Empty categories are physically deleted as agreed for
+#177. Successful writes log only the admin ID, action, resource and record ID.
+
+On a dedicated test database, run
+`python -m pytest tests/integration_tests/test_admin_category.py tests/unit_tests/test_admin_category_schema.py -q`.
+The integration fixture recreates tables. Tests cover the public catalog response,
+permissions, rollback, pagination and concurrent writes.

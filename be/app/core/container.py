@@ -5,6 +5,8 @@ from app.core.database import Database
 from app.rag.repository import RagRepository
 from app.rag.service import RagService
 from app.repository.category_repository import CategoryRepository
+from app.repository.admin_category_repository import AdminCategoryRepository
+from app.services.admin_category_service import AdminCategoryService
 from app.repository.cart_repository import CartRepository
 from app.repository.order_repository import OrderRepository
 from app.repository.payment_repository import PaymentRepository
@@ -41,6 +43,7 @@ class Container(containers.DeclarativeContainer):
             "app.api.v1.endpoints.email_auth",
             "app.api.v1.endpoints.oauth",
             "app.api.v1.endpoints.category",
+            "app.api.v1.endpoints.admin_category",
             "app.api.v1.endpoints.cart",
             "app.api.v1.endpoints.payment",
             "app.api.v1.endpoints.order",
@@ -53,6 +56,12 @@ class Container(containers.DeclarativeContainer):
     )
 
     db = providers.Singleton(Database, db_url=configs.DATABASE_URI)
+    admin_category_repository = providers.Factory(AdminCategoryRepository)
+    admin_category_service = providers.Factory(
+        AdminCategoryService,
+        repository=admin_category_repository,
+        session_factory=db.provided.session,
+    )
     rag_repository = providers.Factory(RagRepository, session_factory=db.provided.session)
     rag_service = providers.Factory(RagService, repository=rag_repository)
     category_repository = providers.Factory(CategoryRepository, session_factory=db.provided.session)

@@ -183,3 +183,22 @@ On a dedicated test database, run
 `python -m pytest tests/integration_tests/test_admin_category.py tests/unit_tests/test_admin_category_schema.py -q`.
 The integration fixture recreates tables. Tests cover the public catalog response,
 permissions, rollback, pagination and concurrent writes.
+
+## VH03 admin products
+
+All routes require an admin bearer token and use the existing API envelope.
+
+| Method | Route | Request / response |
+| --- | --- | --- |
+| GET | `/api/v1/admin/brands` | Read-only brand list for product forms |
+| GET | `/api/v1/admin/products?page=1&page_size=12` | Paginated product list with price range, stock totals and `has_orders`. Optional filters include `q`, `category_id`, `brand_id`, `product_type` and `is_active`. |
+| GET | `/api/v1/admin/products/{id}` | Full admin product detail with `bicycle_specs` and shared `image_urls` |
+| POST | `/api/v1/admin/products` | Creates a `bicycle` (optional `bicycle_specs`) or `accessory`, default SKU + inventory row and shared image URLs (HTTP 200) |
+| PATCH | `/api/v1/admin/products/{id}` | Updates product fields, `unit_price_minor`, `bicycle_specs`, `is_active` or shared `image_urls` (HTTP 200) |
+| DELETE | `/api/v1/admin/products/{id}` | Soft-deletes (`is_active = false`) if referenced by orders/reservations/carts/promotions; otherwise hard-deletes (HTTP 200) |
+
+Successful creates, updates and deletes log only `admin_id`, action, resource and
+record ID via `app.util.admin_audit.log_admin_change`.
+
+On a dedicated test database, run
+`python -m pytest tests/integration_tests/test_admin_product.py tests/unit_tests/test_admin_product_schema.py -v`.

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HN05 · Mẫu chọn biến thể Trail X1</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; color: #173350; font: 1rem/1.5 system-ui, sans-serif }
+main { max-width: 60rem; margin: auto; padding: clamp(1rem,4vw,3rem) }
+h1 { margin: 0 0 1rem }
+.layout { display: grid; gap: 1.5rem }
+@media(min-width:48rem) { .layout { grid-template-columns: 1fr 1fr } }
+figure { margin: 0; background: #f4f6f8; aspect-ratio: 3/2; display: grid; place-items: center }
+fieldset { margin: 0 0 1rem; border: 0; padding: 0 }
+legend { font-weight: 650; margin-bottom: .4rem }
+label { display: inline-flex; align-items: center; padding: .55rem .85rem; border: 1px solid #aab7c4; border-radius: .4rem; min-height: 44px }
+label:has(:checked) { border: 2px solid #c64b00; background: #fff7ed }
+button { min-height: 44px; border: 0; border-radius: .4rem; padding: .6rem 1.2rem; background: #173350; color: white; font: inherit; font-weight: 650 }
+button:disabled { background: #e4e8ec; color: #404b58 }
+#price { font-size: 1.45rem; font-weight: 700 }
+</style>
+<main>
+<p>Mẫu bàn giao HN05 · dữ liệu seed · thao tác mua mô phỏng</p>
+<h1>Trail X1</h1>
+<div class="layout">
+<figure><figcaption>Chưa có ảnh sản phẩm</figcaption></figure>
+<section aria-label="Chọn biến thể">
+<fieldset><legend>Màu</legend>
+<label><input type="radio" name="color" value="Đen" checked> Đen</label>
+<label><input type="radio" name="color" value="Đỏ"> Đỏ</label></fieldset>
+<fieldset><legend>Size</legend>
+<label><input type="radio" name="size" value="M" checked> M</label>
+<label><input type="radio" name="size" value="L"> L</label></fieldset>
+<div role="status"><p id="sku"></p><p id="price"></p><p id="stock"></p></div>
+<button id="buy" type="button" disabled>Thêm vào giỏ</button>
+<p id="receipt" role="status"></p>
+</section>
+</div></main>
+<script>
+const variants = [
+  { color: "Đen", size: "M", sku: "DEMO-X1-M-BLK", price: 4500000, quantity: 1 },
+  { color: "Đỏ", size: "L", sku: "DEMO-X1-L-RED", price: 4600000, quantity: 0 }
+];
+const field = id => document.getElementById(id);
+let selected;
+let pending;
+function refresh(delay) {
+  clearTimeout(pending);
+  const color = document.querySelector("input[name=color]:checked").value;
+  const size = document.querySelector("input[name=size]:checked").value;
+  selected = undefined;
+  field("buy").disabled = true;
+  field("sku").textContent = "";
+  field("price").textContent = "";
+  field("receipt").textContent = "";
+  field("stock").textContent = "Đang tải biến thể…";
+  pending = setTimeout(() => {
+    selected = variants.find(item => item.color === color && item.size === size);
+    if (!selected) {
+      field("stock").textContent = "Không có tổ hợp này. Hãy chọn màu hoặc size khác.";
+      return;
+    }
+    field("sku").textContent = "SKU: " + selected.sku;
+    field("price").textContent = selected.price.toLocaleString("vi-VN") + " ₫";
+    field("stock").textContent = selected.quantity ? "Còn 1 chiếc" : "Hết hàng";
+    field("buy").disabled = !selected.quantity;
+  }, delay);
+}
+document.querySelectorAll("input").forEach(input => input.addEventListener("change", () => refresh(350)));
+field("buy").addEventListener("click", () => {
+  if (selected?.quantity) field("receipt").textContent = "SKU dự kiến chuyển cho MC02: " + selected.sku;
+});
+refresh(0);
+</script></html>

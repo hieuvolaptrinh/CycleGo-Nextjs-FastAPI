@@ -1,0 +1,117 @@
+{
+  "/products/demo-trail-x1?variant_id=1": {
+    "status": 200,
+    "body": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 1,
+        "name": "Trail X1",
+        "slug": "demo-trail-x1",
+        "product_type": "bicycle",
+        "category": {
+          "id": 1,
+          "name": "Xe địa hình",
+          "slug": "demo-mtb"
+        },
+        "brand": {
+          "id": 1,
+          "name": "Trail Demo",
+          "slug": "demo-trail",
+          "logo_url": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iNjQiPjxyZWN0IHdpZHRoPSIxMjgiIGhlaWdodD0iNjQiIHJ4PSI4IiBmaWxsPSIjMTIzYjMwIi8+PHRleHQgeD0iNjQiIHk9IjM5IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSJ3aGl0ZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMjAiPlRSQUlMPC90ZXh0Pjwvc3ZnPg=="
+        },
+        "bicycle_specs": {
+          "wheel_size_inches": "29.00",
+          "frame_material": "Nhôm",
+          "brake_type": "Phanh đĩa",
+          "gear_count": 18
+        },
+        "image_urls": [],
+        "variants": [
+          {
+            "id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "size": "M",
+            "color": "Đen",
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "image_urls": []
+          },
+          {
+            "id": 2,
+            "sku": "DEMO-X1-L-RED",
+            "size": "L",
+            "color": "Đỏ",
+            "unit_price_minor": 4600000,
+            "available_quantity": 0,
+            "image_urls": []
+          }
+        ],
+        "selected_variant_id": 1
+      },
+      "errors": null
+    }
+  },
+  "/products/demo-trail-x1?variant_id=2": {
+    "status": 200,
+    "body": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 1,
+        "name": "Trail X1",
+        "slug": "demo-trail-x1",
+        "product_type": "bicycle",
+        "category": {
+          "id": 1,
+          "name": "Xe địa hình",
+          "slug": "demo-mtb"
+        },
+        "brand": {
+          "id": 1,
+          "name": "Trail Demo",
+          "slug": "demo-trail",
+          "logo_url": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iNjQiPjxyZWN0IHdpZHRoPSIxMjgiIGhlaWdodD0iNjQiIHJ4PSI4IiBmaWxsPSIjMTIzYjMwIi8+PHRleHQgeD0iNjQiIHk9IjM5IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSJ3aGl0ZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMjAiPlRSQUlMPC90ZXh0Pjwvc3ZnPg=="
+        },
+        "bicycle_specs": {
+          "wheel_size_inches": "29.00",
+          "frame_material": "Nhôm",
+          "brake_type": "Phanh đĩa",
+          "gear_count": 18
+        },
+        "image_urls": [],
+        "variants": [
+          {
+            "id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "size": "M",
+            "color": "Đen",
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "image_urls": []
+          },
+          {
+            "id": 2,
+            "sku": "DEMO-X1-L-RED",
+            "size": "L",
+            "color": "Đỏ",
+            "unit_price_minor": 4600000,
+            "available_quantity": 0,
+            "image_urls": []
+          }
+        ],
+        "selected_variant_id": 2
+      },
+      "errors": null
+    }
+  },
+  "/products/demo-trail-x1?variant_id=3": {
+    "status": 404,
+    "body": {
+      "success": false,
+      "message": "Variant not found for this product",
+      "data": null,
+      "errors": null
+    }
+  }
+}

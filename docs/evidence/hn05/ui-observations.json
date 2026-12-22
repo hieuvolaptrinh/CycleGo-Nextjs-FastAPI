@@ -1,0 +1,54 @@
+[
+  {
+    "viewport": [
+      390,
+      844
+    ],
+    "url": "/products/demo-trail-x1?variant_id=1",
+    "sku": "DEMO-X1-M-BLK",
+    "visible_detail_buttons_inputs_selectors": 0,
+    "detail_links": [
+      "Danh mục sản phẩm"
+    ],
+    "text": "Danh mục sản phẩm\n\nXe địa hình\n\nTrail X1\n\n4.500.000 ₫\n\nĐen · M\n\nMã sản phẩm: DEMO-X1-M-BLK\n\nCòn hàng"
+  },
+  {
+    "viewport": [
+      390,
+      844
+    ],
+    "url": "/products/demo-trail-x1?variant_id=2",
+    "sku": "DEMO-X1-L-RED",
+    "visible_detail_buttons_inputs_selectors": 0,
+    "detail_links": [
+      "Danh mục sản phẩm"
+    ],
+    "text": "Danh mục sản phẩm\n\nXe địa hình\n\nTrail X1\n\n4.600.000 ₫\n\nĐỏ · L\n\nMã sản phẩm: DEMO-X1-L-RED\n\nHết hàng"
+  },
+  {
+    "viewport": [
+      1366,
+      900
+    ],
+    "url": "/products/demo-trail-x1?variant_id=1",
+    "sku": "DEMO-X1-M-BLK",
+    "visible_detail_buttons_inputs_selectors": 0,
+    "detail_links": [
+      "Danh mục sản phẩm"
+    ],
+    "text": "Danh mục sản phẩm\n\nXe địa hình\n\nTrail X1\n\n4.500.000 ₫\n\nĐen · M\n\nMã sản phẩm: DEMO-X1-M-BLK\n\nCòn hàng"
+  },
+  {
+    "viewport": [
+      1366,
+      900
+    ],
+    "url": "/products/demo-trail-x1?variant_id=2",
+    "sku": "DEMO-X1-L-RED",
+    "visible_detail_buttons_inputs_selectors": 0,
+    "detail_links": [
+      "Danh mục sản phẩm"
+    ],
+    "text": "Danh mục sản phẩm\n\nXe địa hình\n\nTrail X1\n\n4.600.000 ₫\n\nĐỏ · L\n\nMã sản phẩm: DEMO-X1-L-RED\n\nHết hàng"
+  }
+]

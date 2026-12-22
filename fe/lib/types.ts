@@ -18,3 +18,26 @@ export type AuthResponse = {
   expiration: string;
   user_info: AuthUser;
 };
+
+export type AdminOption = { id: number; name: string; slug: string };
+export type AdminProduct = {
+  id: number;
+  name: string;
+  slug: string;
+  product_type: "bicycle" | "accessory";
+  is_active: boolean;
+  category: AdminOption;
+  brand: AdminOption | null;
+  bicycle_specs: {
+    frame_material: string | null;
+    brake_type: string | null;
+    gear_count: number | null;
+    wheel_size_inches: number | string | null;
+  } | null;
+  image_urls: string[];
+  min_price_minor: number | null;
+  max_price_minor: number | null;
+  variant_count: number;
+  has_orders: boolean;
+};
+export type AdminProductsPage = { items: AdminProduct[]; total: number; page: number; page_size: number };

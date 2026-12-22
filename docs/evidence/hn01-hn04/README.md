@@ -1,0 +1,36 @@
+# Bàn giao HN01–HN04 · Cao Thị Hân
+
+Bốn dòng trên tab của Hân đang ở trạng thái **Hoàn tất**. Khi rà soát, cột hồ sơ hiển thị **Thiếu hồ sơ**. Các mục dưới đây là minh chứng để nhóm duyệt. [Tab phân công](https://docs.google.com/spreadsheets/d/10JQLNPoqo7M8GFLemMO2iW3Emdh7SjEia1h3Z7O6CgY/edit?gid=1578011523#gid=1578011523) · [File Figma Hân cung cấp](https://www.figma.com/design/Ciq91eTuCyaTRGcrWZGBGS/CycleGo?node-id=0-1)
+
+## HN01
+
+Ở mẫu nút mua, màu cam chính là `#F97316`, hover là `#EA580C`. Theo bảng chữ, tiêu đề trang dùng 32/40 px, nội dung dùng 16/26 px, nhãn ô nhập dùng 14/22 px. Trong hàng mẫu cuối, nút đang gửi có chỉ báo tiến trình, nút vô hiệu mờ đi. Giá khuyến mãi nổi bật cạnh giá gốc gạch ngang và phần trăm giảm. Xem toàn bộ mã màu, font, cỡ chữ và quy tắc giá trong [design system](../../design-system.md). [Mẫu 390 px](buttons-390.png) · [Mẫu 1366 px](buttons-1366.png)
+
+## HN02
+
+Mở `/ui-kit#danh-muc`, chọn **Aero 7 Carbon Road** để tới khung chi tiết. Bài thử đã bấm liên kết và xác nhận URL kết thúc bằng `#chi-tiet` ở cả hai kích thước. Lưới thẻ dùng khoảng cách 16 px trên mobile và 24 px trên desktop. Khung chi tiết xếp một cột ở 390 px và hai cột ở 1366 px. [Chi tiết 390 px](prototype-390.png) · [Chi tiết 1366 px](prototype-1366.png)
+
+Link Figma ở đầu trang trỏ tới node `0-1`. Luồng prototype đã được kiểm tra trên UI kit. Việc xác nhận tương tác trực tiếp trong Figma và deep link đến từng frame còn chờ người có quyền mở file thiết kế.
+
+## HN03
+
+Từ trang chủ, bấm **Mũ Trail**, đối chiếu mã **DEMO-HELMET** trên trang chi tiết, tải lại, quay về trang chủ rồi mở một slug sai để kiểm tra trang báo lỗi. Hai lần chạy đều thấy các liên kết Xe đạp, Phụ kiện, Tài khoản và Giỏ hàng trên header. [Video 390 px](hn03-390.webm) · [Video 1366 px](hn03-1366.webm)
+
+## HN04
+
+Hân bàn giao mẫu và kết quả kiểm thử danh mục cho HH03. Bản xuất tiếng Việt của frame 07 được lấy từ thư mục Figma tại commit `afe2595` rồi thu nhỏ. Frame thể hiện sidebar bên trái và bốn thẻ trên một hàng ở desktop. Các ảnh bên dưới ghi giao diện chạy với phạm vi bộ lọc theo Sheet và giá VNĐ từ FastAPI. [Frame 07 — Danh sách xe đạp](figma-catalog.jpg)
+
+| Tình huống | Kết quả quan sát | 390 px | 1366 px |
+| --- | --- | --- | --- |
+| Từ trang chủ chọn Xe đạp, tìm “Trail”, giá 4.400.000–4.700.000 ₫ | 13 mẫu khớp, trang đầu hiện 12 mẫu. Lưới một cột trên mobile, bốn cột trên desktop, không tràn ngang. | [Bộ lọc](filters-390.png) | [Bộ lọc](filters-1366.png) |
+| Bấm Trang sau, rồi dùng Back của trình duyệt | Trang 2 còn một mẫu khác trang 1. Back trả về 12 thẻ và giữ từ khóa. | [Phân trang](page2-390.png) | [Phân trang](page2-1366.png) |
+| Tìm tên không tồn tại, rồi bấm Xóa bộ lọc | Hiện thông báo rỗng. Xóa lọc khôi phục đủ 14 sản phẩm trong database kiểm thử và xóa giá đã nhập. | [Trạng thái rỗng](empty-390.png) | [Trạng thái rỗng](empty-1366.png) |
+
+**Mã lỗi trong biên bản để HH03 đối chiếu**
+
+| Mã | Hiện tượng | Sửa và kiểm lại |
+| --- | --- | --- |
+| HN-QA-01 | Thẻ trên trang chủ lấy slug demo, còn route chi tiết chỉ tra danh sách tĩnh. Sản phẩm do API cấp có thể dẫn tới trang báo lỗi. | Dùng thẻ từ API trên trang chủ và đọc chi tiết theo slug cùng variant_id. Video HN03 ghi lại thao tác với seed Mũ Trail và đường dẫn sai ở cả hai kích thước. |
+| HN-QA-02 | Lưới danh mục ở 1366 px dùng ba cột trong khi frame 07 và design system quy định bốn cột. | Sửa breakpoint desktop. Kiểm lại số cột bằng CSS thực tế trong trình duyệt ở 390 và 1366 px. |
+
+Bài thử chạy bằng Edge, bản production build của Next.js, FastAPI và PostgreSQL riêng. Dữ liệu gồm hai sản phẩm seed của dự án và 12 xe bổ sung để phân trang. Có thể dùng đường dẫn tới mục HN04 của biên bản này tại cột P sau khi commit được chia sẻ với nhóm.

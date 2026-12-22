@@ -222,7 +222,7 @@ trong Google Sheet ngày 15/12/2026. Chênh lệch giữa hai cột là việc c
 | --- | --- | --- | --- |
 | HH03 | `GET /api/v1/products` phân trang, lọc theo loại và khoảng giá; từ khóa lạ trả danh sách rỗng | Đã có | Hoàn tất |
 | HH04 | Chi tiết theo biến thể: đổi size/màu trả đúng SKU, ảnh, đơn giá, số lượng còn bán | Đã có | Hoàn tất |
-| HN04 | Danh sách + bộ lọc trên URL; đổi trang giữ bộ lọc; trạng thái rỗng có nút xóa bộ lọc | Chưa có | Chưa làm |
+| HN04 | Bàn giao mẫu bộ lọc, phân trang và trạng thái rỗng cho HH03. Kiểm thử tìm tên, loại, giá, đổi trang, quay lại và xóa lọc trên mobile/desktop. | [Ảnh đối chiếu và biên bản kiểm lại](evidence/hn01-hn04/README.md#hn04) | Theo Sheet |
 | HN05 | Trang chi tiết: ảnh, giá, size, màu; đổi biến thể cập nhật giá và tồn; biến thể hết hàng không thêm được vào giỏ | Chưa có | Chưa làm |
 
 ### FR-3 Giỏ hàng · `MC02`, `MC03`, `MC09`, `HN06`

@@ -108,6 +108,7 @@ export default function UiKitPage() {
             <ProductCard
               key={product.id}
               product={product}
+              href={product.id === 1 ? "#chi-tiet" : null}
               rating={product.rating}
               salePriceMinor={product.salePriceMinor}
               discountPercent={product.discountPercent}
@@ -117,7 +118,7 @@ export default function UiKitPage() {
       </section>
 
       {/* ── Mẫu chi tiết xe ──────────────────────────────────────── */}
-      <section id="chi-tiet" className="flex flex-col gap-4">
+      <section id="chi-tiet" className="scroll-mt-32 flex flex-col gap-4">
         <h2 className="text-h2 text-fg">Mẫu chi tiết xe — chọn biến thể + mua</h2>
         <div className="grid grid-cols-1 gap-6 rounded-lg border border-border bg-bg p-4 md:grid-cols-2 md:p-6">
           <div className="grid aspect-[4/3] place-items-center rounded-lg bg-neutral-100 text-fg-muted">
@@ -166,8 +167,10 @@ export default function UiKitPage() {
             </div>
           ))}
           <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+            <StoreButton>Thêm vào giỏ</StoreButton>
             <StoreButton loading>Đang thêm…</StoreButton>
             <StoreButton disabled>Vô hiệu</StoreButton>
+            <Price amount={42990000} originalAmount={48990000} discountPercent={12} />
             <StoreButton variant="secondary" ariaDisabled title="Chọn size khác">
               Hết hàng
             </StoreButton>

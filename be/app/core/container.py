@@ -6,9 +6,11 @@ from app.rag.repository import RagRepository
 from app.rag.service import RagService
 from app.repository.category_repository import CategoryRepository
 from app.repository.admin_category_repository import AdminCategoryRepository
+from app.repository.admin_inventory_repository import AdminInventoryRepository
 from app.repository.admin_order_repository import AdminOrderRepository
 from app.repository.admin_product_repository import AdminProductRepository
 from app.services.admin_category_service import AdminCategoryService
+from app.services.admin_inventory_service import AdminInventoryService
 from app.services.admin_order_service import AdminOrderService
 from app.services.admin_product_service import AdminProductService
 from app.repository.cart_repository import CartRepository
@@ -48,6 +50,7 @@ class Container(containers.DeclarativeContainer):
             "app.api.v1.endpoints.oauth",
             "app.api.v1.endpoints.category",
             "app.api.v1.endpoints.admin_category",
+            "app.api.v1.endpoints.admin_inventory",
             "app.api.v1.endpoints.admin_order",
             "app.api.v1.endpoints.admin_product",
             "app.api.v1.endpoints.cart",
@@ -66,6 +69,12 @@ class Container(containers.DeclarativeContainer):
     admin_category_service = providers.Factory(
         AdminCategoryService,
         repository=admin_category_repository,
+        session_factory=db.provided.session,
+    )
+    admin_inventory_repository = providers.Factory(AdminInventoryRepository)
+    admin_inventory_service = providers.Factory(
+        AdminInventoryService,
+        repository=admin_inventory_repository,
         session_factory=db.provided.session,
     )
     admin_order_repository = providers.Factory(AdminOrderRepository)

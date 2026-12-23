@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 from app.api.v1.endpoints.admin_order import router as admin_order_router
 from app.api.v1.endpoints.admin_category import router as admin_category_router
+from app.api.v1.endpoints.admin_inventory import router as admin_inventory_router
 from app.api.v1.endpoints.admin_product import router as admin_product_router
 from app.api.v1.endpoints.email_auth import router as email_auth_router
 
@@ -19,6 +20,7 @@ routers = APIRouter()
 router_list = [
     admin_order_router,
     admin_category_router,
+    admin_inventory_router,
     admin_product_router,
     auth_router,
     email_auth_router,

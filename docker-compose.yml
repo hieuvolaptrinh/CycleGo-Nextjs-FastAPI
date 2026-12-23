@@ -17,17 +17,15 @@ services:
   backend:
     build:
       context: ./be
-    ports:
-      - "127.0.0.1:8888:1888"
     env_file:
-      - ./.env
+      - ./be/.env
     environment:
       DB_HOST: postgres
       DB_PORT: "1543"
       DB_NAME: ${DB_NAME:-ai-invoice}
       DB_USER: ${DB_USER:-root}
-      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
-      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in be/.env}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in be/.env}
       FORWARDED_ALLOW_IPS: "*"
     depends_on:
       postgres:

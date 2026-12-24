@@ -74,3 +74,37 @@ export type AdminInventoryUpdateResponse = {
   reserved: number;
   available_quantity: number;
 };
+
+export type AdminOrderStatus =
+  | "PENDING_PAYMENT"
+  | "PAID"
+  | "PROCESSING"
+  | "SHIPPING"
+  | "COMPLETED"
+  | "CANCELLED";
+
+export type AdminOrderCustomerSummary = {
+  id: number;
+  email: string | null;
+  full_name: string | null;
+};
+
+export type AdminOrderSummary = {
+  order_code: string;
+  status: string;
+  payment_status: string | null;
+  created_at: string;
+  completed_at: string | null;
+  currency: string;
+  total_minor: number;
+  item_count: number;
+  recipient_name: string;
+  customer: AdminOrderCustomerSummary;
+};
+
+export type AdminOrdersPage = {
+  items: AdminOrderSummary[];
+  page: number;
+  page_size: number;
+  total: number;
+};

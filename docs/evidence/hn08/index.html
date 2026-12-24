@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HN08 · Đối chiếu giao diện mua hàng</title>
+<style>
+body{background:#eff4f7;color:#15304c;font:16px/1.5 system-ui;margin:3vw auto;padding:0 3vw;max-width:1500px}
+small{font-weight:700;letter-spacing:.08em;color:#036449} h1{margin:6px 0}
+select,a{font:inherit;color:#15304c}select{border:1px solid #afc1d2;border-radius:8px;padding:11px;background:white;max-width:100%;margin:4px 0}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:18px}
+figure{margin:0;background:white;padding:14px;border-radius:14px}figcaption{font-weight:700;margin-bottom:10px}
+img,video{display:block;width:100%;max-height:78vh;object-fit:contain;margin:auto}
+video{margin:16px auto;background:#162d45;border-radius:12px}
+</style>
+<small>CYCLEGO · HN08 · CAO THỊ HÂN</small>
+<h1>Giao diện mua hàng trước và sau khi sửa</h1>
+<p>Edge · 24/12/2026 · <a href="README.md">Báo cáo kiểm thử</a>. Chọn ảnh để xem kích thước gốc.</p>
+<select id="device" aria-label="Thiết bị"><option value="mobile">Mobile · 390 × 844</option><option value="desktop">Desktop · 1366 × 900</option></select>
+<select id="step" aria-label="Bước kiểm tra"></select>
+<p id="note"></p>
+<section id="photos"></section>
+<h2>Video sau khi sửa</h2>
+<p>Phần đầu dùng API local. Sau khi checkout báo giỏ trống, video chuyển sang Ridge Gravel 1 để thử giao diện mẫu. Không có đơn hàng thật.</p>
+<video controls playsinline preload="metadata"></video>
+<script>
+const steps=[
+ ['01-home','Trang chủ'],['02-filter','Bộ lọc'],['03-page','Phân trang'],['04-detail','Trail X1 · M đen'],
+ ['05-no-stock','Trail X1 · L đỏ hết hàng'],['06-cart','Giỏ xe và mũ'],['07-summary','Tóm tắt sau khi xoá mũ'],
+ ['08-disconnect','Checkout từ giỏ API'],['09-size','Chọn size M'],['10-add','Màu Slate và nút mua'],
+ ['11-added','Thông báo thêm giỏ'],['12-address','Địa chỉ'],['13-validation','Lỗi thiếu thông tin'],['14-checkout','Tóm tắt và nút tiếp tục']
+]
+const device=document.querySelector('#device'), step=document.querySelector('#step')
+steps.forEach(([file,title])=>step.add(new Option(title,file)))
+step.value='09-size'
+function compare(){
+ document.querySelector('#note').textContent=step.selectedIndex<8?'API local · Giỏ được chuẩn bị qua API vì chi tiết Trail X1 thiếu nút mua.':'Giao diện mẫu · Giỏ riêng của Ridge Gravel 1, chưa xác nhận tích hợp HH07.'
+ document.querySelector('#photos').innerHTML=['before','after'].map((phase,i)=>{
+  const path=phase+'/'+device.value+'/'+step.value+'.png'
+  const label=i?'Sau khi sửa':'Trước khi sửa'
+  return '<figure><figcaption>'+label+'</figcaption><a href="'+path+'"><img src="'+path+'" alt="'+label+'"></a></figure>'
+ }).join('')
+}
+step.onchange=compare
+device.onchange=()=>{compare();document.querySelector('video').src='videos/'+device.value+'.webm'}
+device.onchange()
+</script></html>

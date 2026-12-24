@@ -38,6 +38,39 @@ export type AdminProduct = {
   min_price_minor: number | null;
   max_price_minor: number | null;
   variant_count: number;
+  total_on_hand?: number;
+  total_available?: number;
   has_orders: boolean;
 };
 export type AdminProductsPage = { items: AdminProduct[]; total: number; page: number; page_size: number };
+
+export type AdminVariant = {
+  id: number;
+  product_id: number;
+  sku: string;
+  size: string | null;
+  color: string | null;
+  unit_price_minor: number;
+  is_active: boolean;
+  on_hand: number;
+  reserved: number;
+  available_quantity: number;
+  has_orders: boolean;
+};
+
+export type AdminVariantDeleteResponse = {
+  id: number;
+  product_id: number;
+  deleted: boolean;
+  soft_deleted: boolean;
+  is_active: boolean;
+};
+
+export type AdminInventoryUpdateResponse = {
+  variant_id: number;
+  product_id: number;
+  sku: string;
+  on_hand: number;
+  reserved: number;
+  available_quantity: number;
+};

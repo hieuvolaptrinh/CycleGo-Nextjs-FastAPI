@@ -68,6 +68,9 @@ export async function apiRequest<T>(
   }
 
   const payload = (await response.json().catch(() => null)) as ApiEnvelope<T> | null
+  if (init.method === "DELETE" && response.ok && payload?.success === true && payload.data === null) {
+    return undefined as T
+  }
   if (!response.ok || payload?.success !== true || payload.data == null) {
     throw new ApiRequestError(
       payload?.message || "Yêu cầu không thể hoàn thành.",

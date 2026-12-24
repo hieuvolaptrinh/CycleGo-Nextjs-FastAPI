@@ -69,9 +69,13 @@ test("validation details survive the shared error mapping", async (t) => {
   await assert.rejects(admin.delete("categories/1"), { status: 409, errors });
 });
 
-test("204 indicates a successful delete", async (t) => {
-  const { admin } = fixture(t, async () => new Response(null, { status: 204 }));
+test("204 and empty 200 envelope indicate a successful delete", async (t) => {
+  const { admin, fetch } = fixture(t, async () => new Response(null, { status: 204 }));
   assert.equal(await admin.delete("products/1"), undefined);
+  fetch.mock.mockImplementation(async () => Response.json({
+    success: true, message: "Success", data: null, errors: null,
+  }));
+  assert.equal(await admin.delete("promotions/1"), undefined);
 });
 
 test("network outages and malformed responses keep the current session", async (t) => {

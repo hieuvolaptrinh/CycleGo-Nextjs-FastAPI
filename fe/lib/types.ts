@@ -108,3 +108,25 @@ export type AdminOrdersPage = {
   page_size: number;
   total: number;
 };
+
+export type AdminPromotionStatus = "inactive" | "upcoming" | "active" | "expired";
+
+export type AdminPromotion = {
+  id: number;
+  name: string;
+  kind: "sale";
+  discount_type: "percent";
+  discount_value: number;
+  starts_at: string;
+  ends_at: string;
+  is_active: boolean;
+  product_ids: number[];
+  status: AdminPromotionStatus;
+};
+
+export type AdminPromotionsPage = {
+  items: AdminPromotion[];
+  page: number;
+  page_size: number;
+  total: number;
+};

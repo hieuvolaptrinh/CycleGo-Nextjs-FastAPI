@@ -70,7 +70,8 @@ function isUnauthenticated(error: unknown) {
 }
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Không thể tải dữ liệu đơn hàng."
+  if (error instanceof ApiRequestError && error.status === 404) return "Không tìm thấy đơn hàng."
+  return "Không thể tải dữ liệu đơn hàng. Vui lòng thử lại."
 }
 
 function formatDate(value: string) {
@@ -155,11 +156,10 @@ export function OrderHistory() {
   const { data, error, status, refresh } = useOrderPage(page)
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-5 rounded-2xl border border-navy-100 bg-white p-5 shadow-sm sm:p-8">
       <header>
-        <p className="text-caption font-semibold tracking-wide text-brand-700 uppercase">Tài khoản</p>
-        <h2 className="mt-1 text-h2 text-navy-900">Lịch sử đơn hàng</h2>
-        <p className="mt-2 text-body-sm leading-6 text-fg-muted">Theo dõi đơn hàng và xem lại giá trị đã được lưu tại thời điểm mua.</p>
+        <h2 className="text-2xl font-semibold tracking-tight text-navy-900">Lịch sử đơn hàng</h2>
+        <p className="mt-2 text-body-sm leading-6 text-fg-muted">Theo dõi tiến độ giao hàng và xem chi tiết từng đơn đã đặt.</p>
       </header>
 
       {status === "loading" && <OrderListLoading />}

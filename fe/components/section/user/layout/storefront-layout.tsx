@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Bike, UserRound } from "lucide-react";
+import { Bike } from "lucide-react";
 
+import { AuthSuccessNotice } from "@/components/section/user/auth/use-auth-success";
 import { CartDrawer } from "@/components/section/user/cart/cart-drawer";
 import { CartProvider } from "@/components/section/user/cart/cart-provider";
+import { StorefrontAccountMenu } from "./storefront-account-menu";
 
 const shopLinks = [
   { label: "Xe đạp", href: "/products?type=bike" },
@@ -31,6 +33,7 @@ export function StorefrontLayout({ children }: { children: ReactNode }) {
         <div id={contentId} tabIndex={-1} className="flex flex-1 scroll-mt-28 flex-col">
           {children}
         </div>
+        <AuthSuccessNotice />
         <StorefrontFooter />
       </div>
     </CartProvider>
@@ -78,14 +81,7 @@ function StorefrontHeader() {
           ))}
         </nav>
         <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 md:col-start-3">
-          <Link
-            href="/sign-in"
-            aria-label="Tài khoản"
-            className="cursor-pointer inline-flex min-h-11 min-w-11 items-center justify-center gap-1 px-2 text-sm font-semibold rounded-full text-zinc-700 hover:bg-emerald-50 hover:text-emerald-800"
-          >
-            <UserRound aria-hidden="true" className="size-5" />
-            <span className="hidden lg:inline">Tài khoản</span>
-          </Link>
+          <StorefrontAccountMenu />
           <CartDrawer className="min-h-11" />
         </div>
       </div>

@@ -16,7 +16,7 @@ export function AddressesPanel() {
   async function save(address: Address) {
     await saveAddress(address);
     setEditor(null);
-    setMessage("Address saved.");
+    setMessage("Đã lưu địa chỉ.");
   }
 
   async function changeAddress(action: () => Promise<void>, success: string) {
@@ -27,8 +27,8 @@ export function AddressesPanel() {
       await action();
       setRemoving(null);
       setMessage(success);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not update the address.");
+    } catch {
+      setMessage("Không thể cập nhật địa chỉ. Vui lòng thử lại.");
     } finally { setBusy(false); }
   }
 
@@ -39,15 +39,15 @@ export function AddressesPanel() {
   }
 
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-8">
+    <section className="rounded-2xl border border-navy-100 bg-white p-5 shadow-sm sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight text-emerald-950">Delivery addresses</h2>
-          <p className="mt-2 text-sm leading-6 text-zinc-600">Save addresses for checkout and choose your default.</p>
+          <h2 className="text-2xl font-semibold tracking-tight text-navy-900">Sổ địa chỉ</h2>
+          <p className="mt-2 text-sm leading-6 text-zinc-600">Lưu địa chỉ nhận hàng và chọn địa chỉ mặc định khi thanh toán.</p>
         </div>
         {editor !== "new" && (
           <button type="button" className={primaryAction} onClick={() => openEditor("new")}>
-            <Plus aria-hidden="true" className="size-4" /> Add address
+            <Plus aria-hidden="true" className="size-4" /> Thêm địa chỉ
           </button>
         )}
       </div>
@@ -67,8 +67,8 @@ export function AddressesPanel() {
       {!addresses.length && editor !== "new" && (
         <div className="mt-6 rounded-2xl border border-dashed border-emerald-200 bg-emerald-50/50 p-7 text-center">
           <MapPin aria-hidden="true" className="mx-auto mb-3 size-6 text-emerald-800" />
-          <h3 className="font-semibold text-emerald-950">No saved addresses</h3>
-          <p className="mt-2 text-sm text-zinc-600">Add your first delivery address to use at checkout.</p>
+          <h3 className="font-semibold text-emerald-950">Bạn chưa có địa chỉ nào</h3>
+          <p className="mt-2 text-sm text-zinc-600">Thêm địa chỉ nhận hàng đầu tiên để thanh toán nhanh hơn.</p>
         </div>
       )}
 
@@ -79,28 +79,28 @@ export function AddressesPanel() {
               {editor === address.id ? (
                 <AddressEditor address={address} onSave={save} onCancel={() => setEditor(null)} />
               ) : (
-                <article className="flex h-full min-w-0 flex-col rounded-2xl border border-zinc-200 px-4 py-5 sm:px-5">
+                <article className="flex h-full min-w-0 flex-col rounded-2xl border border-navy-100 bg-slate-50/60 px-4 py-5 sm:px-5">
                   <div className="mb-3 flex flex-wrap items-center gap-2">
                     <MapPin aria-hidden="true" className="size-4 shrink-0 text-emerald-800" />
                     <h3 className="font-semibold break-words text-zinc-900">{address.label}</h3>
-                    {address.isDefault && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">Default</span>}
+                    {address.isDefault && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">Mặc định</span>}
                   </div>
                   <AddressDetails address={address} />
                   <div className="mt-auto pt-4">
                     {removing === address.id ? (
                       <div className="space-y-2">
-                        <p className="text-sm font-medium text-zinc-800">Remove this address?</p>
+                        <p className="text-sm font-medium text-zinc-800">Bạn muốn xóa địa chỉ này?</p>
                         <div className="flex flex-wrap gap-x-4 gap-y-2">
-                          <button type="button" className="rounded-sm text-sm font-semibold text-red-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700" disabled={busy} onClick={() => void changeAddress(() => removeAddress(address.id), "Address removed.")}>Remove address</button>
-                          <button type="button" className={textAction} onClick={() => setRemoving(null)}>Cancel</button>
+                          <button type="button" className="rounded-sm text-sm font-semibold text-red-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700" disabled={busy} onClick={() => void changeAddress(() => removeAddress(address.id), "Đã xóa địa chỉ.")}>Xóa địa chỉ</button>
+                          <button type="button" className={textAction} onClick={() => setRemoving(null)}>Hủy</button>
                         </div>
                       </div>
                     ) : (
                       <div className="flex flex-wrap gap-x-4 gap-y-2">
-                        <button type="button" className={textAction} onClick={() => openEditor(address.id)} aria-label={`Edit ${address.label}`}>Edit</button>
-                        <button type="button" className={textAction} onClick={() => setRemoving(address.id)} aria-label={`Remove ${address.label}`}>Remove</button>
+                        <button type="button" className={textAction} onClick={() => openEditor(address.id)} aria-label={`Chỉnh sửa ${address.label}`}>Chỉnh sửa</button>
+                        <button type="button" className={textAction} onClick={() => setRemoving(address.id)} aria-label={`Xóa ${address.label}`}>Xóa</button>
                         {!address.isDefault && (
-                          <button type="button" className={textAction} aria-label={`Make ${address.label} the default address`} disabled={busy} onClick={() => void changeAddress(() => setDefaultAddress(address.id), "Default address updated.")}>Make default</button>
+                          <button type="button" className={textAction} aria-label={`Đặt ${address.label} làm địa chỉ mặc định`} disabled={busy} onClick={() => void changeAddress(() => setDefaultAddress(address.id), "Đã cập nhật địa chỉ mặc định.")}>Đặt làm mặc định</button>
                         )}
                       </div>
                     )}
@@ -141,7 +141,7 @@ function AddressEditor({ address, onSave, onCancel }: { address: Address; onSave
     const city = fieldValue(form, "city");
 
     if (!label || !name || !phone || !line1 || !city) {
-      setError("Complete all required address fields.");
+      setError("Vui lòng điền đầy đủ các trường bắt buộc.");
       return;
     }
 
@@ -158,33 +158,33 @@ function AddressEditor({ address, onSave, onCancel }: { address: Address; onSave
         postalCode: fieldValue(form, "postalCode") || undefined,
         isDefault: address.isDefault || form.has("isDefault"),
       });
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "Could not save the address.");
+    } catch {
+      setError("Không thể lưu địa chỉ. Vui lòng kiểm tra thông tin và thử lại.");
     } finally { setSaving(false); }
   }
 
   return (
     <form className="space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 sm:p-5" onSubmit={submit}>
-      <h3 className="text-lg font-semibold text-emerald-950">{address.id ? "Edit address" : "New address"}</h3>
+      <h3 className="text-lg font-semibold text-emerald-950">{address.id ? "Chỉnh sửa địa chỉ" : "Địa chỉ mới"}</h3>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Address label" name="label" defaultValue={address.label} placeholder="Home, work…" maxLength={60} required />
-        <Field label="Recipient name" name="name" defaultValue={address.name} autoComplete="shipping name" maxLength={100} required />
-        <Field label="Phone number" name="phone" type="tel" defaultValue={address.phone} autoComplete="shipping tel" maxLength={32} pattern="[+0-9 .\(\)\-]{8,32}" required />
-        <Field label="Street address" name="line1" defaultValue={address.line1} autoComplete="shipping address-line1" minLength={5} maxLength={180} required />
-        <Field label="City" name="city" defaultValue={address.city} autoComplete="shipping address-level2" minLength={2} maxLength={100} required />
-        <Field label="Postal code (optional)" name="postalCode" defaultValue={address.postalCode} autoComplete="shipping postal-code" maxLength={20} />
+        <Field label="Tên gợi nhớ" name="label" defaultValue={address.label} placeholder="Nhà riêng, công ty…" maxLength={60} required />
+        <Field label="Tên người nhận" name="name" defaultValue={address.name} autoComplete="shipping name" maxLength={100} required />
+        <Field label="Số điện thoại" name="phone" type="tel" defaultValue={address.phone} autoComplete="shipping tel" maxLength={32} pattern="[+0-9 .\(\)\-]{8,32}" required />
+        <Field label="Số nhà, tên đường" name="line1" defaultValue={address.line1} autoComplete="shipping address-line1" minLength={5} maxLength={180} required />
+        <Field label="Tỉnh/thành phố" name="city" defaultValue={address.city} autoComplete="shipping address-level2" minLength={2} maxLength={100} required />
+        <Field label="Mã bưu chính (không bắt buộc)" name="postalCode" defaultValue={address.postalCode} autoComplete="shipping postal-code" maxLength={20} />
       </div>
       {address.isDefault ? (
-        <p className="text-sm text-emerald-900">Default delivery address</p>
+        <p className="text-sm text-emerald-900">Địa chỉ giao hàng mặc định</p>
       ) : (
         <label className="flex items-center gap-2 text-sm font-medium text-zinc-800">
-          <input type="checkbox" name="isDefault" className="size-4 accent-emerald-700" /> Set as default address
+          <input type="checkbox" name="isDefault" className="size-4 accent-emerald-700" /> Đặt làm địa chỉ mặc định
         </label>
       )}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={saving} className={primaryAction}>{saving ? "Saving…" : "Save address"}</button>
-        <button type="button" disabled={saving} className={secondaryAction} onClick={onCancel}>Cancel</button>
+        <button type="submit" disabled={saving} className={primaryAction}>{saving ? "Đang lưu…" : "Lưu địa chỉ"}</button>
+        <button type="button" disabled={saving} className={secondaryAction} onClick={onCancel}>Hủy</button>
       </div>
     </form>
   );

@@ -60,6 +60,11 @@ export async function CatalogSection({ searchParams }: Pick<PageProps<"/products
               description={invalid ? "Kiểm tra lại từ khóa và khoảng giá." : "Vui lòng thử tải lại danh mục."}>
               {invalid ? <Link href="/products" className={linkClass}>Xóa bộ lọc</Link> : <a href={href(page)} className={linkClass}>Thử lại</a>}
             </EmptyState>
+          ) : data.total === 0 && !params.size ? (
+            <EmptyState title="Chưa có sản phẩm" description="Danh mục hiện đang trống. Bạn có thể tải lại hoặc quay về trang chủ.">
+              <a href="/products" className={linkClass}>Thử lại</a>
+              <Link href="/" className="inline-flex min-h-11 items-center underline">Về trang chủ</Link>
+            </EmptyState>
           ) : data.total === 0 ? (
             <EmptyState title="Không tìm thấy sản phẩm" description="Hãy thử từ khóa khác hoặc mở rộng khoảng giá."
               actionHref="/products" actionLabel="Xóa bộ lọc" />

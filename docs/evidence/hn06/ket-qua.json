@@ -1,0 +1,75 @@
+{
+  "utc": "2026-12-24T03:54:59.763669+00:00",
+  "commit": "177e589ddec0857a903afc8ec21e4215632122d1",
+  "api": "https://api.cyclego.vndtech.vn/api/v1",
+  "responses": {
+    "/products?page_size=1": {
+      "status": 200,
+      "total": 0,
+      "message": "Success"
+    },
+    "/products?product_type=bicycle&in_stock=true": {
+      "status": 200,
+      "total": 0,
+      "message": "Success"
+    },
+    "/products?product_type=accessory&in_stock=true": {
+      "status": 200,
+      "total": 0,
+      "message": "Success"
+    },
+    "/cart": {
+      "status": 401,
+      "total": null,
+      "message": "Authentication required"
+    }
+  },
+  "web": [
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "steps": [
+        {
+          "path": "/products?type=bike",
+          "visible_cards": 0,
+          "message": "Không tìm thấy sản phẩm"
+        },
+        {
+          "path": "/products?type=part",
+          "visible_cards": 0,
+          "message": "Không tìm thấy sản phẩm"
+        },
+        {
+          "path": "/cart",
+          "after_reload": "Đăng nhập để xem giỏ hàng"
+        }
+      ],
+      "video": "api-nhom-390.webm"
+    },
+    {
+      "viewport": {
+        "width": 1366,
+        "height": 900
+      },
+      "steps": [
+        {
+          "path": "/products?type=bike",
+          "visible_cards": 0,
+          "message": "Không tìm thấy sản phẩm"
+        },
+        {
+          "path": "/products?type=part",
+          "visible_cards": 0,
+          "message": "Không tìm thấy sản phẩm"
+        },
+        {
+          "path": "/cart",
+          "after_reload": "Đăng nhập để xem giỏ hàng"
+        }
+      ],
+      "video": "api-nhom-1366.webm"
+    }
+  ]
+}

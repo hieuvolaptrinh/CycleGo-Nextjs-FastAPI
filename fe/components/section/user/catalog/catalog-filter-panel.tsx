@@ -46,7 +46,7 @@ export function CatalogFilterPanel({ fields }: { fields: CatalogFields }) {
       </label>
       {inverted && <p id="price-error" role="alert" className="text-danger-600">Giá đến phải lớn hơn hoặc bằng giá từ.</p>}
       <StoreButton type="submit" disabled={inverted}>Áp dụng bộ lọc</StoreButton>
-      <Link className="text-center underline" href="/products">Xóa bộ lọc</Link>
+      <Link className="inline-flex min-h-11 items-center justify-center underline" href="/products">Xóa bộ lọc</Link>
     </form>
   );
 }

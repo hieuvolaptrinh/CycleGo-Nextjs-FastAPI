@@ -376,7 +376,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                             type="button"
                             onClick={() => handleSelectColor(color)}
                             className={cn(
-                              "inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-all",
+                              "inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-all",
                               isSelected
                                 ? "border-[#047857] bg-[#ECFDF5] text-[#065F46] ring-2 ring-[#047857]/20"
                                 : "border-[#D8EAE0] bg-white text-slate-700 hover:border-[#047857]/50 hover:bg-[#F6FBF8]",
@@ -430,7 +430,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                             type="button"
                             onClick={() => handleSelectSize(size)}
                             className={cn(
-                              "min-w-[3rem] rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all",
+                              "min-h-11 min-w-[3rem] rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all",
                               isSelected
                                 ? "border-[#047857] bg-[#047857] text-white shadow-xs"
                                 : "border-[#D8EAE0] bg-white text-slate-700 hover:border-[#047857]/50 hover:bg-[#F6FBF8]",
@@ -480,13 +480,13 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
 
                 {/* Quantity & Primary CTA */}
                 <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
-                  <div className="inline-flex h-11 w-fit items-center rounded-xl border border-[#D8EAE0] bg-[#F6FBF8] p-1">
+                  <div className="inline-flex w-fit items-center rounded-xl border border-[#D8EAE0] bg-[#F6FBF8] p-1">
                     <button
                       type="button"
                       disabled={isOutOfStock || safeQuantity <= 1}
                       onClick={() => setQuantity(Math.max(1, safeQuantity - 1))}
                       aria-label="Decrease quantity"
-                      className="flex size-9 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-white hover:text-[#047857] disabled:opacity-40"
+                      className="flex size-11 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-white hover:text-[#047857] disabled:opacity-40"
                     >
                       <Minus className="size-4" />
                     </button>
@@ -500,7 +500,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                         setQuantity(Math.min(activeStock, safeQuantity + 1))
                       }
                       aria-label="Increase quantity"
-                      className="flex size-9 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-white hover:text-[#047857] disabled:opacity-40"
+                      className="flex size-11 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-white hover:text-[#047857] disabled:opacity-40"
                     >
                       <Plus className="size-4" />
                     </button>
@@ -511,7 +511,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                     disabled={!ready || isOutOfStock}
                     onClick={handleAddToCart}
                     className={cn(
-                      "h-11 flex-1 rounded-xl text-sm font-semibold shadow-sm transition-all",
+                      "min-h-11 w-full rounded-xl text-sm font-semibold whitespace-normal shadow-sm transition-all sm:w-auto sm:flex-1",
                       isOutOfStock
                         ? "bg-slate-200 text-slate-500 hover:bg-slate-200"
                         : justAdded

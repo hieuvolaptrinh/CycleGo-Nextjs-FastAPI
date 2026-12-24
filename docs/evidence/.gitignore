@@ -1,0 +1,6 @@
+# Cao Thị Hân lưu ảnh và video minh chứng trên Google Drive.
+/hn0[1-9]*/**/*.png
+/hn0[1-9]*/**/*.jpg
+/hn0[1-9]*/**/*.jpeg
+/hn0[1-9]*/**/*.webm
+/hn0[1-9]*/**/*.mp4

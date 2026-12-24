@@ -1,5 +1,7 @@
 # HN05 · Chọn màu, size và mua Trail X1
 
+[Minh chứng HN05 trên Google Drive](https://drive.google.com/drive/folders/1HTAle1qx-CtB-NyocEXUGaJ0DmnN4T_Y)
+
 **Kết quả nghiệm thu: chờ HH04 sửa giao diện thật.** Hai biến thể hiển thị đúng dữ liệu API khi mở theo ID. Cả mobile và desktop đều thiếu bộ chọn và nút mua trên trang chi tiết của sản phẩm từ database.
 
 ## Bản kiểm thử
@@ -12,8 +14,8 @@ Edge chạy bản production build với viewport 390 × 844 và 1366 × 900. Fa
 
 | Ca | Đối chiếu API và giao diện | 390 px | 1366 px |
 | --- | --- | --- | --- |
-| M / Đen | ID 1, DEMO-X1-M-BLK, 4.500.000 ₫, tồn 1. Trang hiển thị đúng SKU, màu, size, giá và “Còn hàng”. | [Ảnh mobile](den-m-390.png) | [Ảnh desktop](den-m-1366.png) |
-| L / Đỏ | ID 2, DEMO-X1-L-RED, 4.600.000 ₫, tồn 0. Trang hiển thị đúng SKU, màu, size, giá và “Hết hàng”. | [Ảnh mobile](do-l-390.png) | [Ảnh desktop](do-l-1366.png) |
+| M / Đen | ID 1, DEMO-X1-M-BLK, 4.500.000 ₫, tồn 1. Trang hiển thị đúng SKU, màu, size, giá và “Còn hàng”. | [Ảnh mobile](https://drive.google.com/file/d/1qpMSUiN7cMXO0fhSBxUPzWmIlBCsfzOQ/view?usp=drivesdk) | [Ảnh desktop](https://drive.google.com/file/d/1gt4jiyzdz1bR6IC5Ck3H1Fo74YfuBQh0/view?usp=drivesdk) |
+| L / Đỏ | ID 2, DEMO-X1-L-RED, 4.600.000 ₫, tồn 0. Trang hiển thị đúng SKU, màu, size, giá và “Hết hàng”. | [Ảnh mobile](https://drive.google.com/file/d/1I1SYn3LmxTEMsTx7iM2imB_ZVlVEHF61/view?usp=drivesdk) | [Ảnh desktop](https://drive.google.com/file/d/1bQeXafUltOimf4ZiwJPji_hf43omMIq-/view?usp=drivesdk) |
 | M / Đỏ | Danh sách variants của Trail X1 không có tổ hợp này. Chưa thử được cách UI xử lý khi khách chọn. | Bị chặn | Bị chặn |
 | Đổi nhanh đen → đỏ → đen | Chưa kích hoạt được các lần đổi bằng UI để kiểm tra phản hồi về sai thứ tự. | Bị chặn | Bị chặn |
 | Nút mua và MC02 | Trên trang SKU còn hàng không có nút để thêm vào giỏ. Trên SKU hết hàng cũng không có nút để kiểm tra trạng thái khóa. | Bị chặn | Bị chặn |
@@ -34,4 +36,4 @@ Phép thử API riêng với ID 3 của Mũ Trail trên URL Trail X1 trả 404. 
 
 Mở [mẫu chọn biến thể](mau-chon-bien-the.html) bằng trình duyệt. Mẫu minh họa trạng thái còn hàng, đang tải, hết hàng và tổ hợp thiếu. Trong khi tải, xóa giá/SKU trước đó và khóa nút. Khi có kết quả, ưu tiên ảnh của SKU, sau đó ảnh chung của sản phẩm, cuối cùng dùng khung “Chưa có ảnh sản phẩm”. Mẫu dùng trường hợp không có ảnh của seed. Nút mua trong mẫu cho thấy SKU dự kiến gửi, không tạo dòng giỏ.
 
-Đã thử riêng trên mẫu ở hai kích thước: M/Đen cho phép thao tác, M/Đỏ báo thiếu tổ hợp, L/Đỏ báo hết hàng và khóa nút, chuyển lại M/Đen khôi phục đúng mã. [Mẫu mobile](mau-do-l-390.png) · [Mẫu desktop](mau-do-l-1366.png)
+Đã thử riêng trên mẫu ở hai kích thước: M/Đen cho phép thao tác, M/Đỏ báo thiếu tổ hợp, L/Đỏ báo hết hàng và khóa nút, chuyển lại M/Đen khôi phục đúng mã. [Mẫu mobile](https://drive.google.com/file/d/1derNH1ekiJui9Z8fzImLQQOp3Hckpkgo/view?usp=drivesdk) · [Mẫu desktop](https://drive.google.com/file/d/1zTQAQsMJvFEkV6Yp5fN7VEIWfZhbj02v/view?usp=drivesdk)

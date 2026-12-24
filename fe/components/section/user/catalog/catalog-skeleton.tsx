@@ -5,7 +5,7 @@ export function CatalogSkeleton() {
     <div className="min-h-screen bg-[#F6FBF8]">
       <div className="border-b border-[#D8EAE0] bg-white">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <Skeleton className="h-4 w-28 bg-[#E6F2EC]" />
+          <p role="status" className="font-medium text-fg">Đang tải sản phẩm…</p>
           <Skeleton className="mt-3 h-9 w-72 bg-[#E6F2EC]" />
           <Skeleton className="mt-2 h-5 w-96 max-w-full bg-[#E6F2EC]" />
         </div>
@@ -25,7 +25,7 @@ export function CatalogSkeleton() {
             <Skeleton className="h-24 w-full bg-[#E6F2EC]" />
           </div>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
             {Array.from({ length: 6 }).map((_, idx) => (
               <div
                 key={idx}

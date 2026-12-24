@@ -2,9 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   adminOrderListPath,
+  fulfilmentStepIndex,
+  nextFulfilmentTransition,
   orderCustomerName,
   orderEmptyMessage,
   orderStatusMeta,
+  paymentStatusMeta,
   totalOrderPages,
 } from "./admin-order.ts";
 
@@ -72,4 +75,30 @@ test("orderEmptyMessage reflects active search and status filters", () => {
   assert.equal(orderEmptyMessage("", ""), "Chưa có đơn hàng nào được tạo.");
   assert.equal(totalOrderPages(0, 20), 1);
   assert.equal(totalOrderPages(41, 20), 3);
+});
+
+test("nextFulfilmentTransition allows only the single valid next step in MC01 lifecycle", () => {
+  assert.equal(nextFulfilmentTransition("PENDING_PAYMENT"), null);
+  assert.deepEqual(nextFulfilmentTransition("PAID"), {
+    apiStatus: "processing",
+    nextStatus: "PROCESSING",
+    actionLabel: "Chuyển sang Đang xử lý",
+    targetLabel: "Đang xử lý",
+  });
+  assert.equal(nextFulfilmentTransition("paid")?.apiStatus, "processing");
+  assert.equal(nextFulfilmentTransition("PROCESSING")?.apiStatus, "shipping");
+  assert.equal(nextFulfilmentTransition("SHIPPING")?.apiStatus, "completed");
+  assert.equal(nextFulfilmentTransition("COMPLETED"), null);
+  assert.equal(nextFulfilmentTransition("CANCELLED"), null);
+});
+
+test("fulfilmentStepIndex and paymentStatusMeta map lifecycle states accurately", () => {
+  assert.equal(fulfilmentStepIndex("PENDING_PAYMENT"), -1);
+  assert.equal(fulfilmentStepIndex("PAID"), 0);
+  assert.equal(fulfilmentStepIndex("PROCESSING"), 1);
+  assert.equal(fulfilmentStepIndex("SHIPPING"), 2);
+  assert.equal(fulfilmentStepIndex("COMPLETED"), 3);
+  assert.equal(paymentStatusMeta("PAID").label, "Đã thanh toán");
+  assert.equal(paymentStatusMeta(null).label, "Chưa thanh toán");
+  assert.equal(paymentStatusMeta("REFUNDED").label, "Đã hoàn tiền");
 });

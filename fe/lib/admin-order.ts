@@ -80,3 +80,70 @@ export function orderEmptyMessage(query: string, status: OrderStatusFilter): str
 export function totalOrderPages(total: number, pageSize: number): number {
   return Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
 }
+
+export type FulfilmentApiStatus = "processing" | "shipping" | "completed";
+
+export type NextOrderTransition = {
+  apiStatus: FulfilmentApiStatus;
+  nextStatus: AdminOrderStatus;
+  actionLabel: string;
+  targetLabel: string;
+};
+
+const NEXT_TRANSITIONS: Partial<Record<AdminOrderStatus, NextOrderTransition>> = {
+  PAID: {
+    apiStatus: "processing",
+    nextStatus: "PROCESSING",
+    actionLabel: "Chuyển sang Đang xử lý",
+    targetLabel: "Đang xử lý",
+  },
+  PROCESSING: {
+    apiStatus: "shipping",
+    nextStatus: "SHIPPING",
+    actionLabel: "Chuyển sang Đang giao",
+    targetLabel: "Đang giao",
+  },
+  SHIPPING: {
+    apiStatus: "completed",
+    nextStatus: "COMPLETED",
+    actionLabel: "Xác nhận Hoàn tất",
+    targetLabel: "Hoàn tất",
+  },
+};
+
+export const FULFILMENT_STEPS: Array<{ status: AdminOrderStatus; label: string }> = [
+  { status: "PAID", label: "Đã thanh toán" },
+  { status: "PROCESSING", label: "Đang xử lý" },
+  { status: "SHIPPING", label: "Đang giao" },
+  { status: "COMPLETED", label: "Hoàn tất" },
+];
+
+export function nextFulfilmentTransition(status: string): NextOrderTransition | null {
+  const normalized = status.trim().toUpperCase() as AdminOrderStatus;
+  return NEXT_TRANSITIONS[normalized] ?? null;
+}
+
+export function fulfilmentStepIndex(status: string): number {
+  const normalized = status.trim().toUpperCase() as AdminOrderStatus;
+  return FULFILMENT_STEPS.findIndex((step) => step.status === normalized);
+}
+
+export function paymentStatusMeta(status: string | null): { label: string; tone: OrderStatusTone } {
+  const normalized = status?.trim().toUpperCase() ?? "";
+  switch (normalized) {
+    case "PAID":
+      return { label: "Đã thanh toán", tone: "success" };
+    case "UNPAID":
+    case "PENDING":
+    case "":
+      return { label: "Chưa thanh toán", tone: "warning" };
+    case "FAILED":
+      return { label: "Thanh toán lỗi", tone: "muted" };
+    case "EXPIRED":
+      return { label: "Hết hạn thanh toán", tone: "muted" };
+    case "REFUNDED":
+      return { label: "Đã hoàn tiền", tone: "info" };
+    default:
+      return { label: status ?? "Chưa rõ", tone: "muted" };
+  }
+}

@@ -5,29 +5,35 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowUpRight,
+  Check,
   ChevronLeft,
   ChevronRight,
   Search,
   ShoppingBag,
 } from "lucide-react";
-import { StoreButton } from "@/components/storefront/button";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { StoreButton, storeButtonVariants } from "@/components/storefront/button";
 import { adminApi } from "@/lib/api";
 import {
   adminOrderListPath,
+  FULFILMENT_STEPS,
+  fulfilmentStepIndex,
+  nextFulfilmentTransition,
   ORDER_STATUS_OPTIONS,
   orderCustomerName,
   orderEmptyMessage,
   orderStatusMeta,
+  paymentStatusMeta,
   totalOrderPages,
   type OrderStatusFilter,
   type OrderStatusTone,
 } from "@/lib/admin-order";
 import { formatVnd } from "@/lib/format";
-import { formatPrice } from "@/lib/storefront/catalog";
-import { useShop, type OrderStatus } from "@/lib/storefront/store";
-import type { AdminOrdersPage } from "@/lib/types";
-import { AdminEmpty, AdminHeading } from "../layout/admin-heading";
+import type {
+  AdminOrderDetail as AdminOrderDetailData,
+  AdminOrdersPage,
+  AdminOrderStatusUpdateResponse,
+} from "@/lib/types";
+import { AdminHeading } from "../layout/admin-heading";
 
 const PAGE_SIZE = 20;
 
@@ -309,97 +315,305 @@ export function AdminOrders() {
   );
 }
 
-const legacyStatusLabel: Record<OrderStatus, string> = {
-  pending: "Awaiting payment",
-  failed: "Payment failed",
-  confirmed: "Confirmed",
-  shipped: "Shipped",
-  delivered: "Delivered",
-};
-
-const legacyDateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
-
 export function AdminOrderDetail({ code }: { code: string }) {
-  const { ready, state, advanceOrder } = useShop();
-  const order = state.orders.find((entry) => entry.code === code);
+  const [order, setOrder] = useState<AdminOrderDetailData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+
+  const [updating, setUpdating] = useState(false);
+  const [updateError, setUpdateError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      setLoading(true);
+      setError("");
+      try {
+        const result = await adminApi.get<AdminOrderDetailData>(
+          `orders/${encodeURIComponent(code)}`,
+          { signal: controller.signal },
+        );
+        if (controller.signal.aborted) return;
+        setOrder(result);
+      } catch (cause) {
+        if (!controller.signal.aborted) {
+          setError(cause instanceof Error ? cause.message : "Không tải được chi tiết đơn hàng.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [code, attempt]);
+
+  const nextTransition = order ? nextFulfilmentTransition(order.status) : null;
+  const activeStep = order ? fulfilmentStepIndex(order.status) : -1;
+  const paymentMeta = order ? paymentStatusMeta(order.payment_status) : null;
+
+  async function handleAdvanceStatus() {
+    if (!order || !nextTransition || updating) return;
+    setUpdating(true);
+    setUpdateError("");
+    setNotice("");
+    try {
+      const updated = await adminApi.patch<AdminOrderStatusUpdateResponse>(
+        `orders/${encodeURIComponent(order.order_code)}/status`,
+        { status: nextTransition.apiStatus },
+      );
+      setOrder((previous) =>
+        previous
+          ? {
+              ...previous,
+              status: updated.status,
+              completed_at: updated.completed_at,
+            }
+          : previous,
+      );
+      setNotice(`Đã chuyển trạng thái đơn sang “${orderStatusMeta(updated.status).label}”.`);
+    } catch (cause) {
+      setUpdateError(
+        cause instanceof Error ? cause.message : "Không thể cập nhật trạng thái đơn hàng.",
+      );
+    } finally {
+      setUpdating(false);
+    }
+  }
+
   return (
     <>
       <Link
         href="/admin/orders"
-        className={buttonVariants({ variant: "ghost", className: "-ml-2 mb-4" })}
+        className={storeButtonVariants({ variant: "ghost", className: "-ml-2 mb-4" })}
       >
-        <ArrowLeft size={16} aria-hidden /> All orders
+        <ArrowLeft aria-hidden className="size-4" /> Tất cả đơn hàng
       </Link>
+
       <AdminHeading
-        title={code}
+        title={order?.order_code ?? code}
         description={
-          order ? `Placed ${legacyDateFormat.format(new Date(order.date))}` : "Review a demo order."
+          order
+            ? `Đặt lúc ${formatOrderDate(order.created_at)}${order.completed_at ? ` · Hoàn tất ${formatOrderDate(order.completed_at)}` : ""}`
+            : "Chi tiết đơn hàng và cập nhật trạng thái giao hàng."
         }
+        action={order ? <OrderStatusBadge status={order.status} /> : undefined}
       />
-      {!order ? (
-        <div className="rounded-2xl border bg-white">
-          <AdminEmpty>
-            {ready ? "This order is not available in this browser." : "Loading demo order…"}
-          </AdminEmpty>
+
+      {notice && (
+        <p role="status" className="mb-4 rounded-md bg-success-50 px-4 py-3 text-body-sm text-success-600">
+          {notice}
+        </p>
+      )}
+
+      {loading ? (
+        <div className="rounded-xl border border-border bg-bg p-6">
+          <p role="status" className="text-body-sm text-fg-muted">
+            Đang tải chi tiết đơn hàng…
+          </p>
+        </div>
+      ) : error ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-danger-50 p-5 text-body-sm text-danger-600"
+        >
+          <span>{error}</span>
+          <StoreButton
+            variant="secondary"
+            size="sm"
+            onClick={() => setAttempt((value) => value + 1)}
+          >
+            Thử lại
+          </StoreButton>
+        </div>
+      ) : !order ? (
+        <div className="rounded-xl border border-border bg-bg px-6 py-12 text-center">
+          <ShoppingBag aria-hidden className="mx-auto size-7 text-fg-muted" />
+          <h2 className="mt-2 font-semibold text-fg">Không tìm thấy đơn hàng</h2>
+          <p className="mt-1 text-body-sm text-fg-muted">
+            Mã đơn {code} không tồn tại trong hệ thống.
+          </p>
         </div>
       ) : (
-        <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
-          <section className="rounded-2xl border bg-white p-5">
-            <h2 className="text-xl font-bold">Items</h2>
-            <ul className="mt-3 divide-y">
-              {order.lines.map((line) => (
-                <li key={line.variantId} className="flex justify-between gap-3 py-4 text-sm">
-                  <div>
-                    <p className="font-medium">{line.name}</p>
-                    <p className="text-zinc-600">
-                      {[line.size, line.color, "Qty " + line.quantity].filter(Boolean).join(" · ")}
-                    </p>
-                  </div>
-                  <span className="shrink-0 font-medium">
-                    {formatPrice(line.unitPrice * line.quantity)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <dl className="mt-4 space-y-2 border-t pt-4 text-sm">
-              <div className="flex justify-between">
-                <dt>Subtotal</dt>
-                <dd>{formatPrice(order.total.subtotal)}</dd>
+        <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
+          <section
+            aria-label="Sản phẩm trong đơn"
+            className="overflow-hidden rounded-xl border border-border bg-bg"
+          >
+            <div className="border-b border-border px-5 py-4">
+              <h2 className="text-h3 font-semibold text-fg">
+                Sản phẩm ({order.item_count} món)
+              </h2>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-body-sm">
+                <thead className="border-b border-border bg-bg-subtle text-caption text-fg-muted">
+                  <tr>
+                    <th scope="col" className="px-5 py-2.5">Sản phẩm</th>
+                    <th scope="col" className="px-4 py-2.5 text-right">Đơn giá</th>
+                    <th scope="col" className="px-4 py-2.5 text-right">SL</th>
+                    <th scope="col" className="px-5 py-2.5 text-right">Thành tiền</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {order.items.map((item) => {
+                    const options = [item.size_at_purchase, item.color_at_purchase]
+                      .filter(Boolean)
+                      .join(" · ");
+                    return (
+                      <tr key={`${item.variant_id}-${item.sku_at_purchase}`} className="min-h-11">
+                        <th scope="row" className="px-5 py-3 text-left font-medium text-fg">
+                          <div>{item.product_name_at_purchase}</div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-caption font-normal text-fg-muted">
+                            <span className="font-mono">{item.sku_at_purchase}</span>
+                            {options && <span>· {options}</span>}
+                          </div>
+                        </th>
+                        <td className="px-4 py-3 text-right tabular-nums text-fg-muted">
+                          {formatVnd(item.unit_price_minor)}
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums text-fg">
+                          {item.quantity}
+                        </td>
+                        <td className="px-5 py-3 text-right font-medium tabular-nums text-fg">
+                          {formatVnd(item.line_subtotal_minor)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <dl className="space-y-2 border-t border-border bg-bg-subtle px-5 py-4 text-body-sm">
+              <div className="flex justify-between text-fg-muted">
+                <dt>Tạm tính</dt>
+                <dd className="tabular-nums text-fg">{formatVnd(order.subtotal_minor)}</dd>
               </div>
-              <div className="flex justify-between">
-                <dt>Discount</dt>
-                <dd>−{formatPrice(order.total.discount)}</dd>
+              {order.discount_minor > 0 && (
+                <div className="flex justify-between text-accent-600">
+                  <dt>Giảm giá</dt>
+                  <dd className="tabular-nums">−{formatVnd(order.discount_minor)}</dd>
+                </div>
+              )}
+              <div className="flex justify-between text-fg-muted">
+                <dt>Phí giao hàng</dt>
+                <dd className="tabular-nums text-fg">{formatVnd(order.shipping_fee_minor)}</dd>
               </div>
-              <div className="flex justify-between">
-                <dt>Shipping</dt>
-                <dd>{formatPrice(order.total.shipping)}</dd>
-              </div>
-              <div className="flex justify-between font-semibold">
-                <dt>Total</dt>
-                <dd>{formatPrice(order.total.grandTotal)}</dd>
+              <div className="flex justify-between border-t border-border pt-2.5 text-price font-semibold text-fg">
+                <dt>Tổng cộng</dt>
+                <dd className="tabular-nums">{formatVnd(order.total_minor)}</dd>
               </div>
             </dl>
           </section>
-          <section className="self-start rounded-2xl border bg-white p-5">
-            <h2 className="text-xl font-bold">Delivery</h2>
-            <p className="mt-3 inline-block rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-900">
-              {legacyStatusLabel[order.status]}
-            </p>
-            <address className="mt-4 text-sm leading-relaxed text-zinc-600 not-italic">
-              {order.address.name}
-              <br />
-              {order.address.line1}
-              <br />
-              {order.address.city} {order.address.postalCode}
-              <br />
-              {order.address.phone}
-            </address>
-            {order.paid && order.status !== "delivered" && (
-              <Button className="mt-5" onClick={() => advanceOrder(order.code)}>
-                {order.status === "confirmed" ? "Mark shipped" : "Mark delivered"}
-              </Button>
-            )}
-          </section>
+
+          <div className="space-y-5 self-start">
+            <section
+              aria-label="Trạng thái giao hàng"
+              className="rounded-xl border border-border bg-bg p-5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-h3 font-semibold text-fg">Trạng thái đơn</h2>
+                <OrderStatusBadge status={order.status} />
+              </div>
+
+              {paymentMeta && (
+                <div className="mt-3 flex items-center justify-between text-body-sm">
+                  <span className="text-fg-muted">Thanh toán</span>
+                  <span
+                    className={`inline-flex h-6 items-center rounded-sm px-2 text-caption ${badgeToneClass[paymentMeta.tone]}`}
+                  >
+                    {paymentMeta.label}
+                  </span>
+                </div>
+              )}
+
+              <ol className="mt-4 space-y-2 border-t border-border pt-4">
+                {FULFILMENT_STEPS.map((step, index) => {
+                  const completed = activeStep >= index;
+                  const current = activeStep === index;
+                  return (
+                    <li
+                      key={step.status}
+                      className="flex items-center gap-2.5 text-body-sm"
+                    >
+                      <span
+                        aria-hidden
+                        className={`grid size-5 shrink-0 place-items-center rounded-full text-caption ${
+                          completed
+                            ? "bg-success-600 text-neutral-0"
+                            : "border border-border bg-bg-subtle text-fg-muted"
+                        }`}
+                      >
+                        {completed ? <Check className="size-3" /> : index + 1}
+                      </span>
+                      <span
+                        className={
+                          current
+                            ? "font-semibold text-fg"
+                            : completed
+                              ? "text-fg"
+                              : "text-fg-muted"
+                        }
+                      >
+                        {step.label}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+
+              {updateError && (
+                <p
+                  role="alert"
+                  className="mt-4 rounded-md bg-danger-50 px-3 py-2 text-body-sm text-danger-600"
+                >
+                  {updateError}
+                </p>
+              )}
+
+              {nextTransition ? (
+                <div className="mt-5">
+                  <StoreButton
+                    className="w-full"
+                    loading={updating}
+                    onClick={() => void handleAdvanceStatus()}
+                  >
+                    {nextTransition.actionLabel}
+                  </StoreButton>
+                </div>
+              ) : (
+                <p className="mt-4 rounded-md bg-bg-subtle px-3 py-2 text-caption text-fg-muted">
+                  {order.status.toUpperCase() === "PENDING_PAYMENT"
+                    ? "Đơn đang chờ thanh toán. Chỉ có thể chuyển trạng thái giao sau khi đơn đã được thanh toán."
+                    : order.status.toUpperCase() === "COMPLETED"
+                      ? "Đơn hàng đã hoàn tất."
+                      : "Đơn hàng đã đóng, không có bước chuyển tiếp."}
+                </p>
+              )}
+            </section>
+
+            <section
+              aria-label="Thông tin nhận hàng và khách hàng"
+              className="rounded-xl border border-border bg-bg p-5"
+            >
+              <h2 className="text-h3 font-semibold text-fg">Giao hàng & khách</h2>
+              <address className="mt-3 space-y-1 text-body-sm leading-relaxed text-fg not-italic">
+                <p className="font-semibold">{order.recipient_name}</p>
+                <p className="tabular-nums text-fg-muted">{order.recipient_phone}</p>
+                <p className="text-fg-muted">{order.shipping_address_text}</p>
+              </address>
+              <div className="mt-4 border-t border-border pt-3 text-body-sm">
+                <p className="text-caption text-fg-muted">Tài khoản đặt hàng</p>
+                <p className="mt-0.5 font-medium text-fg">{orderCustomerName(order)}</p>
+                {order.customer.email && (
+                  <p className="break-all text-caption text-fg-muted">{order.customer.email}</p>
+                )}
+              </div>
+            </section>
+          </div>
         </div>
       )}
     </>

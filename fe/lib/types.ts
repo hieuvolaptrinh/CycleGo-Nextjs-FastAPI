@@ -109,6 +109,32 @@ export type AdminOrdersPage = {
   total: number;
 };
 
+export type AdminOrderItemSnapshot = {
+  variant_id: number;
+  sku_at_purchase: string;
+  product_name_at_purchase: string;
+  size_at_purchase: string | null;
+  color_at_purchase: string | null;
+  unit_price_minor: number;
+  quantity: number;
+  line_subtotal_minor: number;
+};
+
+export type AdminOrderDetail = AdminOrderSummary & {
+  recipient_phone: string;
+  shipping_address_text: string;
+  subtotal_minor: number;
+  discount_minor: number;
+  shipping_fee_minor: number;
+  items: AdminOrderItemSnapshot[];
+};
+
+export type AdminOrderStatusUpdateResponse = {
+  order_code: string;
+  status: string;
+  completed_at: string | null;
+};
+
 export type AdminPromotionStatus = "inactive" | "upcoming" | "active" | "expired";
 
 export type AdminPromotion = {

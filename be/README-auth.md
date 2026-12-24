@@ -50,10 +50,11 @@ Run `python -m alembic upgrade head` before serving the updated API. Migration `
 Configure these backend environment variables (repository-root `.env` for Docker Compose, `be/.env` for native Python):
 
 ```dotenv
-MAILTRAP_HOST=sandbox.smtp.mailtrap.io
-MAILTRAP_PORT=2525
-MAILTRAP_USER=<sandbox SMTP username>
-MAILTRAP_PASS=<sandbox SMTP password>
+MAIL_MAILER=smtp
+MAIL_HOST=sandbox.smtp.mailtrap.io
+MAIL_PORT=2525
+MAIL_USERNAME=<sandbox SMTP username>
+MAIL_PASSWORD=<sandbox SMTP password>
 MAILTRAP_SENDER=CycleGo <no-reply@cyclego.example>
 ```
 

@@ -33,10 +33,10 @@ class Configs(BaseSettings):
     )
 
     # Mailtrap SMTP: STARTTLS by default, implicit TLS on port 465.
-    MAILTRAP_HOST: str = "sandbox.smtp.mailtrap.io"
-    MAILTRAP_PORT: int = 2525
-    MAILTRAP_USER: str = ""
-    MAILTRAP_PASS: str = ""
+    MAILTRAP_HOST: str = os.getenv("MAIL_HOST", "sandbox.smtp.mailtrap.io")
+    MAILTRAP_PORT: int = int(os.getenv("MAIL_PORT", "2525"))
+    MAILTRAP_USER: str = os.getenv("MAIL_USERNAME", "")
+    MAILTRAP_PASS: str = os.getenv("MAIL_PASSWORD", "")
     MAILTRAP_SENDER: str = "CycleGo <no-reply@cyclego.example>"
 
     GOOGLE_CLIENT_ID: str = ""

@@ -1,4 +1,4 @@
-const fallbackPath = "/account";
+const fallbackPath = "/";
 const internalOrigin = "https://cyclego.invalid";
 
 export function safeReturnPath(value: string | null) {
@@ -19,6 +19,7 @@ export function safeReturnPath(value: string | null) {
       return fallbackPath;
     }
 
+    if (/^\/account\/?$/i.test(pathname)) return fallbackPath;
     return `${target.pathname}${target.search}${target.hash}`;
   } catch {
     return fallbackPath;

@@ -1,0 +1,40 @@
+[
+  {
+    "time": "2026-12-24T16:00:10.0257482+07:00",
+    "url": "https://api.cyclego.vndtech.vn/api/v1/products?page_size=1",
+    "status": 200,
+    "body": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "items": [],
+        "page": 1,
+        "page_size": 1,
+        "total": 0
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T16:00:10.0995525+07:00",
+    "url": "https://api.cyclego.vndtech.vn/api/v1/promotions",
+    "status": 200,
+    "body": {
+      "success": true,
+      "message": "Success",
+      "data": [],
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T16:00:10.1531352+07:00",
+    "url": "https://api.cyclego.vndtech.vn/api/v1/admin/promotions",
+    "status": 401,
+    "body": {
+      "success": false,
+      "message": "Authentication required",
+      "data": null,
+      "errors": null
+    }
+  }
+]

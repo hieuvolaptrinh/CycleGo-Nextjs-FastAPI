@@ -4,10 +4,10 @@
 body{font:16px/1.55 system-ui;color:#163450;background:#f3f6f9;margin:4vw auto;padding:0 4vw;max-width:1440px}
 section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px}
 article,figure{background:white;padding:20px;border-radius:16px;margin:0}
-img,video{width:100%;display:block;margin:14px auto;max-height:72vh;object-fit:contain;object-position:top}
 select,button{background:#143251;color:white;font:inherit;border:0;border-radius:10px;padding:10px 16px;margin:4px}
 strong{color:#007259;font-size:1.4em} label{display:inline-block;margin:8px}
 small{letter-spacing:.1em;font-weight:700;color:#915408}h1{margin:6px 0} a{color:#125392}
+iframe{display:block;width:100%;height:min(72vh,790px);border:0;margin-top:12px;background:#eff4f7}
 </style>
 <small>CYCLEGO &nbsp; / &nbsp; CAO THỊ HÂN &nbsp; / &nbsp; HN07</small>
 <h1>Đối chiếu ưu đãi</h1>
@@ -21,6 +21,55 @@ small{letter-spacing:.1em;font-weight:700;color:#915408}h1{margin:6px 0} a{color
 <article><label><input type="checkbox" id="sale" checked> Sale 10% còn hạn</label><label><input type="checkbox" id="hat"> Thêm Mũ Trail · 300.000 ₫</label>
 <h3>Trail X1 · Đen / M</h3><div id="price"></div><p id="offer"></p><hr><p>Tổng sau ưu đãi &nbsp; <strong id="total"></strong></p></article>
 <script>
+const evidence = {
+  "mobile/12-both.png": "https://drive.google.com/file/d/1d2A6IaIBZM7iy-wx8vIk_2VWWMSb_jGx/view?usp=drivesdk",
+  "mobile/15-remove.png": "https://drive.google.com/file/d/1vIw5X_12rXYnPu0MtKs1DtxWJ1YvCHDb/view?usp=drivesdk",
+  "mobile/13-bike.png": "https://drive.google.com/file/d/1NCrU_hHtD8eBr9_E2DG9Vrg4IIMZpu4H/view?usp=drivesdk",
+  "mobile/14-both.png": "https://drive.google.com/file/d/1eZvyb5MsE5VzjhvUvr0j1UWZm-I-6mln/view?usp=drivesdk",
+  "mobile/18-reset.png": "https://drive.google.com/file/d/1mywsuzd6hWvS_HR2OPDGE7Ztt9VR_773/view?usp=drivesdk",
+  "mobile/combo.webm": "https://drive.google.com/file/d/1GSBWuYg6JI-iRMc5vacpbyI3sa76ku8R/view?usp=drivesdk",
+  "mobile/19-overlap.png": "https://drive.google.com/file/d/1wf_GwOq93OWbIvzIEl3gNlzf8ztW9256/view?usp=drivesdk",
+  "mobile/17-two.png": "https://drive.google.com/file/d/1T-GAZWh5xFEv5SlM4gG7AydP6aRWBPSQ/view?usp=drivesdk",
+  "mobile/sale.webm": "https://drive.google.com/file/d/1hWj6sXT31tvse7WpY_bitOWWdQkil7ty/view?usp=drivesdk",
+  "mobile/07-before.png": "https://drive.google.com/file/d/1LQdjJtxEAEVQ6zWG40DR8sFUy7QtQwcF/view?usp=drivesdk",
+  "mobile/05-active.png": "https://drive.google.com/file/d/18NPQdgPHjG2ZpTr4HYFjqrm7KWfxf56r/view?usp=drivesdk",
+  "mobile/04-list.png": "https://drive.google.com/file/d/1Tru6ue6fxeU3AOoOxdtW8otx4QX_rqD7/view?usp=drivesdk",
+  "mobile/06-red.png": "https://drive.google.com/file/d/1wyI6lhQ2Y4QnzXr1zbO9e7uNInyQR1Tu/view?usp=drivesdk",
+  "mobile/10-deals.png": "https://drive.google.com/file/d/16PaXyOru8gcQkt6SKC3iAgUgm_MdnZ0g/view?usp=drivesdk",
+  "mobile/09-admin-expired.png": "https://drive.google.com/file/d/1aOej7VXQbUzz9fOJllf-ErxDmcMOQmQx/view?usp=drivesdk",
+  "mobile/08-expired.png": "https://drive.google.com/file/d/1oQabJSv-nBktbiwFiVOaSoeABoT4CwZf/view?usp=drivesdk",
+  "mobile/11-helmet.png": "https://drive.google.com/file/d/1r_KTQHF0LCS0OHctkg5XAoB0YljrJRgD/view?usp=drivesdk",
+  "mobile/16-readd.png": "https://drive.google.com/file/d/1T9g6gYnXZHJtPr97LTamAaDbsL6AQEsO/view?usp=drivesdk",
+  "desktop/18-reset.png": "https://drive.google.com/file/d/1LPaC37K-b_4dGYOO5yl7PYJWUa9vaSKh/view?usp=drivesdk",
+  "desktop/19-overlap.png": "https://drive.google.com/file/d/1O0-VjiWpxFaJa_aOR1666Hv_H5kKQkaK/view?usp=drivesdk",
+  "desktop/16-readd.png": "https://drive.google.com/file/d/1UhFJNDd4GPTKd6OVfsCFsNwfOxXVYf8S/view?usp=drivesdk",
+  "desktop/17-two.png": "https://drive.google.com/file/d/1464ee0RRM3uV9MhQBv3wEA2bgeSKO_xy/view?usp=drivesdk",
+  "mobile/01-admin-seed.png": "https://drive.google.com/file/d/1bjbUIm6z1AmrWyqd48KDJi98aK9UXTCy/view?usp=drivesdk",
+  "desktop/combo.webm": "https://drive.google.com/file/d/1I0k81oRxhUO_KbMfc1Nv_fn1eqWDtO2W/view?usp=drivesdk",
+  "mobile/02-admin-combo.png": "https://drive.google.com/file/d/1cptxmFd--GX0CoVzgw67Njzs8KRenMki/view?usp=drivesdk",
+  "desktop/sale.webm": "https://drive.google.com/file/d/1rpYiHLhF5FYNvN4zxvPE0iJuucoiaP4_/view?usp=drivesdk",
+  "mobile/03-admin-active.png": "https://drive.google.com/file/d/1RrzvbIeSbiBibQJ8MgSObjMAoaTQpTzu/view?usp=drivesdk",
+  "desktop/03-admin-active.png": "https://drive.google.com/file/d/1AZjvGtj-d8kObeaHSJaFbXLuokVyyRVJ/view?usp=drivesdk",
+  "desktop/02-admin-combo.png": "https://drive.google.com/file/d/1-hiv-eEFoc6r4vYZ0fsIwlj6x21xYwwl/view?usp=drivesdk",
+  "desktop/05-active.png": "https://drive.google.com/file/d/1FOCXwP9fcg46aF9SG5xEaMSB93iTJoGc/view?usp=drivesdk",
+  "desktop/07-before.png": "https://drive.google.com/file/d/1D2ZetpWDT926NVaYHhAoioFwboDe8v_E/view?usp=drivesdk",
+  "desktop/06-red.png": "https://drive.google.com/file/d/1NHT5BRRhe2nbySpMCwkeYRO3lryhBI1m/view?usp=drivesdk",
+  "desktop/04-list.png": "https://drive.google.com/file/d/1EBAAUMrwAFHAopWdJgBy8k1dMJvShHdN/view?usp=drivesdk",
+  "desktop/10-deals.png": "https://drive.google.com/file/d/1m16b6EOClVvOAGo3_DcsHasLVom-a_YH/view?usp=drivesdk",
+  "desktop/09-admin-expired.png": "https://drive.google.com/file/d/1Q88a-JaLbQkS7BfOjmDzVS8ccQvFxAPZ/view?usp=drivesdk",
+  "desktop/08-expired.png": "https://drive.google.com/file/d/17ppUpVew5otCPNhCAvR1hg55R5COt609/view?usp=drivesdk",
+  "desktop/11-helmet.png": "https://drive.google.com/file/d/1fXj07Dl4Hv46Xj6Wo85JYhpMklolEP28/view?usp=drivesdk",
+  "desktop/15-remove.png": "https://drive.google.com/file/d/1Xma_69WJtlRNYlCohmLt2BSs6-x8QwC_/view?usp=drivesdk",
+  "desktop/12-both.png": "https://drive.google.com/file/d/1c25NTtUgSV4QpoZwJN6aRqrsp50PKDqa/view?usp=drivesdk",
+  "desktop/14-both.png": "https://drive.google.com/file/d/1MZGMrVjplwZHUeUKSCPvFP-LX96CkPvc/view?usp=drivesdk",
+  "desktop/13-bike.png": "https://drive.google.com/file/d/1AnlUub_2Awumvcu95F2Y2XVfLFXoXcsu/view?usp=drivesdk",
+  "desktop/01-admin-seed.png": "https://drive.google.com/file/d/1-46qwf-ZfuCLhxjWQF9frIUR9TOUofjC/view?usp=drivesdk"
+}
+function driveCard(path, label) {
+ const url = evidence[path]
+ const previewUrl = url.replace(/\/view.*$/, '/preview')
+ return '<figure><figcaption><b>'+label+'</b> · <a href="'+url+'" target="_blank" rel="noopener">Mở trên Drive</a></figcaption><iframe loading="lazy" title="'+label+'" src="'+previewUrl+'" allowfullscreen></iframe></figure>'
+}
 const $=id=>document.getElementById(id)
 function show(){
  const d=$('device').value
@@ -33,9 +82,9 @@ function show(){
  ['02-admin-combo','19-overlap','Kỳ vọng chọn sale 450.000 ₫. Chưa có dòng giảm để xác nhận.'],
  ['01-admin-seed','10-deals','Admin gặp lỗi 500 với combo fixed. Trang khuyến mãi dùng nội dung mẫu khác.']
   ][$('test').selectedIndex]
- $('note').textContent=n+' Bấm ảnh để xem kích thước gốc.'
- $('shots').innerHTML=[a,s].map((f,i)=>'<figure><b>'+(i?'Cửa hàng':'Quản trị')+'</b><a href="'+d+'/'+f+'.png"><img alt="'+f+'" src="'+d+'/'+f+'.png"></a></figure>').join('')
- $('clips').innerHTML=['sale','combo'].map(f=>'<figure><b>'+ (f==='sale'?'Sale qua mốc hết hạn':'Giỏ xe và mũ')+'</b><video controls playsinline preload="metadata" src="'+d+'/'+f+'.webm"></video></figure>').join('')
+ $('note').textContent=n+' Chọn Mở trên Drive để xem bản gốc.'
+ $('shots').innerHTML=[a,s].map((f,i)=>driveCard(d+'/'+f+'.png',i?'Cửa hàng':'Quản trị')).join('')
+ $('clips').innerHTML=['sale','combo'].map(f=>driveCard(d+'/'+f+'.webm',f==='sale'?'Sale qua mốc hết hạn':'Giỏ xe và mũ')).join('')
 }
 function preview(){
  const sale=$('sale').checked,hat=$('hat').checked

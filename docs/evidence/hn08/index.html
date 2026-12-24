@@ -9,20 +9,84 @@ small{font-weight:700;letter-spacing:.08em;color:#036449} h1{margin:6px 0}
 select,a{font:inherit;color:#15304c}select{border:1px solid #afc1d2;border-radius:8px;padding:11px;background:white;max-width:100%;margin:4px 0}
 section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:18px}
 figure{margin:0;background:white;padding:14px;border-radius:14px}figcaption{font-weight:700;margin-bottom:10px}
-img,video{display:block;width:100%;max-height:78vh;object-fit:contain;margin:auto}
-video{margin:16px auto;background:#162d45;border-radius:12px}
+iframe{display:block;width:100%;height:min(72vh,790px);border:0;margin-top:12px;background:#eff4f7}
 </style>
 <small>CYCLEGO · HN08 · CAO THỊ HÂN</small>
 <h1>Giao diện mua hàng trước và sau khi sửa</h1>
-<p>Edge · 24/12/2026 · <a href="README.md">Báo cáo kiểm thử</a>. Chọn ảnh để xem kích thước gốc.</p>
+<p>Edge · 24/12/2026 · <a href="README.md">Báo cáo kiểm thử</a>. Chọn Mở trên Drive để xem bản gốc.</p>
 <select id="device" aria-label="Thiết bị"><option value="mobile">Mobile · 390 × 844</option><option value="desktop">Desktop · 1366 × 900</option></select>
 <select id="step" aria-label="Bước kiểm tra"></select>
 <p id="note"></p>
 <section id="photos"></section>
 <h2>Video sau khi sửa</h2>
 <p>Phần đầu dùng API local. Sau khi checkout báo giỏ trống, video chuyển sang Ridge Gravel 1 để thử giao diện mẫu. Không có đơn hàng thật.</p>
-<video controls playsinline preload="metadata"></video>
+<div id="recording"></div>
 <script>
+const evidence = {
+  "after/mobile/11-added.png": "https://drive.google.com/file/d/1ZwgW3kx_hbNwsBZB8Xjav2lCwjXu6poH/view?usp=drivesdk",
+  "after/mobile/14-checkout.png": "https://drive.google.com/file/d/1DfDsFpOLSlJ74iNAGXGjZrvHjX0JDqy4/view?usp=drivesdk",
+  "after/mobile/12-address.png": "https://drive.google.com/file/d/1jdyPe4pZJRsCEBJn-PPYcSsyZauGWYvr/view?usp=drivesdk",
+  "after/mobile/13-validation.png": "https://drive.google.com/file/d/1DGUWZbgEARHGG6RrqsPZ5cB75Ppgm90f/view?usp=drivesdk",
+  "before/desktop/01-home.png": "https://drive.google.com/file/d/1J8kr4Ge_ZUu5sQbAE1FHDAzVcFZ7Snhn/view?usp=drivesdk",
+  "before/desktop/02-filter.png": "https://drive.google.com/file/d/1gbI7724WCIY9fKIWF2YI7xIYR9MWXZ1u/view?usp=drivesdk",
+  "before/desktop/03-page.png": "https://drive.google.com/file/d/1pvsJBdgolZuces31h-ZgmyD0oprqxURB/view?usp=drivesdk",
+  "before/desktop/04-detail.png": "https://drive.google.com/file/d/1wpQx81vjHLhDFbOXEfP9FV6ytVmR5-_w/view?usp=drivesdk",
+  "before/desktop/07-summary.png": "https://drive.google.com/file/d/1xJK5Awk5zuR7bbuRKImBtUtmkOprtSvI/view?usp=drivesdk",
+  "before/desktop/08-disconnect.png": "https://drive.google.com/file/d/15LY_xEaxXBd7676mqv19sjnBgC20VdMM/view?usp=drivesdk",
+  "before/desktop/06-cart.png": "https://drive.google.com/file/d/1PtMJ5mT7iTudmCH8jhlyorTN-lt9iOhW/view?usp=drivesdk",
+  "before/desktop/05-no-stock.png": "https://drive.google.com/file/d/1aV2w-nWrc_UKKCcSb-v4NmdmVnYk2SH8/view?usp=drivesdk",
+  "before/desktop/12-address.png": "https://drive.google.com/file/d/1I92HOjUA3kPqT3rImzNqYhh4NKcx-TeW/view?usp=drivesdk",
+  "before/desktop/10-add.png": "https://drive.google.com/file/d/1SD8X7PPhDlwBPptR-WbijUQjjvUvmXdP/view?usp=drivesdk",
+  "before/desktop/11-added.png": "https://drive.google.com/file/d/1Iq0VqubmIbxpqBD3AMtEwQ-LEf38XGm1/view?usp=drivesdk",
+  "before/desktop/09-size.png": "https://drive.google.com/file/d/1fqhiEvCe9dEOSWOPxV4qtoXt-r6qiOve/view?usp=drivesdk",
+  "before/desktop/13-validation.png": "https://drive.google.com/file/d/12t6k_yugxU0Q99EOGLh6_lhOdjYIU0cS/view?usp=drivesdk",
+  "before/desktop/14-checkout.png": "https://drive.google.com/file/d/117gTVMxgGAhVzE2k9rWs97X15Z_HdHkh/view?usp=drivesdk",
+  "before/mobile/02-filter.png": "https://drive.google.com/file/d/1kU2R1Tmx_O_SrR4J93CvrTKu0a59uKY3/view?usp=drivesdk",
+  "before/mobile/01-home.png": "https://drive.google.com/file/d/1-HER7u-MBRq6EBw-tigylza3O82aXRpi/view?usp=drivesdk",
+  "before/mobile/05-no-stock.png": "https://drive.google.com/file/d/1Dx_4llHigBkqWj_NyniwaXM2MVdGfSH3/view?usp=drivesdk",
+  "before/mobile/06-cart.png": "https://drive.google.com/file/d/1kcGjlO38dAajIvlW8G_LjppI5CapwOFe/view?usp=drivesdk",
+  "before/mobile/03-page.png": "https://drive.google.com/file/d/1k_MYzSXqual8K5OWSV1_79pwYBFMh2OW/view?usp=drivesdk",
+  "before/mobile/04-detail.png": "https://drive.google.com/file/d/1GJsmOz73FhDzviklJb2erOfps-PQ-Qi6/view?usp=drivesdk",
+  "before/mobile/07-summary.png": "https://drive.google.com/file/d/17PW6GSZ_Y7eGkkIR8WMVIiIKUFqhpzd1/view?usp=drivesdk",
+  "before/mobile/10-add.png": "https://drive.google.com/file/d/17RObH3rCu2qhDK67_4mDp-oTtuYQCUGX/view?usp=drivesdk",
+  "before/mobile/08-disconnect.png": "https://drive.google.com/file/d/1pzAb4CIgI7lZNp30m7npEnyVhqegckVb/view?usp=drivesdk",
+  "before/mobile/09-size.png": "https://drive.google.com/file/d/1goNumT5OjI5hB0rHaEbMh03i6giR97je/view?usp=drivesdk",
+  "before/mobile/14-checkout.png": "https://drive.google.com/file/d/1-uHccttKUmj7M0htHiyYNA8DygEPZz0m/view?usp=drivesdk",
+  "before/mobile/11-added.png": "https://drive.google.com/file/d/1cf-CvMmJ2eIBwx9Ro7RtlTSsTJu1LPzN/view?usp=drivesdk",
+  "before/mobile/13-validation.png": "https://drive.google.com/file/d/1OCLdhW4mPsUngwfNBPDLHcNiUuHzAnrm/view?usp=drivesdk",
+  "before/mobile/12-address.png": "https://drive.google.com/file/d/1kvvtmsfG_zK39ncS37L7igK81H7QCIad/view?usp=drivesdk",
+  "videos/mobile.webm": "https://drive.google.com/file/d/1lzz6lJDNzVyDwQt7xUdfqIIaNh2SHEw8/view?usp=drivesdk",
+  "videos/desktop.webm": "https://drive.google.com/file/d/1c8hgZoTQwoSIT9hbhpMzlyfopqHQ0EM4/view?usp=drivesdk",
+  "after/mobile/04-detail.png": "https://drive.google.com/file/d/1Xh4XvuNZzRNfMu1_iQNpbt4_xyBveE2N/view?usp=drivesdk",
+  "after/mobile/06-cart.png": "https://drive.google.com/file/d/1UrEyaUlbc1cJH8AhQpgG13_6dLs-ZUI1/view?usp=drivesdk",
+  "after/mobile/03-page.png": "https://drive.google.com/file/d/16m3_wCRHYm1IprSv4AKlgcBVmWSbLr-y/view?usp=drivesdk",
+  "after/mobile/05-no-stock.png": "https://drive.google.com/file/d/1KcxGJ-fodL9qMdIygcCje5LWErIG6JdM/view?usp=drivesdk",
+  "after/mobile/10-add.png": "https://drive.google.com/file/d/1zD22xvbZwCY1rc753FtwvkRY2hbFwA29/view?usp=drivesdk",
+  "after/mobile/09-size.png": "https://drive.google.com/file/d/1gZzZBV7Coz60vfJ6qIs231jJzKZFNT2o/view?usp=drivesdk",
+  "after/mobile/07-summary.png": "https://drive.google.com/file/d/1uoVW8V8U_f8PPNP4H8PAvvtdrw8JNp-9/view?usp=drivesdk",
+  "after/mobile/08-disconnect.png": "https://drive.google.com/file/d/1Zsd3dO7xfpseDZRlhDlYCyreHGTykAj4/view?usp=drivesdk",
+  "after/desktop/09-size.png": "https://drive.google.com/file/d/1qE2sDz_Mpa7EGq_eoYF8xHqcfUyuFHQl/view?usp=drivesdk",
+  "after/desktop/07-summary.png": "https://drive.google.com/file/d/1mt5wdzvoPCTH2C966P8YcMxCUfv4ecCZ/view?usp=drivesdk",
+  "after/desktop/10-add.png": "https://drive.google.com/file/d/1oJLCxHIMvh9YzogdnffS7-vBoShBt9Uu/view?usp=drivesdk",
+  "after/desktop/06-cart.png": "https://drive.google.com/file/d/11iaL4fS8PyKgFuf_wFgJr3X2oHN5tVsk/view?usp=drivesdk",
+  "after/desktop/13-validation.png": "https://drive.google.com/file/d/1xqKpuWFQJuoZ4FuZm5MfS3fsHW1kCsus/view?usp=drivesdk",
+  "after/desktop/12-address.png": "https://drive.google.com/file/d/12IogIzXSYFd6U3ahWr03KBCu7moxHFhD/view?usp=drivesdk",
+  "after/desktop/14-checkout.png": "https://drive.google.com/file/d/1B3ncXRjyXwop3Vg7bV1j5JX5Q8ekNa4g/view?usp=drivesdk",
+  "after/desktop/11-added.png": "https://drive.google.com/file/d/1bBjsoRkrA0Sh-0lWWohJUWWlHaixc_qh/view?usp=drivesdk",
+  "after/mobile/01-home.png": "https://drive.google.com/file/d/1ZQ9kSz30e7QZDdEzE4vv4GZjjm9I0Y2T/view?usp=drivesdk",
+  "after/mobile/02-filter.png": "https://drive.google.com/file/d/1lWUu4Xomo9r3J9nD9FsQBKBERCprxJy1/view?usp=drivesdk",
+  "after/desktop/02-filter.png": "https://drive.google.com/file/d/1aHNk9qn8t3tH0weCROwp-7EIVyCFDahb/view?usp=drivesdk",
+  "after/desktop/01-home.png": "https://drive.google.com/file/d/1qQNMtQ41bDOX5-Dw6N78kK8r5zvGmFLo/view?usp=drivesdk",
+  "after/desktop/03-page.png": "https://drive.google.com/file/d/1NsPFJbpWAKPXeC1dW5u_yH5lHtl_s7l8/view?usp=drivesdk",
+  "after/desktop/08-disconnect.png": "https://drive.google.com/file/d/1Djr9D8tmXRax2n9WKr1FXO4-N__rkwp5/view?usp=drivesdk",
+  "after/desktop/04-detail.png": "https://drive.google.com/file/d/1t0wj4ZrjVrduhc6RkhfjWitaMPCqva6l/view?usp=drivesdk",
+  "after/desktop/05-no-stock.png": "https://drive.google.com/file/d/1zr8UfKZUHb3ctEK_8M6mdX1G40At_mZv/view?usp=drivesdk"
+}
+function driveCard(path, label) {
+ const url = evidence[path]
+ const previewUrl = url.replace(/\/view.*$/, '/preview')
+ return '<figure><figcaption><b>'+label+'</b> · <a href="'+url+'" target="_blank" rel="noopener">Mở trên Drive</a></figcaption><iframe loading="lazy" title="'+label+'" src="'+previewUrl+'" allowfullscreen></iframe></figure>'
+}
 const steps=[
  ['01-home','Trang chủ'],['02-filter','Bộ lọc'],['03-page','Phân trang'],['04-detail','Trail X1 · M đen'],
  ['05-no-stock','Trail X1 · L đỏ hết hàng'],['06-cart','Giỏ xe và mũ'],['07-summary','Tóm tắt sau khi xoá mũ'],
@@ -37,10 +101,10 @@ function compare(){
  document.querySelector('#photos').innerHTML=['before','after'].map((phase,i)=>{
   const path=phase+'/'+device.value+'/'+step.value+'.png'
   const label=i?'Sau khi sửa':'Trước khi sửa'
-  return '<figure><figcaption>'+label+'</figcaption><a href="'+path+'"><img src="'+path+'" alt="'+label+'"></a></figure>'
+  return driveCard(path,label)
  }).join('')
 }
 step.onchange=compare
-device.onchange=()=>{compare();document.querySelector('video').src='videos/'+device.value+'.webm'}
+device.onchange=()=>{compare();document.querySelector('#recording').innerHTML=driveCard('videos/'+device.value+'.webm','Video '+device.value)}
 device.onchange()
 </script></html>

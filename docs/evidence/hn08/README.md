@@ -1,13 +1,17 @@
 # HN08 · Rà soát mobile và desktop · Cao Thị Hân
 
+[Minh chứng HN08 trên Google Drive](https://drive.google.com/drive/folders/1gcY9KgBjFgRO-hHIvomRROAru9W1qdL1)
+
 **Đã sửa các vấn đề bố cục. Chờ tích hợp để nghiệm thu luồng mua thật.** Trên cả hai kích thước, giỏ API có xe nhưng checkout hiện giỏ trống. Bản mẫu có nút “Continue to payment”. Chưa xác nhận nút đặt hàng cuối cùng trên HH07, chưa gửi đơn hay thanh toán.
 
-Mở [trang đối chiếu](index.html) từ bản tải về để chọn thiết bị và xem 14 cặp ảnh mỗi thiết bị. Hai ảnh bổ sung ghi phí giao nhanh. Trên GitHub, có thể xem trực tiếp theo thư mục.
+Mở [trang đối chiếu](index.html) bằng trình duyệt khi có kết nối mạng để xem 14 cặp ảnh cho mỗi thiết bị. Trên Drive, tên ảnh bắt đầu bằng before hoặc after, tiếp theo là thiết bị và số bước.
 
-| Edge 159.0.4402.78 · 24/12/2026 | Trước | Sau | Video sau sửa |
+| Edge 159.0.4402.78 · 24/12/2026 | Số đo trước | Số đo sau | Video sau sửa |
 |---|---|---|---|
-| 390 × 844, giả lập cảm ứng | [Mobile](before/mobile/) | [Mobile](after/mobile/) | [32 giây](videos/mobile.webm) |
-| 1366 × 900 | [Desktop](before/desktop/) | [Desktop](after/desktop/) | [32 giây](videos/desktop.webm) |
+| 390 × 844, giả lập cảm ứng | [Mobile](before/mobile/metrics.json) | [Mobile](after/mobile/metrics.json) | [32 giây](https://drive.google.com/file/d/1lzz6lJDNzVyDwQt7xUdfqIIaNh2SHEw8/view?usp=drivesdk) |
+| 1366 × 900 | [Desktop](before/desktop/metrics.json) | [Desktop](after/desktop/metrics.json) | [32 giây](https://drive.google.com/file/d/1c8hgZoTQwoSIT9hbhpMzlyfopqHQ0EM4/view?usp=drivesdk) |
+
+Giao nhanh · [Mobile](https://drive.google.com/file/d/1xjPp75JboH64I66-R5RG_A44HpxpA8Wc/view?usp=drivesdk) · [Desktop](https://drive.google.com/file/d/1ODl8ui50Ou7lkdTxPgNyyVtvtDIrJdOI/view?usp=drivesdk)
 
 ## Môi trường và cách tái hiện
 
@@ -21,10 +25,10 @@ Mở [trang đối chiếu](index.html) từ bản tải về để chọn thi�
 
 | Mã | Trước sửa | Sau sửa / hướng xử lý |
 |---|---|---|
-| HN-QA-08 | Nút mua trong nội dung mẫu bị co còn 22px trên mobile. Màu và size cao 34px | [Trước](before/mobile/09-size.png) → [sau](after/mobile/09-size.png). Các nút cao 44px. Mở rộng vùng bấm tài khoản và xoá bộ lọc. Commit fda0d79 |
-| HN-QA-09 | Ảnh giỏ 326px chiếm nhiều chỗ, tăng giảm 28px, xoá 32px | [Trước](before/mobile/06-cart.png) → [sau](after/mobile/06-cart.png). Ảnh 96px nằm cạnh tên, nút 44px. Commit deea0b4 |
-| HN-QA-10 | Edit cart cao 20px | [Trước](before/mobile/14-checkout.png) → [sau](after/mobile/14-checkout.png). Cao 44px, tiêu đề cho phép xuống dòng. Commit 7d4d20f |
-| HN-QA-11 | [Giỏ còn xe](after/mobile/07-summary.png) nhưng [checkout trống](after/mobile/08-disconnect.png) | Còn mở. CartSection đọc useCart, Checkout đọc shop.lines từ useShop. Cần đối chiếu HH07 với giỏ MC02/MC03 rồi thử lại trên cùng tài khoản. [Desktop](after/desktop/08-disconnect.png) |
+| HN-QA-08 | Nút mua trong nội dung mẫu bị co còn 22px trên mobile. Màu và size cao 34px | [Trước](https://drive.google.com/file/d/1goNumT5OjI5hB0rHaEbMh03i6giR97je/view?usp=drivesdk) → [sau](https://drive.google.com/file/d/1gZzZBV7Coz60vfJ6qIs231jJzKZFNT2o/view?usp=drivesdk). Các nút cao 44px. Mở rộng vùng bấm tài khoản và xoá bộ lọc. Commit fda0d79 |
+| HN-QA-09 | Ảnh giỏ 326px chiếm nhiều chỗ, tăng giảm 28px, xoá 32px | [Trước](https://drive.google.com/file/d/1kcGjlO38dAajIvlW8G_LjppI5CapwOFe/view?usp=drivesdk) → [sau](https://drive.google.com/file/d/1UrEyaUlbc1cJH8AhQpgG13_6dLs-ZUI1/view?usp=drivesdk). Ảnh 96px nằm cạnh tên, nút 44px. Commit deea0b4 |
+| HN-QA-10 | Edit cart cao 20px | [Trước](https://drive.google.com/file/d/1-uHccttKUmj7M0htHiyYNA8DygEPZz0m/view?usp=drivesdk) → [sau](https://drive.google.com/file/d/1DfDsFpOLSlJ74iNAGXGjZrvHjX0JDqy4/view?usp=drivesdk). Cao 44px, tiêu đề cho phép xuống dòng. Commit 7d4d20f |
+| HN-QA-11 | [Giỏ còn xe](https://drive.google.com/file/d/1uoVW8V8U_f8PPNP4H8PAvvtdrw8JNp-9/view?usp=drivesdk) nhưng [checkout trống](https://drive.google.com/file/d/1Zsd3dO7xfpseDZRlhDlYCyreHGTykAj4/view?usp=drivesdk) | Còn mở. CartSection đọc useCart, Checkout đọc shop.lines từ useShop. Cần đối chiếu HH07 với giỏ MC02/MC03 rồi thử lại trên cùng tài khoản. [Desktop](https://drive.google.com/file/d/1Djr9D8tmXRax2n9WKr1FXO4-N__rkwp5/view?usp=drivesdk) |
 
 ## Kiểm tra lại ở cả 390 và 1366 px
 
@@ -46,3 +50,22 @@ Mở [trang đối chiếu](index.html) từ bản tải về để chọn thi�
 | TC14 Hành động cuối | Nút tiếp tục thanh toán của mẫu hiển thị, cao 48px. Chờ HH07 để xác nhận đặt hàng thật | 14–15 |
 
 **Xác minh kỹ thuật.** Mỗi thư mục ảnh có metrics.json ghi chiều rộng trang và kích thước phần tử hiển thị theo CSS pixel. Không ghi nhận trang rộng hơn viewport tại các mốc chụp. FE build và lint đạt, 51/51 unit test đạt. Đã mở kiểm tra 28 cặp ảnh trong trang đối chiếu và xác nhận hai video đọc được.
+
+## Tra cứu ảnh trên Drive
+
+| Bước | Desktop trước | Desktop sau | Mobile trước | Mobile sau |
+|---|---|---|---|---|
+| 01-home | [Xem ảnh](https://drive.google.com/file/d/1J8kr4Ge_ZUu5sQbAE1FHDAzVcFZ7Snhn/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1qQNMtQ41bDOX5-Dw6N78kK8r5zvGmFLo/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1-HER7u-MBRq6EBw-tigylza3O82aXRpi/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1ZQ9kSz30e7QZDdEzE4vv4GZjjm9I0Y2T/view?usp=drivesdk) |
+| 02-filter | [Xem ảnh](https://drive.google.com/file/d/1gbI7724WCIY9fKIWF2YI7xIYR9MWXZ1u/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1aHNk9qn8t3tH0weCROwp-7EIVyCFDahb/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1kU2R1Tmx_O_SrR4J93CvrTKu0a59uKY3/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1lWUu4Xomo9r3J9nD9FsQBKBERCprxJy1/view?usp=drivesdk) |
+| 03-page | [Xem ảnh](https://drive.google.com/file/d/1pvsJBdgolZuces31h-ZgmyD0oprqxURB/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1NsPFJbpWAKPXeC1dW5u_yH5lHtl_s7l8/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1k_MYzSXqual8K5OWSV1_79pwYBFMh2OW/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/16m3_wCRHYm1IprSv4AKlgcBVmWSbLr-y/view?usp=drivesdk) |
+| 04-detail | [Xem ảnh](https://drive.google.com/file/d/1wpQx81vjHLhDFbOXEfP9FV6ytVmR5-_w/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1t0wj4ZrjVrduhc6RkhfjWitaMPCqva6l/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1GJsmOz73FhDzviklJb2erOfps-PQ-Qi6/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1Xh4XvuNZzRNfMu1_iQNpbt4_xyBveE2N/view?usp=drivesdk) |
+| 05-no-stock | [Xem ảnh](https://drive.google.com/file/d/1aV2w-nWrc_UKKCcSb-v4NmdmVnYk2SH8/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1zr8UfKZUHb3ctEK_8M6mdX1G40At_mZv/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1Dx_4llHigBkqWj_NyniwaXM2MVdGfSH3/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1KcxGJ-fodL9qMdIygcCje5LWErIG6JdM/view?usp=drivesdk) |
+| 06-cart | [Xem ảnh](https://drive.google.com/file/d/1PtMJ5mT7iTudmCH8jhlyorTN-lt9iOhW/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/11iaL4fS8PyKgFuf_wFgJr3X2oHN5tVsk/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1kcGjlO38dAajIvlW8G_LjppI5CapwOFe/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1UrEyaUlbc1cJH8AhQpgG13_6dLs-ZUI1/view?usp=drivesdk) |
+| 07-summary | [Xem ảnh](https://drive.google.com/file/d/1xJK5Awk5zuR7bbuRKImBtUtmkOprtSvI/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1mt5wdzvoPCTH2C966P8YcMxCUfv4ecCZ/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/17PW6GSZ_Y7eGkkIR8WMVIiIKUFqhpzd1/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1uoVW8V8U_f8PPNP4H8PAvvtdrw8JNp-9/view?usp=drivesdk) |
+| 08-disconnect | [Xem ảnh](https://drive.google.com/file/d/15LY_xEaxXBd7676mqv19sjnBgC20VdMM/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1Djr9D8tmXRax2n9WKr1FXO4-N__rkwp5/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1pzAb4CIgI7lZNp30m7npEnyVhqegckVb/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1Zsd3dO7xfpseDZRlhDlYCyreHGTykAj4/view?usp=drivesdk) |
+| 09-size | [Xem ảnh](https://drive.google.com/file/d/1fqhiEvCe9dEOSWOPxV4qtoXt-r6qiOve/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1qE2sDz_Mpa7EGq_eoYF8xHqcfUyuFHQl/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1goNumT5OjI5hB0rHaEbMh03i6giR97je/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1gZzZBV7Coz60vfJ6qIs231jJzKZFNT2o/view?usp=drivesdk) |
+| 10-add | [Xem ảnh](https://drive.google.com/file/d/1SD8X7PPhDlwBPptR-WbijUQjjvUvmXdP/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1oJLCxHIMvh9YzogdnffS7-vBoShBt9Uu/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/17RObH3rCu2qhDK67_4mDp-oTtuYQCUGX/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1zD22xvbZwCY1rc753FtwvkRY2hbFwA29/view?usp=drivesdk) |
+| 11-added | [Xem ảnh](https://drive.google.com/file/d/1Iq0VqubmIbxpqBD3AMtEwQ-LEf38XGm1/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1bBjsoRkrA0Sh-0lWWohJUWWlHaixc_qh/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1cf-CvMmJ2eIBwx9Ro7RtlTSsTJu1LPzN/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1ZwgW3kx_hbNwsBZB8Xjav2lCwjXu6poH/view?usp=drivesdk) |
+| 12-address | [Xem ảnh](https://drive.google.com/file/d/1I92HOjUA3kPqT3rImzNqYhh4NKcx-TeW/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/12IogIzXSYFd6U3ahWr03KBCu7moxHFhD/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1kvvtmsfG_zK39ncS37L7igK81H7QCIad/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1jdyPe4pZJRsCEBJn-PPYcSsyZauGWYvr/view?usp=drivesdk) |
+| 13-validation | [Xem ảnh](https://drive.google.com/file/d/12t6k_yugxU0Q99EOGLh6_lhOdjYIU0cS/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1xqKpuWFQJuoZ4FuZm5MfS3fsHW1kCsus/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1OCLdhW4mPsUngwfNBPDLHcNiUuHzAnrm/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1DGUWZbgEARHGG6RrqsPZ5cB75Ppgm90f/view?usp=drivesdk) |
+| 14-checkout | [Xem ảnh](https://drive.google.com/file/d/117gTVMxgGAhVzE2k9rWs97X15Z_HdHkh/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1B3ncXRjyXwop3Vg7bV1j5JX5Q8ekNa4g/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1-uHccttKUmj7M0htHiyYNA8DygEPZz0m/view?usp=drivesdk) | [Xem ảnh](https://drive.google.com/file/d/1DfDsFpOLSlJ74iNAGXGjZrvHjX0JDqy4/view?usp=drivesdk) |

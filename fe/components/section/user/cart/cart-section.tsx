@@ -101,13 +101,13 @@ export function CartSection() {
                       return (
                         <li key={item.id}>
                           <Card className="overflow-hidden border-navy-100 bg-white shadow-sm">
-                            <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:p-5">
+                            <CardContent className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 p-4 sm:flex sm:p-5">
                               <ProductThumbnail
                                 src={item.image_url || undefined}
                                 alt={item.product_name}
-                                className="aspect-square w-full rounded-lg border-navy-100 bg-navy-50 sm:size-32 sm:shrink-0"
+                                className="size-24 rounded-lg border-navy-100 bg-navy-50 sm:size-32 sm:shrink-0"
                               />
-                              <div className="flex min-w-0 flex-1 flex-col gap-4">
+                              <div className="contents min-w-0 flex-1 flex-col gap-4 [overflow-wrap:anywhere] sm:flex">
                                 <div className="flex items-start justify-between gap-3">
                                   <div className="min-w-0">
                                     <p className="text-caption font-semibold tracking-wide text-brand-700 uppercase">{item.sku}</p>
@@ -134,21 +134,21 @@ export function CartSection() {
                                     size="icon"
                                     disabled={isMutating}
                                     aria-label={`Xóa ${item.product_name} khỏi giỏ`}
-                                    className="text-fg-muted hover:bg-danger-50 hover:text-danger-600"
+                                    className="size-11 shrink-0 text-fg-muted hover:bg-danger-50 hover:text-danger-600"
                                     onClick={() => void removeItem(item.id).catch(() => undefined)}
                                   >
                                     <Trash2 className="size-4" aria-hidden="true" />
                                   </Button>
                                 </div>
 
-                                <div className="flex flex-wrap items-end justify-between gap-4 border-t border-navy-100 pt-4">
+                                <div className="col-span-full flex flex-wrap items-end justify-between gap-4 border-t border-navy-100 pt-4">
                                   <div>
                                     <p className="mb-1 text-caption text-fg-muted">Số lượng</p>
                                     <div className="inline-flex items-center rounded-lg border border-navy-200 bg-navy-50 p-1">
                                       <Button
                                         type="button"
                                         variant="ghost"
-                                        size="icon-sm"
+                                        size="icon" className="size-11"
                                         disabled={isMutating || item.quantity <= 1}
                                         aria-label={`Giảm số lượng ${item.product_name}`}
                                         onClick={() => void updateQuantity(item.id, item.quantity - 1).catch(() => undefined)}
@@ -161,7 +161,7 @@ export function CartSection() {
                                       <Button
                                         type="button"
                                         variant="ghost"
-                                        size="icon-sm"
+                                        size="icon" className="size-11"
                                         disabled={isMutating}
                                         aria-label={`Tăng số lượng ${item.product_name}`}
                                         onClick={() => void updateQuantity(item.id, item.quantity + 1).catch(() => undefined)}

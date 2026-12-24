@@ -1,0 +1,92 @@
+[
+  {
+    "method": "POST",
+    "path": "/cart/items",
+    "request": {
+      "variant_id": 4,
+      "quantity": 1
+    },
+    "status": 201,
+    "items": [
+      {
+        "variant_id": 4,
+        "sku": "DEMO-X1-M-BLK",
+        "size": "M",
+        "quantity": 1,
+        "available_quantity": 1
+      }
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/cart/items",
+    "request": {
+      "variant_id": 6,
+      "quantity": 1
+    },
+    "status": 201,
+    "items": [
+      {
+        "variant_id": 4,
+        "sku": "DEMO-X1-M-BLK",
+        "size": "M",
+        "quantity": 1,
+        "available_quantity": 1
+      },
+      {
+        "variant_id": 6,
+        "sku": "DEMO-HELMET",
+        "size": null,
+        "quantity": 1,
+        "available_quantity": 8
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/cart",
+    "request": null,
+    "status": 200,
+    "items": [
+      {
+        "variant_id": 4,
+        "sku": "DEMO-X1-M-BLK",
+        "size": "M",
+        "quantity": 1,
+        "available_quantity": 1
+      },
+      {
+        "variant_id": 6,
+        "sku": "DEMO-HELMET",
+        "size": null,
+        "quantity": 1,
+        "available_quantity": 8
+      }
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/cart/items",
+    "request": {
+      "variant_id": 4,
+      "quantity": 1
+    },
+    "status": 201,
+    "items": [
+      {
+        "variant_id": 4,
+        "sku": "DEMO-X1-M-BLK",
+        "size": "M",
+        "quantity": 2,
+        "available_quantity": 1
+      },
+      {
+        "variant_id": 6,
+        "sku": "DEMO-HELMET",
+        "size": null,
+        "quantity": 1,
+        "available_quantity": 8
+      }
+    ]
+  }
+]

@@ -1,0 +1,28 @@
+# HN06 · Kiểm thử nút thêm giỏ MC02
+
+**Chờ kiểm lại trên web nhóm.** Main được kiểm tra tại [177e589](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/tree/177e589ddec0857a903afc8ec21e4215632122d1) đã chứa [PR #14 — Cart API](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/pull/14) và [PR #16 — Cart UI](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/pull/16). Trang chi tiết dùng dữ liệu thật hiển thị SKU nhưng thiếu nút mua (HN-QA-04). Client giỏ hiện có hàm đọc, sửa và xóa; thao tác thêm của giao diện demo dùng store riêng.
+
+## Video trên API nhóm
+
+FE production chạy local, cấu hình `NEXT_PUBLIC_API_URL=https://api.cyclego.vndtech.vn`. Bản ghi ngày 24/12/2026 dùng phiên khách mới trong Edge. [Video 390 × 844](api-nhom-390.webm) · [Video 1366 × 900](api-nhom-1366.webm) · [Giờ chạy, truy vấn API và kết quả từng màn](ket-qua.json)
+
+| Ca | Quan sát ở cả hai kích thước | Kết luận |
+| --- | --- | --- |
+| Từ trang chủ mở Xe đạp, rồi Phụ kiện | Cả hai trang đều hiện “Không tìm thấy sản phẩm”. API danh mục chung và hai truy vấn lọc loại/còn hàng trả HTTP 200, total = 0. | Chưa có xe M và phụ kiện để chọn. |
+| Thêm từng món, kiểm badge, bấm nhanh khi đang gửi | Không có thẻ sản phẩm để bắt đầu. | Chưa chạy được trên web nhóm; chưa có bằng chứng về số POST khi bấm nhanh. |
+| Thử đưa số lượng lên N+1 | Không có SKU còn hàng trên API nhóm. | Chưa xác nhận cảnh báo trên UI. Kết quả local bên dưới. |
+| Mở giỏ và tải lại | Trang vẫn yêu cầu đăng nhập. GET /cart của khách trả 401. | Đã kiểm tra trạng thái khách. Ca tải lại giỏ đã đăng nhập có hai dòng còn chờ. |
+
+## Đối chiếu FastAPI local
+
+Chạy cùng commit trên PostgreSQL riêng, dùng tài khoản QA đã xác thực và đăng nhập qua endpoint sign-in. Chỉ ghi trường SKU, tồn, số lượng và mã HTTP vào [nhật ký API](api-local.json).
+
+1. POST 1 xe M đen DEMO-X1-M-BLK và 1 phụ kiện DEMO-HELMET. Cả hai lần trả 201. GET /cart tiếp theo trả 200 với đúng hai SKU, mỗi SKU số lượng 1.
+2. POST thêm 1 xe M khi xe có tồn 1 và trong giỏ đã có 1. API trả 201, cùng một dòng xe tăng lên 2, available_quantity vẫn là 1.
+3. **HN-QA-05 — giao MC02 đối chiếu quy tắc vượt tồn.** Sheet yêu cầu báo thiếu tồn. Backend và test_same_sku_merges hiện cho phép giỏ vượt tồn khi SKU còn ít nhất một đơn vị. Cần xác nhận UI cảnh báo/chặn thế nào và nhóm có chủ ý dời kiểm tra cuối sang checkout hay không. Kết quả 201 trên là quan sát local; phần UI chưa nghiệm thu.
+
+Chạy riêng bộ tests/integration_tests/test_cart_api.py hiện có cho kết quả 1 đạt, 6 lỗi. Fixture tạo token trực tiếp; các request cần đăng nhập trong bộ test bị từ chối hoặc thiếu dữ liệu trả về. Phép thử local ở trên đi qua đăng nhập tạo phiên thật.
+
+## Điều kiện kiểm lại
+
+Dùng tài khoản test có giỏ rỗng, môi trường có xe size M và phụ kiện còn hàng, cùng bản FE có nút mua nối POST /cart/items. Quay thao tác thêm 1 + 1, bấm nhanh khi request còn chờ, thử N+1 và tải lại bằng cùng tài khoản ở cả hai viewport. Đối chiếu SKU, số dòng, badge và phản hồi GET /cart. Ghi commit sửa và link video sau sửa trước khi chốt HN06.

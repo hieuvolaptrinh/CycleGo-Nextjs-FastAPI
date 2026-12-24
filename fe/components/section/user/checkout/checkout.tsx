@@ -171,9 +171,9 @@ function CheckoutForm({ shop }: { shop: ReturnType<typeof useShop> }) {
       </div>
 
       <aside aria-labelledby="order-review-heading" className={`${styles.card} p-5 sm:p-6`}>
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
           <h2 id="order-review-heading" className={`${styles.heading} text-xl font-semibold tracking-tight`}>Order review</h2>
-          <Link href="/cart" className={`${styles.link} text-sm`}>Edit cart</Link>
+          <Link href="/cart" className={`${styles.link} inline-flex min-h-11 items-center px-2 text-sm`}>Edit cart</Link>
         </div>
         <p className={`${styles.muted} mt-1 text-sm`}>{itemCount} {itemCount === 1 ? "item" : "items"}</p>
         <div className="mt-3">

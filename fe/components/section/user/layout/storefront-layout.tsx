@@ -81,7 +81,7 @@ function StorefrontHeader() {
           <Link
             href="/sign-in"
             aria-label="Tài khoản"
-            className="cursor-pointer inline-flex min-h-11 items-center justify-center gap-1 px-2 text-sm font-semibold rounded-full text-zinc-700 hover:bg-emerald-50 hover:text-emerald-800"
+            className="cursor-pointer inline-flex min-h-11 min-w-11 items-center justify-center gap-1 px-2 text-sm font-semibold rounded-full text-zinc-700 hover:bg-emerald-50 hover:text-emerald-800"
           >
             <UserRound aria-hidden="true" className="size-5" />
             <span className="hidden lg:inline">Tài khoản</span>

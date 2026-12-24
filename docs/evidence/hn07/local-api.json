@@ -1,0 +1,1385 @@
+[
+  {
+    "time": "2026-12-24T09:00:31.873095+00:00",
+    "method": "PATCH",
+    "path": "/admin/promotions/1",
+    "body": {
+      "starts_at": "2026-12-24T09:17:11.855629+00:00",
+      "ends_at": "2026-12-24T09:33:51.855629+00:00",
+      "is_active": true
+    },
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 1,
+        "name": "Sale 10% Trail X1",
+        "kind": "sale",
+        "discount_type": "percent",
+        "discount_value": 1000,
+        "starts_at": "2026-12-24T09:17:11.855629Z",
+        "ends_at": "2026-12-24T09:33:51.855629Z",
+        "is_active": true,
+        "product_ids": [
+          1
+        ],
+        "status": "upcoming"
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:00:31.894837+00:00",
+    "method": "GET",
+    "path": "/promotions",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": [],
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:00:31.935223+00:00",
+    "method": "PATCH",
+    "path": "/admin/promotions/1",
+    "body": {
+      "starts_at": "2026-12-24T08:43:51.895319+00:00",
+      "ends_at": "2026-12-24T09:33:51.895319+00:00",
+      "is_active": false
+    },
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 1,
+        "name": "Sale 10% Trail X1",
+        "kind": "sale",
+        "discount_type": "percent",
+        "discount_value": 1000,
+        "starts_at": "2026-12-24T08:43:51.895319Z",
+        "ends_at": "2026-12-24T09:33:51.895319Z",
+        "is_active": false,
+        "product_ids": [
+          1
+        ],
+        "status": "inactive"
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:00:31.956647+00:00",
+    "method": "GET",
+    "path": "/promotions",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": [],
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:00:31.965908+00:00",
+    "method": "PATCH",
+    "path": "/admin/promotions/1",
+    "body": {
+      "starts_at": "2026-12-24T09:33:51.957143+00:00",
+      "ends_at": "2026-12-24T09:17:11.957143+00:00",
+      "is_active": true
+    },
+    "status": 422,
+    "result": {
+      "success": false,
+      "message": "Invalid request data",
+      "data": null,
+      "errors": [
+        {
+          "field": "ends_at",
+          "message": "ends_at must be after starts_at"
+        }
+      ]
+    }
+  },
+  {
+    "time": "2026-12-24T09:00:31.986588+00:00",
+    "method": "GET",
+    "path": "/promotions",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": [],
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:00:32.002690+00:00",
+    "method": "PATCH",
+    "path": "/admin/promotions/1",
+    "body": {
+      "starts_at": "2026-12-24T08:43:51.987259+00:00",
+      "ends_at": "2026-12-24T09:33:51.987259+00:00",
+      "is_active": true
+    },
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 1,
+        "name": "Sale 10% Trail X1",
+        "kind": "sale",
+        "discount_type": "percent",
+        "discount_value": 1000,
+        "starts_at": "2026-12-24T08:43:51.987259Z",
+        "ends_at": "2026-12-24T09:33:51.987259Z",
+        "is_active": true,
+        "product_ids": [
+          1
+        ],
+        "status": "active"
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:00:32.033060+00:00",
+    "method": "GET",
+    "path": "/promotions",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": [
+        {
+          "id": 1,
+          "name": "Sale 10% Trail X1",
+          "starts_at": "2026-12-24T08:43:51.987259Z",
+          "ends_at": "2026-12-24T09:33:51.987259Z",
+          "variants": [
+            {
+              "product_id": 1,
+              "variant_id": 1,
+              "sku": "DEMO-X1-M-BLK",
+              "original_price_minor": 4500000,
+              "discount_minor": 450000,
+              "final_price_minor": 4050000
+            },
+            {
+              "product_id": 1,
+              "variant_id": 2,
+              "sku": "DEMO-X1-L-RED",
+              "original_price_minor": 4600000,
+              "discount_minor": 460000,
+              "final_price_minor": 4140000
+            }
+          ]
+        }
+      ],
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:00:32.925599+00:00",
+    "method": "GET",
+    "path": "/admin/promotions?page=1&page_size=100",
+    "body": null,
+    "status": 500,
+    "result": {
+      "success": false,
+      "message": "An internal server error occurred",
+      "data": null,
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:00:37.209785+00:00",
+    "method": "PATCH",
+    "path": "/admin/promotions/1",
+    "body": {
+      "starts_at": "2026-12-24T08:00:37.194645+00:00",
+      "ends_at": "2026-12-24T09:00:53.194645+00:00",
+      "is_active": true
+    },
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 1,
+        "name": "Sale 10% Trail X1",
+        "kind": "sale",
+        "discount_type": "percent",
+        "discount_value": 1000,
+        "starts_at": "2026-12-24T08:00:37.194645Z",
+        "ends_at": "2026-12-24T09:00:53.194645Z",
+        "is_active": true,
+        "product_ids": [
+          1
+        ],
+        "status": "active"
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:00:37.215091+00:00",
+    "method": "GET",
+    "path": "/promotions",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": [
+        {
+          "id": 1,
+          "name": "Sale 10% Trail X1",
+          "starts_at": "2026-12-24T08:00:37.194645Z",
+          "ends_at": "2026-12-24T09:00:53.194645Z",
+          "variants": [
+            {
+              "product_id": 1,
+              "variant_id": 1,
+              "sku": "DEMO-X1-M-BLK",
+              "original_price_minor": 4500000,
+              "discount_minor": 450000,
+              "final_price_minor": 4050000
+            },
+            {
+              "product_id": 1,
+              "variant_id": 2,
+              "sku": "DEMO-X1-L-RED",
+              "original_price_minor": 4600000,
+              "discount_minor": 460000,
+              "final_price_minor": 4140000
+            }
+          ]
+        }
+      ],
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:00:37.225095+00:00",
+    "method": "GET",
+    "path": "/admin/promotions",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "items": [
+          {
+            "id": 1,
+            "name": "Sale 10% Trail X1",
+            "kind": "sale",
+            "discount_type": "percent",
+            "discount_value": 1000,
+            "starts_at": "2026-12-24T08:00:37.194645Z",
+            "ends_at": "2026-12-24T09:00:53.194645Z",
+            "is_active": true,
+            "product_ids": [
+              1
+            ],
+            "status": "active"
+          }
+        ],
+        "page": 1,
+        "page_size": 20,
+        "total": 1
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:00:53.523762+00:00",
+    "method": "GET",
+    "path": "/promotions",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": [],
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:00:56.157617+00:00",
+    "method": "GET",
+    "path": "/admin/promotions",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "items": [
+          {
+            "id": 1,
+            "name": "Sale 10% Trail X1",
+            "kind": "sale",
+            "discount_type": "percent",
+            "discount_value": 1000,
+            "starts_at": "2026-12-24T08:00:37.194645Z",
+            "ends_at": "2026-12-24T09:00:53.194645Z",
+            "is_active": true,
+            "product_ids": [
+              1
+            ],
+            "status": "expired"
+          }
+        ],
+        "page": 1,
+        "page_size": 20,
+        "total": 1
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:01:01.949221+00:00",
+    "method": "POST",
+    "path": "/cart/items",
+    "body": {
+      "variant_id": 3,
+      "quantity": 1
+    },
+    "status": 201,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 2,
+        "items": [
+          {
+            "id": 3,
+            "variant_id": 3,
+            "sku": "DEMO-HELMET",
+            "product_name": "Mũ Trail",
+            "size": null,
+            "color": null,
+            "image_url": null,
+            "unit_price_minor": 300000,
+            "available_quantity": 8,
+            "quantity": 1,
+            "line_subtotal_minor": 300000
+          }
+        ],
+        "subtotal_minor": 300000
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:01:04.658171+00:00",
+    "method": "POST",
+    "path": "/cart/items",
+    "body": {
+      "variant_id": 1,
+      "quantity": 1
+    },
+    "status": 201,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 2,
+        "items": [
+          {
+            "id": 3,
+            "variant_id": 3,
+            "sku": "DEMO-HELMET",
+            "product_name": "Mũ Trail",
+            "size": null,
+            "color": null,
+            "image_url": null,
+            "unit_price_minor": 300000,
+            "available_quantity": 8,
+            "quantity": 1,
+            "line_subtotal_minor": 300000
+          },
+          {
+            "id": 4,
+            "variant_id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "product_name": "Trail X1",
+            "size": "M",
+            "color": "Đen",
+            "image_url": null,
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "quantity": 1,
+            "line_subtotal_minor": 4500000
+          }
+        ],
+        "subtotal_minor": 4800000
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:01:09.035858+00:00",
+    "method": "GET",
+    "path": "/cart",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 2,
+        "items": [
+          {
+            "id": 4,
+            "variant_id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "product_name": "Trail X1",
+            "size": "M",
+            "color": "Đen",
+            "image_url": null,
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "quantity": 1,
+            "line_subtotal_minor": 4500000
+          }
+        ],
+        "subtotal_minor": 4500000
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:01:11.712252+00:00",
+    "method": "POST",
+    "path": "/cart/items",
+    "body": {
+      "variant_id": 3,
+      "quantity": 1
+    },
+    "status": 201,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 2,
+        "items": [
+          {
+            "id": 4,
+            "variant_id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "product_name": "Trail X1",
+            "size": "M",
+            "color": "Đen",
+            "image_url": null,
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "quantity": 1,
+            "line_subtotal_minor": 4500000
+          },
+          {
+            "id": 5,
+            "variant_id": 3,
+            "sku": "DEMO-HELMET",
+            "product_name": "Mũ Trail",
+            "size": null,
+            "color": null,
+            "image_url": null,
+            "unit_price_minor": 300000,
+            "available_quantity": 8,
+            "quantity": 1,
+            "line_subtotal_minor": 300000
+          }
+        ],
+        "subtotal_minor": 4800000
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:01:16.084592+00:00",
+    "method": "GET",
+    "path": "/cart",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 2,
+        "items": [
+          {
+            "id": 4,
+            "variant_id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "product_name": "Trail X1",
+            "size": "M",
+            "color": "Đen",
+            "image_url": null,
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "quantity": 1,
+            "line_subtotal_minor": 4500000
+          }
+        ],
+        "subtotal_minor": 4500000
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:01:18.722647+00:00",
+    "method": "POST",
+    "path": "/cart/items",
+    "body": {
+      "variant_id": 3,
+      "quantity": 1
+    },
+    "status": 201,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 2,
+        "items": [
+          {
+            "id": 4,
+            "variant_id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "product_name": "Trail X1",
+            "size": "M",
+            "color": "Đen",
+            "image_url": null,
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "quantity": 1,
+            "line_subtotal_minor": 4500000
+          },
+          {
+            "id": 6,
+            "variant_id": 3,
+            "sku": "DEMO-HELMET",
+            "product_name": "Mũ Trail",
+            "size": null,
+            "color": null,
+            "image_url": null,
+            "unit_price_minor": 300000,
+            "available_quantity": 8,
+            "quantity": 1,
+            "line_subtotal_minor": 300000
+          }
+        ],
+        "subtotal_minor": 4800000
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:01:23.076698+00:00",
+    "method": "GET",
+    "path": "/cart",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 2,
+        "items": [
+          {
+            "id": 4,
+            "variant_id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "product_name": "Trail X1",
+            "size": "M",
+            "color": "Đen",
+            "image_url": null,
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "quantity": 1,
+            "line_subtotal_minor": 4500000
+          },
+          {
+            "id": 6,
+            "variant_id": 3,
+            "sku": "DEMO-HELMET",
+            "product_name": "Mũ Trail",
+            "size": null,
+            "color": null,
+            "image_url": null,
+            "unit_price_minor": 300000,
+            "available_quantity": 8,
+            "quantity": 2,
+            "line_subtotal_minor": 600000
+          }
+        ],
+        "subtotal_minor": 5100000
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:01:27.437493+00:00",
+    "method": "GET",
+    "path": "/cart",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 2,
+        "items": [
+          {
+            "id": 4,
+            "variant_id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "product_name": "Trail X1",
+            "size": "M",
+            "color": "Đen",
+            "image_url": null,
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "quantity": 1,
+            "line_subtotal_minor": 4500000
+          },
+          {
+            "id": 6,
+            "variant_id": 3,
+            "sku": "DEMO-HELMET",
+            "product_name": "Mũ Trail",
+            "size": null,
+            "color": null,
+            "image_url": null,
+            "unit_price_minor": 300000,
+            "available_quantity": 8,
+            "quantity": 1,
+            "line_subtotal_minor": 300000
+          }
+        ],
+        "subtotal_minor": 4800000
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:01:30.129294+00:00",
+    "method": "PATCH",
+    "path": "/admin/promotions/1",
+    "body": {
+      "starts_at": "2026-12-24T08:01:30.096199+00:00",
+      "ends_at": "2026-12-24T10:01:30.096199+00:00",
+      "is_active": true
+    },
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 1,
+        "name": "Sale 10% Trail X1",
+        "kind": "sale",
+        "discount_type": "percent",
+        "discount_value": 1000,
+        "starts_at": "2026-12-24T08:01:30.096199Z",
+        "ends_at": "2026-12-24T10:01:30.096199Z",
+        "is_active": true,
+        "product_ids": [
+          1
+        ],
+        "status": "active"
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:01:30.134702+00:00",
+    "method": "GET",
+    "path": "/promotions",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": [
+        {
+          "id": 1,
+          "name": "Sale 10% Trail X1",
+          "starts_at": "2026-12-24T08:01:30.096199Z",
+          "ends_at": "2026-12-24T10:01:30.096199Z",
+          "variants": [
+            {
+              "product_id": 1,
+              "variant_id": 1,
+              "sku": "DEMO-X1-M-BLK",
+              "original_price_minor": 4500000,
+              "discount_minor": 450000,
+              "final_price_minor": 4050000
+            },
+            {
+              "product_id": 1,
+              "variant_id": 2,
+              "sku": "DEMO-X1-L-RED",
+              "original_price_minor": 4600000,
+              "discount_minor": 460000,
+              "final_price_minor": 4140000
+            }
+          ]
+        }
+      ],
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:01:30.166218+00:00",
+    "method": "GET",
+    "path": "/cart",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 2,
+        "items": [
+          {
+            "id": 4,
+            "variant_id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "product_name": "Trail X1",
+            "size": "M",
+            "color": "Đen",
+            "image_url": null,
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "quantity": 1,
+            "line_subtotal_minor": 4500000
+          },
+          {
+            "id": 6,
+            "variant_id": 3,
+            "sku": "DEMO-HELMET",
+            "product_name": "Mũ Trail",
+            "size": null,
+            "color": null,
+            "image_url": null,
+            "unit_price_minor": 300000,
+            "available_quantity": 8,
+            "quantity": 1,
+            "line_subtotal_minor": 300000
+          }
+        ],
+        "subtotal_minor": 4800000
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:01:33.255158+00:00",
+    "method": "GET",
+    "path": "/admin/promotions?page=1&page_size=100",
+    "body": null,
+    "status": 500,
+    "result": {
+      "success": false,
+      "message": "An internal server error occurred",
+      "data": null,
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:01:37.486872+00:00",
+    "method": "PATCH",
+    "path": "/admin/promotions/1",
+    "body": {
+      "starts_at": "2026-12-24T08:01:37.445313+00:00",
+      "ends_at": "2026-12-24T09:01:53.445313+00:00",
+      "is_active": true
+    },
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 1,
+        "name": "Sale 10% Trail X1",
+        "kind": "sale",
+        "discount_type": "percent",
+        "discount_value": 1000,
+        "starts_at": "2026-12-24T08:01:37.445313Z",
+        "ends_at": "2026-12-24T09:01:53.445313Z",
+        "is_active": true,
+        "product_ids": [
+          1
+        ],
+        "status": "active"
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:01:37.493170+00:00",
+    "method": "GET",
+    "path": "/promotions",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": [
+        {
+          "id": 1,
+          "name": "Sale 10% Trail X1",
+          "starts_at": "2026-12-24T08:01:37.445313Z",
+          "ends_at": "2026-12-24T09:01:53.445313Z",
+          "variants": [
+            {
+              "product_id": 1,
+              "variant_id": 1,
+              "sku": "DEMO-X1-M-BLK",
+              "original_price_minor": 4500000,
+              "discount_minor": 450000,
+              "final_price_minor": 4050000
+            },
+            {
+              "product_id": 1,
+              "variant_id": 2,
+              "sku": "DEMO-X1-L-RED",
+              "original_price_minor": 4600000,
+              "discount_minor": 460000,
+              "final_price_minor": 4140000
+            }
+          ]
+        }
+      ],
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:01:37.505176+00:00",
+    "method": "GET",
+    "path": "/admin/promotions",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "items": [
+          {
+            "id": 1,
+            "name": "Sale 10% Trail X1",
+            "kind": "sale",
+            "discount_type": "percent",
+            "discount_value": 1000,
+            "starts_at": "2026-12-24T08:01:37.445313Z",
+            "ends_at": "2026-12-24T09:01:53.445313Z",
+            "is_active": true,
+            "product_ids": [
+              1
+            ],
+            "status": "active"
+          }
+        ],
+        "page": 1,
+        "page_size": 20,
+        "total": 1
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:01:53.819355+00:00",
+    "method": "GET",
+    "path": "/promotions",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": [],
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:01:56.476027+00:00",
+    "method": "GET",
+    "path": "/admin/promotions",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "items": [
+          {
+            "id": 1,
+            "name": "Sale 10% Trail X1",
+            "kind": "sale",
+            "discount_type": "percent",
+            "discount_value": 1000,
+            "starts_at": "2026-12-24T08:01:37.445313Z",
+            "ends_at": "2026-12-24T09:01:53.445313Z",
+            "is_active": true,
+            "product_ids": [
+              1
+            ],
+            "status": "expired"
+          }
+        ],
+        "page": 1,
+        "page_size": 20,
+        "total": 1
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:02:02.149042+00:00",
+    "method": "POST",
+    "path": "/cart/items",
+    "body": {
+      "variant_id": 3,
+      "quantity": 1
+    },
+    "status": 201,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 3,
+        "items": [
+          {
+            "id": 7,
+            "variant_id": 3,
+            "sku": "DEMO-HELMET",
+            "product_name": "Mũ Trail",
+            "size": null,
+            "color": null,
+            "image_url": null,
+            "unit_price_minor": 300000,
+            "available_quantity": 8,
+            "quantity": 1,
+            "line_subtotal_minor": 300000
+          }
+        ],
+        "subtotal_minor": 300000
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:02:04.837537+00:00",
+    "method": "POST",
+    "path": "/cart/items",
+    "body": {
+      "variant_id": 1,
+      "quantity": 1
+    },
+    "status": 201,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 3,
+        "items": [
+          {
+            "id": 7,
+            "variant_id": 3,
+            "sku": "DEMO-HELMET",
+            "product_name": "Mũ Trail",
+            "size": null,
+            "color": null,
+            "image_url": null,
+            "unit_price_minor": 300000,
+            "available_quantity": 8,
+            "quantity": 1,
+            "line_subtotal_minor": 300000
+          },
+          {
+            "id": 8,
+            "variant_id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "product_name": "Trail X1",
+            "size": "M",
+            "color": "Đen",
+            "image_url": null,
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "quantity": 1,
+            "line_subtotal_minor": 4500000
+          }
+        ],
+        "subtotal_minor": 4800000
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:02:09.207759+00:00",
+    "method": "GET",
+    "path": "/cart",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 3,
+        "items": [
+          {
+            "id": 8,
+            "variant_id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "product_name": "Trail X1",
+            "size": "M",
+            "color": "Đen",
+            "image_url": null,
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "quantity": 1,
+            "line_subtotal_minor": 4500000
+          }
+        ],
+        "subtotal_minor": 4500000
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:02:11.857065+00:00",
+    "method": "POST",
+    "path": "/cart/items",
+    "body": {
+      "variant_id": 3,
+      "quantity": 1
+    },
+    "status": 201,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 3,
+        "items": [
+          {
+            "id": 8,
+            "variant_id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "product_name": "Trail X1",
+            "size": "M",
+            "color": "Đen",
+            "image_url": null,
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "quantity": 1,
+            "line_subtotal_minor": 4500000
+          },
+          {
+            "id": 9,
+            "variant_id": 3,
+            "sku": "DEMO-HELMET",
+            "product_name": "Mũ Trail",
+            "size": null,
+            "color": null,
+            "image_url": null,
+            "unit_price_minor": 300000,
+            "available_quantity": 8,
+            "quantity": 1,
+            "line_subtotal_minor": 300000
+          }
+        ],
+        "subtotal_minor": 4800000
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:02:16.215313+00:00",
+    "method": "GET",
+    "path": "/cart",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 3,
+        "items": [
+          {
+            "id": 8,
+            "variant_id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "product_name": "Trail X1",
+            "size": "M",
+            "color": "Đen",
+            "image_url": null,
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "quantity": 1,
+            "line_subtotal_minor": 4500000
+          }
+        ],
+        "subtotal_minor": 4500000
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:02:18.879966+00:00",
+    "method": "POST",
+    "path": "/cart/items",
+    "body": {
+      "variant_id": 3,
+      "quantity": 1
+    },
+    "status": 201,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 3,
+        "items": [
+          {
+            "id": 8,
+            "variant_id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "product_name": "Trail X1",
+            "size": "M",
+            "color": "Đen",
+            "image_url": null,
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "quantity": 1,
+            "line_subtotal_minor": 4500000
+          },
+          {
+            "id": 10,
+            "variant_id": 3,
+            "sku": "DEMO-HELMET",
+            "product_name": "Mũ Trail",
+            "size": null,
+            "color": null,
+            "image_url": null,
+            "unit_price_minor": 300000,
+            "available_quantity": 8,
+            "quantity": 1,
+            "line_subtotal_minor": 300000
+          }
+        ],
+        "subtotal_minor": 4800000
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:02:23.237762+00:00",
+    "method": "GET",
+    "path": "/cart",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 3,
+        "items": [
+          {
+            "id": 8,
+            "variant_id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "product_name": "Trail X1",
+            "size": "M",
+            "color": "Đen",
+            "image_url": null,
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "quantity": 1,
+            "line_subtotal_minor": 4500000
+          },
+          {
+            "id": 10,
+            "variant_id": 3,
+            "sku": "DEMO-HELMET",
+            "product_name": "Mũ Trail",
+            "size": null,
+            "color": null,
+            "image_url": null,
+            "unit_price_minor": 300000,
+            "available_quantity": 8,
+            "quantity": 2,
+            "line_subtotal_minor": 600000
+          }
+        ],
+        "subtotal_minor": 5100000
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:02:27.583493+00:00",
+    "method": "GET",
+    "path": "/cart",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 3,
+        "items": [
+          {
+            "id": 8,
+            "variant_id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "product_name": "Trail X1",
+            "size": "M",
+            "color": "Đen",
+            "image_url": null,
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "quantity": 1,
+            "line_subtotal_minor": 4500000
+          },
+          {
+            "id": 10,
+            "variant_id": 3,
+            "sku": "DEMO-HELMET",
+            "product_name": "Mũ Trail",
+            "size": null,
+            "color": null,
+            "image_url": null,
+            "unit_price_minor": 300000,
+            "available_quantity": 8,
+            "quantity": 1,
+            "line_subtotal_minor": 300000
+          }
+        ],
+        "subtotal_minor": 4800000
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:02:30.238380+00:00",
+    "method": "PATCH",
+    "path": "/admin/promotions/1",
+    "body": {
+      "starts_at": "2026-12-24T08:02:30.218339+00:00",
+      "ends_at": "2026-12-24T10:02:30.218339+00:00",
+      "is_active": true
+    },
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 1,
+        "name": "Sale 10% Trail X1",
+        "kind": "sale",
+        "discount_type": "percent",
+        "discount_value": 1000,
+        "starts_at": "2026-12-24T08:02:30.218339Z",
+        "ends_at": "2026-12-24T10:02:30.218339Z",
+        "is_active": true,
+        "product_ids": [
+          1
+        ],
+        "status": "active"
+      },
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:02:30.243809+00:00",
+    "method": "GET",
+    "path": "/promotions",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": [
+        {
+          "id": 1,
+          "name": "Sale 10% Trail X1",
+          "starts_at": "2026-12-24T08:02:30.218339Z",
+          "ends_at": "2026-12-24T10:02:30.218339Z",
+          "variants": [
+            {
+              "product_id": 1,
+              "variant_id": 1,
+              "sku": "DEMO-X1-M-BLK",
+              "original_price_minor": 4500000,
+              "discount_minor": 450000,
+              "final_price_minor": 4050000
+            },
+            {
+              "product_id": 1,
+              "variant_id": 2,
+              "sku": "DEMO-X1-L-RED",
+              "original_price_minor": 4600000,
+              "discount_minor": 460000,
+              "final_price_minor": 4140000
+            }
+          ]
+        }
+      ],
+      "errors": null
+    }
+  },
+  {
+    "time": "2026-12-24T09:02:30.253868+00:00",
+    "method": "GET",
+    "path": "/cart",
+    "body": null,
+    "status": 200,
+    "result": {
+      "success": true,
+      "message": "Success",
+      "data": {
+        "id": 3,
+        "items": [
+          {
+            "id": 8,
+            "variant_id": 1,
+            "sku": "DEMO-X1-M-BLK",
+            "product_name": "Trail X1",
+            "size": "M",
+            "color": "Đen",
+            "image_url": null,
+            "unit_price_minor": 4500000,
+            "available_quantity": 1,
+            "quantity": 1,
+            "line_subtotal_minor": 4500000
+          },
+          {
+            "id": 10,
+            "variant_id": 3,
+            "sku": "DEMO-HELMET",
+            "product_name": "Mũ Trail",
+            "size": null,
+            "color": null,
+            "image_url": null,
+            "unit_price_minor": 300000,
+            "available_quantity": 8,
+            "quantity": 1,
+            "line_subtotal_minor": 300000
+          }
+        ],
+        "subtotal_minor": 4800000
+      },
+      "errors": null
+    }
+  }
+]

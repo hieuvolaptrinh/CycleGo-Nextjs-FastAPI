@@ -1,0 +1,49 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HN07 · Đối chiếu ưu đãi</title>
+<style>
+body{font:16px/1.55 system-ui;color:#163450;background:#f3f6f9;margin:4vw auto;padding:0 4vw;max-width:1440px}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px}
+article,figure{background:white;padding:20px;border-radius:16px;margin:0}
+img,video{width:100%;display:block;margin:14px auto;max-height:72vh;object-fit:contain;object-position:top}
+select,button{background:#143251;color:white;font:inherit;border:0;border-radius:10px;padding:10px 16px;margin:4px}
+strong{color:#007259;font-size:1.4em} label{display:inline-block;margin:8px}
+small{letter-spacing:.1em;font-weight:700;color:#915408}h1{margin:6px 0} a{color:#125392}
+</style>
+<small>CYCLEGO &nbsp; / &nbsp; CAO THỊ HÂN &nbsp; / &nbsp; HN07</small>
+<h1>Đối chiếu ưu đãi</h1>
+<p>main · 6cea8bd · Dữ liệu mẫu local · 24/12/2026 · <a href="README.md">Báo cáo</a> · <a href="local-api.json">Nhật ký API</a></p>
+<select aria-label="Thiết bị" id="device"><option value="desktop">Desktop 1366 × 900</option><option value="mobile">Mobile 390 × 844</option></select>
+<select aria-label="Trường hợp" id="test"><option>Sale đang chạy</option><option>Sale hết hạn</option><option>Combo đủ</option><option>Combo thiếu mũ</option><option>Combo thiếu xe</option><option>Sale và combo</option><option>Dữ liệu đầy đủ</option></select>
+<p id="note"></p><section id="shots"></section>
+<h2>Video kiểm thử</h2><section id="clips"></section>
+<h2 id="mock">Mẫu giao diện đề xuất</h2>
+<p>Minh hoạ theo quy tắc giá, tách biệt với ảnh kiểm thử ở trên. Chọn trạng thái để thử.</p>
+<article><label><input type="checkbox" id="sale" checked> Sale 10% còn hạn</label><label><input type="checkbox" id="hat"> Thêm Mũ Trail · 300.000 ₫</label>
+<h3>Trail X1 · Đen / M</h3><div id="price"></div><p id="offer"></p><hr><p>Tổng sau ưu đãi &nbsp; <strong id="total"></strong></p></article>
+<script>
+const $=id=>document.getElementById(id)
+function show(){
+ const d=$('device').value
+ const [a,s,n]=[
+ ['03-admin-active','05-active','API trả 4.050.000 ₫. Trang chi tiết vẫn hiện giá gốc.'],
+ ['09-admin-expired','08-expired','Sale đã rời API công khai. Giá gốc đúng, chưa thấy chuyển giá trên giao diện.'],
+ ['02-admin-combo','14-both','Đủ xe và mũ. Kỳ vọng sau giảm 4.600.000 ₫. Giỏ chỉ hiện tạm tính.'],
+ ['02-admin-combo','15-remove','Sau khi xoá mũ, chỉ còn xe 4.500.000 ₫.'],
+ ['02-admin-combo','11-helmet','Chỉ có mũ 300.000 ₫.'],
+ ['02-admin-combo','19-overlap','Kỳ vọng chọn sale 450.000 ₫. Chưa có dòng giảm để xác nhận.'],
+ ['01-admin-seed','10-deals','Admin gặp lỗi 500 với combo fixed. Trang khuyến mãi dùng nội dung mẫu khác.']
+  ][$('test').selectedIndex]
+ $('note').textContent=n+' Bấm ảnh để xem kích thước gốc.'
+ $('shots').innerHTML=[a,s].map((f,i)=>'<figure><b>'+(i?'Cửa hàng':'Quản trị')+'</b><a href="'+d+'/'+f+'.png"><img alt="'+f+'" src="'+d+'/'+f+'.png"></a></figure>').join('')
+ $('clips').innerHTML=['sale','combo'].map(f=>'<figure><b>'+ (f==='sale'?'Sale qua mốc hết hạn':'Giỏ xe và mũ')+'</b><video controls playsinline preload="metadata" src="'+d+'/'+f+'.webm"></video></figure>').join('')
+}
+function preview(){
+ const sale=$('sale').checked,hat=$('hat').checked
+ $('price').innerHTML=sale?'<del>4.500.000 ₫</del> &nbsp; <strong>4.050.000 ₫</strong> · −10%':'<strong>4.500.000 ₫</strong>'
+ $('offer').textContent=sale?'Đã chọn sale giảm 450.000 ₫. Không cộng dồn combo.':hat?'Đủ bộ xe và mũ · Giảm 200.000 ₫':'Thêm Mũ Trail để giảm 200.000 ₫ cho cả bộ.'
+ $('total').textContent=(4500000+(hat?300000:0)-(sale?450000:hat?200000:0)).toLocaleString('vi-VN')+' ₫'
+}
+$('device').onchange=$('test').onchange=show
+$('sale').onchange=$('hat').onchange=preview
+show();preview()
+</script></html>

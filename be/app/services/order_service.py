@@ -35,10 +35,10 @@ from app.services.inventory_service import InventoryService
 PENDING_PAYMENT = "PENDING_PAYMENT"
 VND = "VND"
 ORDER_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-ORDER_STATUS_TRANSITIONS: dict[str, AdminOrderStatus] = {
-    "paid": "processing",
-    "processing": "shipping",
-    "shipping": "completed",
+ORDER_STATUS_TRANSITIONS: dict[str, tuple[AdminOrderStatus, str]] = {
+    "PAID": ("processing", "PROCESSING"),
+    "PROCESSING": ("shipping", "SHIPPING"),
+    "SHIPPING": ("completed", "COMPLETED"),
 }
 
 
@@ -272,16 +272,18 @@ class OrderStatusService:
                     raise NotFoundError(detail=f"Order {order_code} not found")
 
                 previous_status = order.status
-                if ORDER_STATUS_TRANSITIONS.get(previous_status) != next_status:
+                transition = ORDER_STATUS_TRANSITIONS.get(previous_status)
+                if transition is None or transition[0] != next_status:
                     raise ConflictError(
                         detail=(
                             f"Cannot transition order from {previous_status} to {next_status}"
                         )
                     )
 
+                persisted_status = transition[1]
                 changed_at = self.repository.database_time(session)
-                order.status = next_status
-                if next_status == "completed":
+                order.status = persisted_status
+                if persisted_status == "COMPLETED":
                     order.completed_at = changed_at
                 order_id = order.id
                 if order_id is None:
@@ -290,7 +292,7 @@ class OrderStatusService:
                     session,
                     order_id=order_id,
                     previous_status=previous_status,
-                    next_status=next_status,
+                    next_status=persisted_status,
                     changed_by_user_id=changed_by_user_id,
                     changed_at=changed_at,
                 )

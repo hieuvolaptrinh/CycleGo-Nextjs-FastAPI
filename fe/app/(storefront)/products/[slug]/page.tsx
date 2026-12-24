@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { apiRequest, ApiRequestError } from "@/lib/api/client";
 import { Price } from "@/components/storefront/price";
 import { EmptyState } from "@/components/storefront/empty-state";
+import { storeButtonVariants } from "@/components/storefront/button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { products } from "@/lib/storefront/catalog";
@@ -60,16 +61,25 @@ async function ProductDetailLoader({ params, searchParams }: ProductPageProps) {
   if (demo && !variantId) return <ProductDetailSection key={slug} product={demo} />;
 
   const query = variantId ? `?variant_id=${encodeURIComponent(String(variantId))}` : "";
+  const productPath = `/products/${encodeURIComponent(slug)}`;
   let product: CatalogDetail;
   try {
-    product = await apiRequest<CatalogDetail>(`/products/${encodeURIComponent(slug)}${query}`);
+    product = await apiRequest<CatalogDetail>(productPath + query);
   } catch (error) {
     if (error instanceof ApiRequestError && [404, 422].includes(error.status)) notFound();
-    return <EmptyState title="Chưa tải được sản phẩm" actionLabel="Về danh mục" actionHref="/products" />;
+    return (
+      <main className="mx-auto w-full max-w-4xl px-4 py-10">
+        <EmptyState title="Chưa tải được sản phẩm" description="Kiểm tra kết nối rồi thử tải lại sản phẩm này.">
+          <a className={storeButtonVariants({ variant: "secondary" })} href={productPath + query}>Thử lại</a>
+          <Link className="inline-flex min-h-11 items-center underline" href="/products">Về danh mục</Link>
+        </EmptyState>
+      </main>
+    );
   }
   const variant = product.variants.find((item) => item.id === product.selected_variant_id);
   if (!variant) notFound();
   const image = variant.image_urls[0] ?? product.image_urls[0];
+  const available = product.variants.find((item) => item.available_quantity > 0);
 
   return (
     <main className="mx-auto w-full max-w-4xl space-y-4 px-4 py-10">
@@ -83,7 +93,16 @@ async function ProductDetailLoader({ params, searchParams }: ProductPageProps) {
       <Price amount={variant.unit_price_minor} />
       <p>{[variant.color, variant.size].filter(Boolean).join(" · ")}</p>
       <p>Mã sản phẩm: {variant.sku}</p>
-      <p>{variant.available_quantity > 0 ? "Còn hàng" : "Hết hàng"}</p>
+      {variant.available_quantity > 0 ? <p>Còn hàng</p> : (
+        <EmptyState
+          title="Hết hàng"
+          description={available
+            ? `Phiên bản này đã hết hàng. Bạn có thể xem ${[available.color, available.size].filter(Boolean).join(" · ") || available.sku}.`
+            : "Sản phẩm này đã hết hàng. Hãy xem các sản phẩm khác trong danh mục."}
+          actionLabel={available ? "Xem phiên bản còn hàng" : "Về danh mục"}
+          actionHref={available ? `${productPath}?variant_id=${available.id}` : "/products"}
+        />
+      )}
     </main>
   );
 }

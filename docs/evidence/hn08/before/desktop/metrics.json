@@ -1,0 +1,1462 @@
+{
+ "version": "159.0.4402.78",
+ "viewport": {
+  "width": 1366,
+  "height": 900
+ },
+ "01-home": {
+  "width": 1366,
+  "controls": [
+   [
+    "Đến nội dung chính",
+    32,
+    24
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    50,
+    44
+   ],
+   [
+    "Phụ kiện",
+    58,
+    44
+   ],
+   [
+    "Khuyến mãi",
+    81,
+    44
+   ],
+   [
+    "Giỏ hàng",
+    62,
+    44
+   ],
+   [
+    "Tài khoản",
+    108,
+    44
+   ],
+   [
+    "Xem nhanh giỏ hàng",
+    112,
+    44
+   ],
+   [
+    "Khám phá xe đạp",
+    185,
+    48
+   ],
+   [
+    "Xem phụ kiện",
+    134,
+    48
+   ],
+   [
+    "Xe gravel",
+    392,
+    318
+   ],
+   [
+    "Xe đường trường",
+    392,
+    318
+   ],
+   [
+    "Xe địa hình",
+    392,
+    318
+   ]
+  ]
+ },
+ "02-filter": {
+  "width": 1366,
+  "controls": [
+   [
+    "Đến nội dung chính",
+    32,
+    24
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    50,
+    44
+   ],
+   [
+    "Phụ kiện",
+    58,
+    44
+   ],
+   [
+    "Khuyến mãi",
+    81,
+    44
+   ],
+   [
+    "Giỏ hàng",
+    62,
+    44
+   ],
+   [
+    "Tài khoản",
+    108,
+    44
+   ],
+   [
+    "Xem nhanh giỏ hàng",
+    112,
+    44
+   ],
+   [
+    "Trang chủ",
+    67,
+    18
+   ],
+   [
+    "q",
+    208,
+    44
+   ],
+   [
+    "minPrice",
+    208,
+    44
+   ],
+   [
+    "maxPrice",
+    208,
+    44
+   ],
+   [
+    "Áp dụng bộ lọc",
+    208,
+    44
+   ],
+   [
+    "Xóa bộ lọc",
+    208,
+    20
+   ],
+   [
+    "Xe địa hình Summit Alpine 12",
+    224,
+    280
+   ],
+   [
+    "Xe địa hình Summit Alpine 11",
+    224,
+    280
+   ],
+   [
+    "Xe địa hình Summit Alpine 10",
+    224,
+    280
+   ],
+   [
+    "Xe địa hình Summit Alpine 9",
+    224,
+    280
+   ],
+   [
+    "Xe địa hình Summit Alpine 8",
+    224,
+    280
+   ],
+   [
+    "Xe địa hình Summit Alpine 7",
+    224,
+    280
+   ],
+   [
+    "Xe địa hình Summit Alpine 6",
+    224,
+    280
+   ],
+   [
+    "Xe địa hình Summit Alpine 5",
+    224,
+    280
+   ],
+   [
+    "Xe địa hình Summit Alpine 4",
+    224,
+    280
+   ],
+   [
+    "Xe địa hình Summit Alpine 3",
+    224,
+    280
+   ],
+   [
+    "Xe địa hình Summit Alpine 2",
+    224,
+    280
+   ],
+   [
+    "Xe địa hình Summit Alpine 1",
+    224,
+    280
+   ]
+  ]
+ },
+ "03-page": {
+  "width": 1366,
+  "controls": [
+   [
+    "Đến nội dung chính",
+    32,
+    24
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    50,
+    44
+   ],
+   [
+    "Phụ kiện",
+    58,
+    44
+   ],
+   [
+    "Khuyến mãi",
+    81,
+    44
+   ],
+   [
+    "Giỏ hàng",
+    62,
+    44
+   ],
+   [
+    "Tài khoản",
+    108,
+    44
+   ],
+   [
+    "Xem nhanh giỏ hàng",
+    112,
+    44
+   ],
+   [
+    "Trang chủ",
+    67,
+    18
+   ],
+   [
+    "q",
+    208,
+    44
+   ],
+   [
+    "minPrice",
+    208,
+    44
+   ],
+   [
+    "maxPrice",
+    208,
+    44
+   ],
+   [
+    "Áp dụng bộ lọc",
+    208,
+    44
+   ],
+   [
+    "Xóa bộ lọc",
+    208,
+    20
+   ],
+   [
+    "Trail X1",
+    224,
+    254
+   ],
+   [
+    "Trang trước",
+    126,
+    44
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    49,
+    36
+   ],
+   [
+    "Phụ kiện",
+    57,
+    36
+   ],
+   [
+    "Khuyến mãi",
+    79,
+    36
+   ],
+   [
+    "Hỗ trợ",
+    43,
+    36
+   ],
+   [
+    "Tài khoản",
+    66,
+    36
+   ],
+   [
+    "Giỏ hàng",
+    61,
+    36
+   ]
+  ]
+ },
+ "04-detail": {
+  "width": 1366,
+  "controls": [
+   [
+    "Đến nội dung chính",
+    32,
+    24
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    50,
+    44
+   ],
+   [
+    "Phụ kiện",
+    58,
+    44
+   ],
+   [
+    "Khuyến mãi",
+    81,
+    44
+   ],
+   [
+    "Giỏ hàng",
+    62,
+    44
+   ],
+   [
+    "Tài khoản",
+    108,
+    44
+   ],
+   [
+    "Xem nhanh giỏ hàng",
+    112,
+    44
+   ],
+   [
+    "Danh mục sản phẩm",
+    157,
+    20
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    49,
+    36
+   ],
+   [
+    "Phụ kiện",
+    57,
+    36
+   ],
+   [
+    "Khuyến mãi",
+    79,
+    36
+   ],
+   [
+    "Hỗ trợ",
+    43,
+    36
+   ],
+   [
+    "Tài khoản",
+    66,
+    36
+   ],
+   [
+    "Giỏ hàng",
+    61,
+    36
+   ],
+   [
+    "Admin demo",
+    73,
+    16
+   ]
+  ]
+ },
+ "05-no-stock": {
+  "width": 1366,
+  "controls": [
+   [
+    "Đến nội dung chính",
+    32,
+    24
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    50,
+    44
+   ],
+   [
+    "Phụ kiện",
+    58,
+    44
+   ],
+   [
+    "Khuyến mãi",
+    81,
+    44
+   ],
+   [
+    "Giỏ hàng",
+    62,
+    44
+   ],
+   [
+    "Tài khoản",
+    108,
+    44
+   ],
+   [
+    "Xem nhanh giỏ hàng",
+    112,
+    44
+   ],
+   [
+    "Danh mục sản phẩm",
+    157,
+    20
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    49,
+    36
+   ],
+   [
+    "Phụ kiện",
+    57,
+    36
+   ],
+   [
+    "Khuyến mãi",
+    79,
+    36
+   ],
+   [
+    "Hỗ trợ",
+    43,
+    36
+   ],
+   [
+    "Tài khoản",
+    66,
+    36
+   ],
+   [
+    "Giỏ hàng",
+    61,
+    36
+   ],
+   [
+    "Admin demo",
+    73,
+    16
+   ]
+  ]
+ },
+ "06-cart": {
+  "width": 1366,
+  "controls": [
+   [
+    "Đến nội dung chính",
+    32,
+    24
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    50,
+    44
+   ],
+   [
+    "Phụ kiện",
+    58,
+    44
+   ],
+   [
+    "Khuyến mãi",
+    81,
+    44
+   ],
+   [
+    "Giỏ hàng",
+    62,
+    44
+   ],
+   [
+    "Tài khoản",
+    108,
+    44
+   ],
+   [
+    "Xem nhanh giỏ hàng, 2 sản phẩm",
+    140,
+    44
+   ],
+   [
+    "Xóa Trail X1 khỏi giỏ",
+    32,
+    32
+   ],
+   [
+    "Giảm số lượng Trail X1",
+    28,
+    28
+   ],
+   [
+    "Tăng số lượng Trail X1",
+    28,
+    28
+   ],
+   [
+    "Xóa Mũ Trail khỏi giỏ",
+    32,
+    32
+   ],
+   [
+    "Giảm số lượng Mũ Trail",
+    28,
+    28
+   ],
+   [
+    "Tăng số lượng Mũ Trail",
+    28,
+    28
+   ],
+   [
+    "Tiếp tục xác nhận đơn",
+    357,
+    48
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    49,
+    36
+   ],
+   [
+    "Phụ kiện",
+    57,
+    36
+   ],
+   [
+    "Khuyến mãi",
+    79,
+    36
+   ],
+   [
+    "Hỗ trợ",
+    43,
+    36
+   ],
+   [
+    "Tài khoản",
+    66,
+    36
+   ],
+   [
+    "Giỏ hàng",
+    61,
+    36
+   ],
+   [
+    "Admin demo",
+    73,
+    16
+   ]
+  ]
+ },
+ "07-summary": {
+  "width": 1366,
+  "controls": [
+   [
+    "Đến nội dung chính",
+    32,
+    24
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    50,
+    44
+   ],
+   [
+    "Phụ kiện",
+    58,
+    44
+   ],
+   [
+    "Khuyến mãi",
+    81,
+    44
+   ],
+   [
+    "Giỏ hàng",
+    62,
+    44
+   ],
+   [
+    "Tài khoản",
+    108,
+    44
+   ],
+   [
+    "Xem nhanh giỏ hàng, 1 sản phẩm",
+    140,
+    44
+   ],
+   [
+    "Trang chủ",
+    59,
+    18
+   ],
+   [
+    "Tiếp tục mua sắm",
+    178,
+    44
+   ],
+   [
+    "Xóa Trail X1 khỏi giỏ",
+    32,
+    32
+   ],
+   [
+    "Giảm số lượng Trail X1",
+    28,
+    28
+   ],
+   [
+    "Tăng số lượng Trail X1",
+    28,
+    28
+   ],
+   [
+    "Tiếp tục xác nhận đơn",
+    357,
+    48
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ]
+  ]
+ },
+ "08-disconnect": {
+  "width": 1366,
+  "controls": [
+   [
+    "Đến nội dung chính",
+    32,
+    24
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    50,
+    44
+   ],
+   [
+    "Phụ kiện",
+    58,
+    44
+   ],
+   [
+    "Khuyến mãi",
+    81,
+    44
+   ],
+   [
+    "Giỏ hàng",
+    62,
+    44
+   ],
+   [
+    "Tài khoản",
+    108,
+    44
+   ],
+   [
+    "Xem nhanh giỏ hàng, 1 sản phẩm",
+    140,
+    44
+   ],
+   [
+    "Back to cart",
+    99,
+    20
+   ],
+   [
+    "Browse products",
+    140,
+    48
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    49,
+    36
+   ],
+   [
+    "Phụ kiện",
+    57,
+    36
+   ],
+   [
+    "Khuyến mãi",
+    79,
+    36
+   ],
+   [
+    "Hỗ trợ",
+    43,
+    36
+   ],
+   [
+    "Tài khoản",
+    66,
+    36
+   ],
+   [
+    "Giỏ hàng",
+    61,
+    36
+   ],
+   [
+    "Admin demo",
+    73,
+    16
+   ]
+  ]
+ },
+ "09-size": {
+  "width": 1366,
+  "controls": [
+   [
+    "Đến nội dung chính",
+    32,
+    24
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    50,
+    44
+   ],
+   [
+    "Phụ kiện",
+    58,
+    44
+   ],
+   [
+    "Khuyến mãi",
+    81,
+    44
+   ],
+   [
+    "Giỏ hàng",
+    62,
+    44
+   ],
+   [
+    "Tài khoản",
+    108,
+    44
+   ],
+   [
+    "Xem nhanh giỏ hàng, 1 sản phẩm",
+    140,
+    44
+   ],
+   [
+    "Previous product image",
+    36,
+    36
+   ],
+   [
+    "Next product image",
+    36,
+    36
+   ],
+   [
+    "View image 1 of 3",
+    96,
+    72
+   ],
+   [
+    "View image 2 of 3",
+    96,
+    72
+   ],
+   [
+    "View image 3 of 3",
+    96,
+    72
+   ],
+   [
+    "Pine Green",
+    112,
+    34
+   ],
+   [
+    "Slate",
+    79,
+    34
+   ],
+   [
+    "S",
+    48,
+    34
+   ],
+   [
+    "M",
+    48,
+    34
+   ],
+   [
+    "L",
+    48,
+    34
+   ],
+   [
+    "Decrease quantity",
+    36,
+    36
+   ],
+   [
+    "Increase quantity",
+    36,
+    36
+   ],
+   [
+    "Add to Bag · ₫18,490,000",
+    291,
+    44
+   ],
+   [
+    "Technical Specs",
+    148,
+    23
+   ],
+   [
+    "Fit & Sizing Guide",
+    176,
+    23
+   ]
+  ]
+ },
+ "10-add": {
+  "width": 1366,
+  "controls": [
+   [
+    "Đến nội dung chính",
+    32,
+    24
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    50,
+    44
+   ],
+   [
+    "Phụ kiện",
+    58,
+    44
+   ],
+   [
+    "Khuyến mãi",
+    81,
+    44
+   ],
+   [
+    "Giỏ hàng",
+    62,
+    44
+   ],
+   [
+    "Tài khoản",
+    108,
+    44
+   ],
+   [
+    "Xem nhanh giỏ hàng, 1 sản phẩm",
+    140,
+    44
+   ],
+   [
+    "Previous product image",
+    36,
+    36
+   ],
+   [
+    "Next product image",
+    36,
+    36
+   ],
+   [
+    "View image 1 of 3",
+    96,
+    72
+   ],
+   [
+    "View image 2 of 3",
+    96,
+    72
+   ],
+   [
+    "View image 3 of 3",
+    96,
+    72
+   ],
+   [
+    "Pine Green",
+    112,
+    34
+   ],
+   [
+    "Slate",
+    79,
+    34
+   ],
+   [
+    "S",
+    48,
+    34
+   ],
+   [
+    "M",
+    48,
+    34
+   ],
+   [
+    "L",
+    48,
+    34
+   ],
+   [
+    "Decrease quantity",
+    36,
+    36
+   ],
+   [
+    "Increase quantity",
+    36,
+    36
+   ],
+   [
+    "Add to Bag · ₫18,990,000",
+    291,
+    44
+   ],
+   [
+    "Technical Specs",
+    148,
+    23
+   ],
+   [
+    "Fit & Sizing Guide",
+    176,
+    23
+   ]
+  ]
+ },
+ "11-added": {
+  "width": 1366,
+  "controls": [
+   [
+    "Đến nội dung chính",
+    32,
+    24
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    50,
+    44
+   ],
+   [
+    "Phụ kiện",
+    58,
+    44
+   ],
+   [
+    "Khuyến mãi",
+    81,
+    44
+   ],
+   [
+    "Giỏ hàng",
+    62,
+    44
+   ],
+   [
+    "Tài khoản",
+    108,
+    44
+   ],
+   [
+    "Xem nhanh giỏ hàng, 1 sản phẩm",
+    140,
+    44
+   ],
+   [
+    "Previous product image",
+    36,
+    36
+   ],
+   [
+    "Next product image",
+    36,
+    36
+   ],
+   [
+    "View image 1 of 3",
+    96,
+    72
+   ],
+   [
+    "View image 2 of 3",
+    96,
+    72
+   ],
+   [
+    "View image 3 of 3",
+    96,
+    72
+   ],
+   [
+    "Pine Green",
+    112,
+    34
+   ],
+   [
+    "Slate",
+    79,
+    34
+   ],
+   [
+    "S",
+    48,
+    34
+   ],
+   [
+    "M",
+    48,
+    34
+   ],
+   [
+    "L",
+    48,
+    34
+   ],
+   [
+    "Decrease quantity",
+    36,
+    36
+   ],
+   [
+    "Increase quantity",
+    36,
+    36
+   ],
+   [
+    "Added to Bag",
+    291,
+    44
+   ],
+   [
+    "View Bag",
+    75,
+    16
+   ],
+   [
+    "Technical Specs",
+    148,
+    23
+   ],
+   [
+    "Fit & Sizing Guide",
+    176,
+    23
+   ]
+  ]
+ },
+ "12-address": {
+  "width": 1366,
+  "controls": [
+   [
+    "Đến nội dung chính",
+    32,
+    24
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    50,
+    44
+   ],
+   [
+    "Phụ kiện",
+    58,
+    44
+   ],
+   [
+    "Khuyến mãi",
+    81,
+    44
+   ],
+   [
+    "Giỏ hàng",
+    62,
+    44
+   ],
+   [
+    "Tài khoản",
+    108,
+    44
+   ],
+   [
+    "Xem nhanh giỏ hàng, 1 sản phẩm",
+    140,
+    44
+   ],
+   [
+    "Back to cart",
+    99,
+    20
+   ],
+   [
+    "address",
+    16,
+    16
+   ],
+   [
+    "name",
+    313,
+    46
+   ],
+   [
+    "phone",
+    313,
+    46
+   ],
+   [
+    "line1",
+    642,
+    46
+   ],
+   [
+    "city",
+    313,
+    46
+   ],
+   [
+    "postalCode",
+    313,
+    46
+   ],
+   [
+    "delivery",
+    16,
+    16
+   ],
+   [
+    "Edit cart",
+    53,
+    20
+   ],
+   [
+    "Continue to payment",
+    350,
+    48
+   ]
+  ]
+ },
+ "13-validation": {
+  "width": 1366,
+  "controls": [
+   [
+    "Đến nội dung chính",
+    32,
+    24
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    50,
+    44
+   ],
+   [
+    "Phụ kiện",
+    58,
+    44
+   ],
+   [
+    "Khuyến mãi",
+    81,
+    44
+   ],
+   [
+    "Giỏ hàng",
+    62,
+    44
+   ],
+   [
+    "Tài khoản",
+    108,
+    44
+   ],
+   [
+    "Xem nhanh giỏ hàng, 1 sản phẩm",
+    140,
+    44
+   ],
+   [
+    "Back to cart",
+    99,
+    20
+   ],
+   [
+    "address",
+    16,
+    16
+   ],
+   [
+    "name",
+    313,
+    46
+   ],
+   [
+    "phone",
+    313,
+    46
+   ],
+   [
+    "line1",
+    642,
+    46
+   ],
+   [
+    "city",
+    313,
+    46
+   ],
+   [
+    "postalCode",
+    313,
+    46
+   ],
+   [
+    "delivery",
+    16,
+    16
+   ],
+   [
+    "delivery",
+    16,
+    16
+   ],
+   [
+    "Edit cart",
+    53,
+    20
+   ],
+   [
+    "Continue to payment",
+    350,
+    48
+   ]
+  ]
+ },
+ "14-checkout": {
+  "width": 1366,
+  "controls": [
+   [
+    "Đến nội dung chính",
+    32,
+    24
+   ],
+   [
+    "CycleGo",
+    133,
+    36
+   ],
+   [
+    "Xe đạp",
+    50,
+    44
+   ],
+   [
+    "Phụ kiện",
+    58,
+    44
+   ],
+   [
+    "Khuyến mãi",
+    81,
+    44
+   ],
+   [
+    "Giỏ hàng",
+    62,
+    44
+   ],
+   [
+    "Tài khoản",
+    108,
+    44
+   ],
+   [
+    "Xem nhanh giỏ hàng, 1 sản phẩm",
+    140,
+    44
+   ],
+   [
+    "address",
+    16,
+    16
+   ],
+   [
+    "name",
+    313,
+    46
+   ],
+   [
+    "phone",
+    313,
+    46
+   ],
+   [
+    "line1",
+    642,
+    46
+   ],
+   [
+    "city",
+    313,
+    46
+   ],
+   [
+    "postalCode",
+    313,
+    46
+   ],
+   [
+    "delivery",
+    16,
+    16
+   ],
+   [
+    "delivery",
+    16,
+    16
+   ],
+   [
+    "Edit cart",
+    53,
+    20
+   ],
+   [
+    "Continue to payment",
+    350,
+    48
+   ]
+  ]
+ }
+}

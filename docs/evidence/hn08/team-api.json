@@ -1,0 +1,16 @@
+{
+  "time": "2026-12-24T16:13:18.1099020+07:00",
+  "url": "https://api.cyclego.vndtech.vn/api/v1/products?page_size=1",
+  "status": 200,
+  "body": {
+    "success": true,
+    "message": "Success",
+    "data": {
+      "items": [],
+      "page": 1,
+      "page_size": 1,
+      "total": 0
+    },
+    "errors": null
+  }
+}

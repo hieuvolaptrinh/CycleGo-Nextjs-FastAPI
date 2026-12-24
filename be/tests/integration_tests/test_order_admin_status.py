@@ -50,7 +50,7 @@ def order_admin_seed(client, mail_outbox):
             order_code="CG-20122026-ADMIN1",
             checkout_key="admin-status-order",
             checkout_fingerprint="admin-status-fingerprint",
-            status="paid",
+            status="PAID",
             recipient_name="Nguyen Van A",
             recipient_phone="0900000000",
             shipping_address_text="1 Nguyen Hue, Quan 1, Ho Chi Minh City",
@@ -83,11 +83,15 @@ def status_url(order_code: str) -> str:
 
 def test_admin_can_progress_paid_order_and_audits_each_transition(client, order_admin_seed):
     seed = order_admin_seed
-    for expected in ("processing", "shipping", "completed"):
+    for requested, expected in (
+        ("processing", "PROCESSING"),
+        ("shipping", "SHIPPING"),
+        ("completed", "COMPLETED"),
+    ):
         response = client.patch(
             status_url(seed["order_code"]),
             headers=seed["admin_headers"],
-            json={"status": expected},
+            json={"status": requested},
         )
         assert response.status_code == 200
         assert order_data(response)["order_code"] == seed["order_code"]
@@ -103,15 +107,15 @@ def test_admin_can_progress_paid_order_and_audits_each_transition(client, order_
                 .order_by(OrderStatusHistory.id)
             )
         )
-        assert order.status == "completed"
+        assert order.status == "COMPLETED"
         assert order.completed_at is not None
         assert [
             (entry.previous_status, entry.next_status, entry.changed_by_user_id)
             for entry in history
         ] == [
-            ("paid", "processing", seed["admin_id"]),
-            ("processing", "shipping", seed["admin_id"]),
-            ("shipping", "completed", seed["admin_id"]),
+            ("PAID", "PROCESSING", seed["admin_id"]),
+            ("PROCESSING", "SHIPPING", seed["admin_id"]),
+            ("SHIPPING", "COMPLETED", seed["admin_id"]),
         ]
 
 
@@ -125,7 +129,7 @@ def test_invalid_status_jump_is_rejected_without_writing(client, order_admin_see
 
     assert response.status_code == 409
     with db.session() as session:
-        assert session.get(Order, seed["order_id"]).status == "paid"
+        assert session.get(Order, seed["order_id"]).status == "PAID"
         assert session.scalars(
             select(OrderStatusHistory).where(
                 OrderStatusHistory.order_id == seed["order_id"]
@@ -143,7 +147,7 @@ def test_customer_cannot_change_order_status(client, order_admin_seed):
 
     assert response.status_code == 403
     with db.session() as session:
-        assert session.get(Order, seed["order_id"]).status == "paid"
+        assert session.get(Order, seed["order_id"]).status == "PAID"
         assert session.scalars(
             select(OrderStatusHistory).where(
                 OrderStatusHistory.order_id == seed["order_id"]

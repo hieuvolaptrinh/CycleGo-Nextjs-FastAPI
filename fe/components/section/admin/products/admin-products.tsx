@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Bike, ChevronLeft, ChevronRight, EyeOff, Package, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Bike, Boxes, ChevronLeft, ChevronRight, EyeOff, Package, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { StoreButton, storeButtonVariants } from "@/components/storefront/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { adminApi } from "@/lib/api";
@@ -142,6 +142,7 @@ export function AdminProducts() {
                     <td className="hidden px-4 text-right font-medium tabular-nums sm:table-cell">{price(product)}</td>
                     <td className="hidden px-4 sm:table-cell"><span className={"inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-caption " + (product.is_active ? "bg-success-50 text-success-600" : "bg-bg-subtle text-fg-muted")}><span className="size-1.5 rounded-full bg-current" />{product.is_active ? "Đang bán" : "Đã ẩn"}</span></td>
                     <td className="px-2"><div className="flex justify-end">
+                      <Link href={`/admin/inventory?product_id=${product.id}`} className={storeButtonVariants({ variant: "ghost", className: "size-11 px-0" })} aria-label={"Biến thể và tồn kho " + product.name} title="Biến thể & tồn kho"><Boxes aria-hidden /></Link>
                       <StoreButton variant="ghost" className="size-11 px-0" aria-label={"Sửa " + product.name} title="Sửa" onClick={() => setEditor(product)}><Pencil aria-hidden /></StoreButton>
                       {action && <StoreButton variant="ghost" className="size-11 px-0 text-danger-600" aria-label={label + product.name} title={label.trim()} onClick={() => { setActionError(""); setTarget(product); }}>{action === "hide" ? <EyeOff aria-hidden /> : <Trash2 aria-hidden />}</StoreButton>}
                     </div></td>

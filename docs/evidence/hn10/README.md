@@ -1,0 +1,33 @@
+# HN10 · Bộ ảnh giao diện CycleGo
+
+Cao Thị Hân • 25/12/2026 • Phần giao diện cửa hàng cho báo cáo của Nguyễn Thị Vy Hậu
+
+## Nguồn và cách chụp
+
+- Bản production từ `main` tại `212c3d7`. Microsoft Edge 159, hệ số điểm ảnh 1. Desktop 1366 × 900 và mobile giả lập cảm ứng 390 × 844.
+- API nhóm `https://api.cyclego.vndtech.vn/api/v1/products?page_size=3` trả về danh sách rỗng (`total=0`). Sáu ảnh dùng FastAPI local cổng 8890, PostgreSQL riêng và dữ liệu từ `be/app/seed_shop.py`. Ảnh minh họa `fe/public/images/cyclego/trail.webp` được gắn vào sản phẩm trong cơ sở dữ liệu tạm. Các URL bên dưới chỉ hoạt động khi chạy môi trường tương ứng.
+- Từ trang chủ, cuộn đến **Xe đạp nổi bật**, chọn **Xem tất cả xe** rồi chọn **Trail X1**. Trên mobile, cuộn xuống dưới bộ lọc để thấy thẻ xe. Mỗi ảnh ghi lại phần trang đang hiển thị.
+- Trên cả hai kích thước, thẻ xe ở trang chủ và danh mục cùng trỏ đến `variant_id=1`. Trang chi tiết hiển thị màu đen, cỡ M, mã `DEMO-X1-M-BLK`, giá 4.500.000 ₫ và trạng thái còn hàng. Cả sáu màn hình đều không tràn ngang.
+
+## Chú thích dùng trong báo cáo
+
+### 01 · Trang chủ
+
+URL `http://127.0.0.1:3333/`
+
+- `HN10-01-trang-chu-1366x900.png` — Trang chủ đặt Trail X1 trong mục Xe đạp nổi bật. Liên kết “Xem tất cả xe” mở danh mục xe đạp.
+- `HN10-01-trang-chu-390x844.png` — Trên điện thoại, thẻ Trail X1 chiếm một cột dưới mục Xe đạp nổi bật. Người xem có thể mở toàn bộ danh mục ngay cạnh tiêu đề.
+
+### 02 · Danh mục xe đạp
+
+URL `http://127.0.0.1:3333/products?type=bike`
+
+- `HN10-02-danh-muc-1366x900.png` — Danh mục hiển thị bộ lọc bên trái và thẻ Trail X1 bên phải với giá từ 4.500.000 ₫.
+- `HN10-02-danh-muc-390x844.png` — Danh mục trên điện thoại xếp kết quả bên dưới bộ lọc. Thẻ Trail X1 hiển thị ảnh, giá khởi điểm và tình trạng còn hàng.
+
+### 03 · Chi tiết sản phẩm
+
+URL `http://127.0.0.1:3333/products/demo-trail-x1?variant_id=1`
+
+- `HN10-03-chi-tiet-1366x900.png` — Trang chi tiết xác nhận Trail X1 màu đen, cỡ M còn hàng với giá 4.500.000 ₫.
+- `HN10-03-chi-tiet-390x844.png` — Trang chi tiết trên điện thoại xếp ảnh xe, giá, màu, cỡ khung và mã DEMO-X1-M-BLK theo chiều dọc.

@@ -110,9 +110,8 @@ function StorefrontFooter() {
             <FooterLinks links={helpLinks} label="Liên kết trợ giúp" />
           </div>
         </div>
-        <div className="flex items-center justify-between gap-3 border-t border-emerald-100 py-5 text-xs text-slate-200">
+        <div className="border-t border-emerald-100 py-5 text-xs text-slate-200">
           <p>© CycleGo</p>
-          <Link href="/admin" className="hover:text-emerald-800 hover:underline">Trang quản trị</Link>
         </div>
       </div>
     </footer>

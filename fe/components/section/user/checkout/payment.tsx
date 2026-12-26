@@ -52,7 +52,7 @@ export function CheckoutPayment({ code, cancelled = false }: { code: string; can
   if (status === "loading") return <CheckoutLoading />;
   return <CheckoutGate ready signedIn={status !== "unauthenticated"}
     next={`/checkout/payment?order_code=${encodeURIComponent(code)}`}>
-    <section className={`${styles.card} mx-auto max-w-2xl space-y-4 p-6`}>
+    <section className={`${styles.card} mx-auto flex max-w-2xl flex-col items-start gap-4 p-6`}>
       {!order ? <>
         <p role="alert">{error}</p>
         <button type="button" onClick={() => void refresh()} className={styles.secondary}>Thử lại</button>

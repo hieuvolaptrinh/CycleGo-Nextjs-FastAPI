@@ -60,13 +60,15 @@ export function CheckoutLoading() {
   return <p className={`${styles.card} ${styles.muted} p-6 text-sm`} role="status">Đang tải thông tin đặt hàng…</p>;
 }
 
-export function CheckoutGate({ ready, signedIn, children }: { ready: boolean; signedIn: boolean; children: ReactNode }) {
+export function CheckoutGate({ ready, signedIn, children, next = "/checkout" }: {
+  ready: boolean; signedIn: boolean; children: ReactNode; next?: string;
+}) {
   if (!ready) return <CheckoutLoading />;
   if (signedIn) return children;
 
   return (
     <CheckoutMessage icon={<LockKeyhole aria-hidden="true" />} title="Đăng nhập để tiếp tục" description="Đăng nhập để dùng địa chỉ đã lưu và xem đơn hàng của bạn.">
-      <Link className={styles.primary} href="/sign-in?next=/checkout">Đăng nhập</Link>
+      <Link className={styles.primary} href={`/sign-in?next=${encodeURIComponent(next)}`}>Đăng nhập</Link>
     </CheckoutMessage>
   );
 }

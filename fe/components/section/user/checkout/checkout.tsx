@@ -4,12 +4,14 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShoppingBag } from "lucide-react";
-import { getAccessToken } from "@/lib/auth-session";
 import { addressLabel, customerMessage } from "@/lib/storefront/display-text";
+import { getAccessToken, isCurrentSession } from "@/lib/auth-session";
 import { ApiRequestError } from "@/lib/api/client";
-import { createCheckoutOrder, getCheckoutQuote, type DeliveryMethod, type CheckoutQuote } from "@/lib/api/orders";
+import { createCheckoutOrder, getCheckoutQuote, getOrder, type DeliveryMethod, type CheckoutQuote } from "@/lib/api/orders";
 import { persistAddress } from "@/lib/api/profile";
 import { readStockConflicts, type StockConflict } from "@/lib/checkout-stock";
+import { prepareCheckoutAttempt, rememberCheckoutOrder, clearCheckoutAttempt, readExistingOrderCode } from "@/lib/checkout-attempt";
+import { checkoutPaymentState } from "@/lib/checkout-payment-state";
 import { formatPrice } from "@/lib/storefront/catalog";
 import { clearSession, useShop, type Address } from "@/lib/storefront/store";
 import { AddressEditor } from "@/components/section/user/account/addresses";
@@ -53,13 +55,18 @@ function CheckoutForm() {
     context: string; quote: CheckoutQuote | null; error: string;
   } | null>(null);
   const busy = useRef(false);
-  const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const address = state.addresses.find((item) => item.id === addressChoice) ??
     state.addresses.find((item) => item.isDefault) ?? state.addresses[0];
   const addressId = address ? Number(address.id) : null;
   const hasItems = cart.items.length > 0;
   const quoteContext = JSON.stringify([state.userId, address, deliveryMethod, quoteAttempt,
-    cart.items.map((item) => [item.variant_id, item.quantity, item.unit_price_minor])]);
+    cart.items.map((item) => [item.variant_id, item.quantity, item.unit_price_minor,
+      item.sku, item.product_name, item.size, item.color])]);
   const quote = quoteState?.context === quoteContext ? quoteState.quote : null;
   const quoteError = quoteState?.context === quoteContext ? quoteState.error : "";
 
@@ -71,10 +78,20 @@ function CheckoutForm() {
     async function load() {
       try {
         const result = await pendingQuote;
-        if (controller.signal.aborted || getAccessToken() !== token) return;
+        if (controller.signal.aborted || !isCurrentSession(token)) return;
+        const contents = (items: CheckoutQuote["items"]) => JSON.stringify(items.map((item) => ({
+          variant_id: item.variant_id, quantity: item.quantity, sku: item.sku,
+          product_name: item.product_name, size: item.size, color: item.color,
+        })).sort((a, b) => a.variant_id - b.variant_id));
+        if (contents(result.items) !== contents(cart.items)) {
+          setQuoteState({ context: quoteContext, quote: null,
+            error: "Giỏ hàng đã thay đổi. Kiểm tra lại các sản phẩm trước khi xác nhận." });
+          void refresh();
+          return;
+        }
         setQuoteState({ context: quoteContext, quote: result, error: "" });
       } catch (error) {
-        if (controller.signal.aborted || getAccessToken() !== token) return;
+        if (controller.signal.aborted || !isCurrentSession(token)) return;
         if (error instanceof ApiRequestError && error.status === 401) {
           clearSession();
           return;
@@ -88,7 +105,7 @@ function CheckoutForm() {
     }
     void load();
     return () => controller.abort();
-  }, [addressId, deliveryMethod, quoteContext, hasItems]);
+  }, [addressId, deliveryMethod, quoteContext, hasItems, cart.items, refresh]);
 
   useEffect(() => {
     const onReturn = () => {
@@ -106,7 +123,7 @@ function CheckoutForm() {
     const token = getAccessToken();
     if (!token) throw new Error("Đăng nhập lại để lưu địa chỉ.");
     const saved = await persistAddress(newAddress, token);
-    if (getAccessToken() !== token) return;
+    if (!isCurrentSession(token)) return;
     await refreshAccount(true);
     setAddressChoice(saved.id);
     setAddingAddress(false);
@@ -114,29 +131,49 @@ function CheckoutForm() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy.current || editing || addingAddress || mutationItemId !== null || !address || !quote || !cart.items.length) return;
+    if (busy.current || editing || addingAddress || mutationItemId !== null || status !== "ready" ||
+        state.userId === null || !address || !quote || !cart.items.length) return;
     const token = getAccessToken();
     if (!token) {
       router.push("/sign-in?next=/checkout");
       return;
     }
-    const fingerprint = JSON.stringify([token, address.id, deliveryMethod, cart.items.map((item) => [item.variant_id, item.quantity])]);
-    if (attempt.current?.fingerprint !== fingerprint) {
-      attempt.current = { fingerprint, key: crypto.randomUUID() };
-    }
     busy.current = true;
     setSubmitting(true);
     setOrderError("");
     setConflicts([]);
+    let attempt: ReturnType<typeof prepareCheckoutAttempt> | undefined;
     try {
-      const order = await createCheckoutOrder(token, attempt.current.key, Number(address.id),
-        deliveryMethod, quote.shipping_fee_minor, quote.total_minor);
-      if (getAccessToken() !== token) return;
-      router.push(`/account/orders/${encodeURIComponent(order.order_code)}`);
+      const context = JSON.stringify([address.id, address.name, address.phone, address.line1,
+        address.city, address.postalCode, deliveryMethod,
+        cart.items.map((item) => [item.variant_id, item.quantity]).sort((a, b) => a[0] - b[0])]);
+      attempt = prepareCheckoutAttempt(state.userId, context, crypto.randomUUID());
+      if (attempt.orderCode) {
+        const existing = await getOrder(token, attempt.orderCode);
+        if (!mounted.current || !isCurrentSession(token)) return;
+        if (["paid", "cancelled", "expired"].includes(checkoutPaymentState(existing))) {
+          clearCheckoutAttempt(attempt.orderCode);
+          attempt = prepareCheckoutAttempt(state.userId, context, crypto.randomUUID());
+        } else {
+          router.push(`/checkout/payment?order_code=${encodeURIComponent(attempt.orderCode)}`);
+          return;
+        }
+      }
+      const order = await createCheckoutOrder(token, attempt.key, Number(address.id),
+        deliveryMethod, quote.shipping_fee_minor, quote.total_minor, quote.quote_fingerprint);
+      if (!isCurrentSession(token)) return;
+      rememberCheckoutOrder(attempt, order.order_code);
+      if (mounted.current) router.push(`/checkout/payment?order_code=${encodeURIComponent(order.order_code)}`);
     } catch (requestError) {
-      if (getAccessToken() !== token) return;
+      if (!mounted.current || !isCurrentSession(token)) return;
       if (requestError instanceof ApiRequestError && requestError.status === 401) {
         router.push("/sign-in?next=/checkout");
+        return;
+      }
+      const existingCode = requestError instanceof ApiRequestError ? readExistingOrderCode(requestError.errors) : null;
+      if (existingCode && attempt) {
+        rememberCheckoutOrder(attempt, existingCode);
+        router.push(`/checkout/payment?order_code=${encodeURIComponent(existingCode)}`);
         return;
       }
       if (requestError instanceof ApiRequestError && ["shipping_quote_changed", "checkout_quote_changed"].includes(requestError.message)) {
@@ -185,7 +222,7 @@ function CheckoutForm() {
     </CheckoutMessage>;
   }
 
-  const disabled = submitting || editing || mutationItemId !== null;
+  const disabled = submitting || editing || mutationItemId !== null || status !== "ready";
   return (
     <>
     {addingAddress && <section className={`${styles.card} mb-5 p-5`} aria-label="Địa chỉ mới">
@@ -204,8 +241,9 @@ function CheckoutForm() {
             (entry.requested === null || entry.requested === item.quantity));
           const quotedItem = quote?.items.find((entry) => entry.variant_id === item.variant_id);
           return <article key={item.id} className="space-y-2 border-b border-zinc-100 py-4">
-            <h3 className="font-semibold">{item.product_name}</h3>
-            <p>{[item.sku, item.size, item.color].filter(Boolean).join(" · ")}</p>
+            <h3 className="font-semibold">{quotedItem?.product_name ?? item.product_name}</h3>
+            <p>{quotedItem ? [quotedItem.sku, quotedItem.size, quotedItem.color].filter(Boolean).join(" · ")
+              : [item.sku, item.size, item.color].filter(Boolean).join(" · ")}</p>
             <p>{item.quantity} × {formatPrice(quotedItem?.unit_price_minor ?? item.unit_price_minor)} = {formatPrice(quotedItem?.line_subtotal_minor ?? item.line_subtotal_minor)}</p>
             {conflict && <div role="alert" className={`${styles.error} space-y-2`}>
               <p>{conflict.available === null ? "Phiên bản này đã ngừng bán hoặc không còn tồn tại."

@@ -5,6 +5,7 @@ Run with --noconftest; this fixture never drops application tables.
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 from threading import Barrier
 from uuid import uuid4
 
@@ -16,6 +17,7 @@ from sqlalchemy.schema import CreateSchema, DropSchema
 from sqlmodel import SQLModel
 
 from app.core.config import configs
+from app.core.security import create_access_token
 from app.main import app_creator
 from app.model.auth_session import AuthSession
 from app.model.email_code import EmailCode
@@ -65,6 +67,52 @@ def account_api(monkeypatch):
         with engine.begin() as conn:
             conn.execute(DropSchema(schema, cascade=True, if_exists=True))
         engine.dispose()
+
+
+def test_change_password_keeps_current_session_and_revokes_other_sessions(account_api):
+    client, ((current, _), (other_account, _)), _sessions = account_api
+    path = "/api/v1/user/me/password"
+    sign_in = "/api/v1/auth/sign-in"
+    old_credentials = {"email": "an@example.com", "password": "sample-password"}
+    other_session = client.post(sign_in, json=old_credentials).json()["data"]["access_token"]
+    other = {"Authorization": f"Bearer {other_session}"}
+    assert client.post(path, json={"current_password": "sample-password", "new_password": "replacement-2026"}).status_code == 401
+    assert client.post(path, headers=current, json={"current_password": "wrong-password", "new_password": "replacement-2026"}).status_code == 400
+    for weak in ("short", "é" * 37):
+        assert client.post(path, headers=current, json={"current_password": "sample-password", "new_password": weak}).status_code == 422
+    assert client.get("/api/v1/user/me", headers=other).status_code == 200
+
+    response = client.post(path, headers=current, json={"current_password": "sample-password", "new_password": "replacement-2026"})
+    assert response.status_code == 204, response.text
+    assert not response.content
+    assert client.get("/api/v1/user/me", headers=current).status_code == 200
+    assert client.get("/api/v1/user/me", headers=other).status_code == 403
+    assert client.get("/api/v1/user/me", headers=other_account).status_code == 200
+    assert client.post(sign_in, json=old_credentials).status_code == 403
+    assert client.post(sign_in, json={**old_credentials, "password": "replacement-2026"}).status_code == 200
+
+
+@pytest.mark.parametrize("provider", ["google", "facebook"])
+def test_social_account_keeps_its_existing_login_method(account_api, provider):
+    client, _accounts, sessions = account_api
+    sid = uuid4().hex
+    with sessions.begin() as session:
+        user = User(auth_provider=provider, provider_subject=f"test-{provider}")
+        session.add(user)
+        session.flush()
+        user_id = user.id
+        deadline = datetime.utcnow() + timedelta(minutes=5)
+        session.add(AuthSession(id=sid, user_id=user_id, expires_at=deadline, idle_expires_at=deadline,
+                                role=user.role, remembered=False, refresh_hash="unused"))
+    token, _ = create_access_token({"id": user_id, "sid": sid, "email": None, "purpose": "access"}, timedelta(minutes=5))
+    headers = {"Authorization": f"Bearer {token}"}
+    profile = client.get("/api/v1/auth/me", headers=headers).json()["data"]
+    assert profile["auth_provider"] == provider
+    assert "provider_subject" not in profile and "password" not in profile
+    assert client.post("/api/v1/user/me/password", headers=headers, json={
+        "current_password": "sample-password", "new_password": "replacement-2026",
+    }).status_code == 400
+    assert client.get("/api/v1/user/me", headers=headers).status_code == 200
 
 
 def test_profile_addresses_checkout_and_two_accounts(account_api):

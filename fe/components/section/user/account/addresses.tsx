@@ -1,7 +1,8 @@
 "use client";
+import { addressLabel, customerMessage } from "@/lib/storefront/display-text";
+
 
 import { useState, type FormEvent } from "react";
-import { addressLabel, customerMessage } from "@/lib/storefront/display-text";
 import { MapPin, Plus } from "lucide-react";
 import { useShop, type Address } from "@/lib/storefront/store";
 import { Field, fieldValue, primaryAction, secondaryAction, textAction } from "../auth/form-ui";
@@ -29,7 +30,7 @@ export function AddressesPanel() {
       setRemoving(null);
       setMessage(success);
     } catch (error) {
-      setMessage(customerMessage(error, "Chưa cập nhật được địa chỉ."));
+      setMessage(customerMessage(error, "Không thể cập nhật địa chỉ. Vui lòng thử lại."));
     } finally { setBusy(false); }
   }
 
@@ -40,11 +41,11 @@ export function AddressesPanel() {
   }
 
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-8">
+    <section className="rounded-2xl border border-navy-100 bg-white p-5 shadow-sm sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight text-emerald-950">Địa chỉ giao hàng</h2>
-          <p className="mt-2 text-sm leading-6 text-zinc-600">Lưu địa chỉ nhận hàng và chọn địa chỉ mặc định khi đặt hàng.</p>
+          <h2 className="text-2xl font-semibold tracking-tight text-navy-900">Sổ địa chỉ</h2>
+          <p className="mt-2 text-sm leading-6 text-zinc-600">Lưu địa chỉ nhận hàng và chọn địa chỉ mặc định khi thanh toán.</p>
         </div>
         {editor !== "new" && (
           <button type="button" className={primaryAction} onClick={() => openEditor("new")}>
@@ -68,8 +69,8 @@ export function AddressesPanel() {
       {!addresses.length && editor !== "new" && (
         <div className="mt-6 rounded-2xl border border-dashed border-emerald-200 bg-emerald-50/50 p-7 text-center">
           <MapPin aria-hidden="true" className="mx-auto mb-3 size-6 text-emerald-800" />
-          <h3 className="font-semibold text-emerald-950">Chưa có địa chỉ đã lưu</h3>
-          <p className="mt-2 text-sm text-zinc-600">Thêm địa chỉ nhận hàng đầu tiên để dùng khi đặt hàng.</p>
+          <h3 className="font-semibold text-emerald-950">Bạn chưa có địa chỉ nào</h3>
+          <p className="mt-2 text-sm text-zinc-600">Thêm địa chỉ nhận hàng đầu tiên để thanh toán nhanh hơn.</p>
         </div>
       )}
 
@@ -80,7 +81,7 @@ export function AddressesPanel() {
               {editor === address.id ? (
                 <AddressEditor address={address} onSave={save} onCancel={() => setEditor(null)} />
               ) : (
-                <article className="flex h-full min-w-0 flex-col rounded-2xl border border-zinc-200 px-4 py-5 sm:px-5">
+                <article className="flex h-full min-w-0 flex-col rounded-2xl border border-navy-100 bg-slate-50/60 px-4 py-5 sm:px-5">
                   <div className="mb-3 flex flex-wrap items-center gap-2">
                     <MapPin aria-hidden="true" className="size-4 shrink-0 text-emerald-800" />
                     <h3 className="font-semibold break-words text-zinc-900">{addressLabel(address.label)}</h3>
@@ -90,7 +91,7 @@ export function AddressesPanel() {
                   <div className="mt-auto pt-4">
                     {removing === address.id ? (
                       <div className="space-y-2">
-                        <p className="text-sm font-medium text-zinc-800">Xóa địa chỉ này?</p>
+                        <p className="text-sm font-medium text-zinc-800">Bạn muốn xóa địa chỉ này?</p>
                         <div className="flex flex-wrap gap-x-4 gap-y-2">
                           <button type="button" className="rounded-sm text-sm font-semibold text-red-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700" disabled={busy} onClick={() => void changeAddress(() => removeAddress(address.id), "Đã xóa địa chỉ.")}>Xóa địa chỉ</button>
                           <button type="button" className={textAction} onClick={() => setRemoving(null)}>Hủy</button>
@@ -98,8 +99,8 @@ export function AddressesPanel() {
                       </div>
                     ) : (
                       <div className="flex flex-wrap gap-x-4 gap-y-2">
-                        <button type="button" className={textAction} onClick={() => openEditor(address.id)} aria-label={`Sửa địa chỉ ${addressLabel(address.label)}`}>Sửa</button>
-                        <button type="button" className={textAction} onClick={() => setRemoving(address.id)} aria-label={`Xóa địa chỉ ${addressLabel(address.label)}`}>Xóa</button>
+                        <button type="button" className={textAction} onClick={() => openEditor(address.id)} aria-label={`Chỉnh sửa ${addressLabel(address.label)}`}>Chỉnh sửa</button>
+                        <button type="button" className={textAction} onClick={() => setRemoving(address.id)} aria-label={`Xóa ${addressLabel(address.label)}`}>Xóa</button>
                         {!address.isDefault && (
                           <button type="button" className={textAction} aria-label={`Đặt ${addressLabel(address.label)} làm địa chỉ mặc định`} disabled={busy} onClick={() => void changeAddress(() => setDefaultAddress(address.id), "Đã cập nhật địa chỉ mặc định.")}>Đặt làm mặc định</button>
                         )}
@@ -142,7 +143,12 @@ export function AddressEditor({ address, onSave, onCancel }: { address: Address;
     const city = fieldValue(form, "city");
 
     if (!label || !name || !phone || !line1 || !city) {
-      setError("Vui lòng điền đủ các trường bắt buộc.");
+      setError("Vui lòng điền đầy đủ các trường bắt buộc.");
+      return;
+    }
+    if (!event.currentTarget.checkValidity()) {
+      setError("Vui lòng kiểm tra số điện thoại, địa chỉ và tỉnh/thành phố.");
+      event.currentTarget.querySelector<HTMLInputElement>("input:invalid")?.focus();
       return;
     }
 
@@ -160,18 +166,18 @@ export function AddressEditor({ address, onSave, onCancel }: { address: Address;
         isDefault: address.isDefault || form.has("isDefault"),
       });
     } catch (error) {
-      setError(customerMessage(error, "Chưa lưu được địa chỉ."));
+      setError(customerMessage(error, "Không thể lưu địa chỉ. Vui lòng kiểm tra thông tin và thử lại."));
     } finally { setSaving(false); }
   }
 
   return (
-    <form className="space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 sm:p-5" onSubmit={submit}>
-      <h3 className="text-lg font-semibold text-emerald-950">{address.id ? "Sửa địa chỉ" : "Địa chỉ mới"}</h3>
+    <form className="space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 sm:p-5" onSubmit={submit} noValidate>
+      <h3 className="text-lg font-semibold text-emerald-950">{address.id ? "Chỉnh sửa địa chỉ" : "Địa chỉ mới"}</h3>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Tên gợi nhớ" name="label" defaultValue={address.label} placeholder="Nhà riêng, cơ quan…" maxLength={60} required />
+        <Field label="Tên gợi nhớ" name="label" defaultValue={address.label} placeholder="Nhà riêng, công ty…" maxLength={60} required />
         <Field label="Tên người nhận" name="name" defaultValue={address.name} autoComplete="shipping name" maxLength={100} required />
         <Field label="Số điện thoại" name="phone" type="tel" defaultValue={address.phone} autoComplete="shipping tel" maxLength={32} pattern="[+0-9 .\(\)\-]{8,32}" required />
-        <Field label="Địa chỉ cụ thể" name="line1" defaultValue={address.line1} autoComplete="shipping address-line1" minLength={5} maxLength={180} required />
+        <Field label="Số nhà, tên đường" name="line1" defaultValue={address.line1} autoComplete="shipping address-line1" minLength={5} maxLength={180} required />
         <Field label="Tỉnh/thành phố" name="city" defaultValue={address.city} autoComplete="shipping address-level2" minLength={2} maxLength={100} required />
         <Field label="Mã bưu chính (không bắt buộc)" name="postalCode" defaultValue={address.postalCode} autoComplete="shipping postal-code" maxLength={20} />
       </div>

@@ -19,9 +19,11 @@ Open `http://localhost:3333/RAG` to ingest text or JSON and ask questions. That 
 
 Start [FastAPI](../be/README.md) with the auth migrations and a signing key. Set `NEXT_PUBLIC_API_URL` before starting or building Next.js if FastAPI runs elsewhere. Use the FastAPI origin without `/api/v1`. The local default is `http://127.0.0.1:8888`.
 
+Set server-side `AUTH_APP_ORIGIN` to the public frontend origin, such as `https://<web-host>`, if a reverse proxy rewrites the origin seen by Next.js. When unset, the session route checks against the origin of the incoming request URL. Use HTTPS outside local development and route `/api/session/*` to Next.js. Login and refresh use that same-origin route and a scoped HttpOnly cookie. The browser keeps access JWTs in memory and removes the old JWT from local storage on startup.
+
 Customers and admins use the same form at `/sign-in`. The legacy `/admin/sign-in` link redirects there and preserves the requested admin page. Signing out clears the shared login and requests revocation through FastAPI. The admin guard reads the current role from `/api/v1/auth/me` on entry, navigation, tab focus and account changes. Only a verified `admin` sees the menu. The dashboard and management screens still show demo data.
 
-For admin requests, import `adminApi` from `@/lib/api`. For example, `adminApi.get("/promotions?page=1")` calls `/api/v1/admin/promotions?page=1` through the same client as the cart. A 401 clears the matching session. A 403 reports a permission error and keeps the login. Every FastAPI admin endpoint must enforce the role independently.
+For admin requests, import `adminApi` from `@/lib/api`. For example, `adminApi.get("/promotions?page=1")` calls `/api/v1/admin/promotions?page=1` through the same client as the cart. The shared client refreshes an expired access token when the session is still valid, clears a revoked session and preserves login on a permission denial. Every FastAPI admin endpoint must enforce the role independently.
 
 ## Checks
 
@@ -56,6 +58,10 @@ docker compose up -d --build
 
 FastAPI is exposed on 127.0.0.1:8888, matching the frontend default NEXT_PUBLIC_API_URL. PostgreSQL data volumes are preserved. No local/override Compose file is required. The proxy network configured in the main Compose file must exist.
 
+
+## Checkout và thanh toán Stripe test
+
+Checkout lưu khóa thử lại theo tài khoản và nội dung giỏ trong sessionStorage trước khi tạo đơn. Sau khi có mã đơn, `/checkout/payment?order_code=...` mở phiên Stripe test qua backend; reload hoặc lỗi mạng tiếp tục trên cùng đơn. Trang `/checkout/result/[code]` đọc trạng thái thật từ backend, tự tải lại tối đa 15 lần cách nhau 2 giây và có nút cập nhật thủ công. Quay lại từ Stripe bằng URL hủy không tự hủy đơn hoặc nhả hàng. Cấu hình các URL trả về có `{order_code}` theo hướng dẫn backend khi triển khai.
 
 ## Email verification and forgotten passwords
 

@@ -6,6 +6,7 @@ from fastapi import UploadFile
 from app.core.config import configs
 from app.core.exceptions_handler import AppError, AuthError, DuplicatedError
 from app.core.security import create_access_token, get_password_hash, verify_password
+from app.core.session_policy import digest, new_refresh_token, next_refresh_token, refresh_session_id
 from app.model.user import User
 from app.repository.user_repository import UserRepository
 from app.schema.auth_schema import SignIn, SignUp, UpdateUser
@@ -15,6 +16,7 @@ from app.services.storage_service import StorageService
 def to_user_response(user: User) -> dict:
     return {
         "role": user.role,
+        "auth_provider": user.auth_provider,
         "full_name": user.full_name,
         "id": user.id,
         "created_at": user.created_at,
@@ -53,24 +55,52 @@ class AuthService:
         ):
             raise AuthError(detail="Incorrect email or password")
 
-        return self._create_auth_response(user)
+        return self._create_auth_response(user, sign_in_info.remember_me)
 
-    def _create_auth_response(self, user: User) -> dict:
+    def _create_auth_response(self, user: User, remember_me: bool = False) -> dict:
         if user.auth_provider == "local" and user.email_verified_at is None:
             raise AuthError(detail="Email is not verified")
-        token_lifespan = timedelta(minutes=configs.ACCESS_TOKEN_EXPIRE_MINUTES)
+        if not configs.SECRET_KEY:
+            raise AppError(503, "AUTH_NOT_CONFIGURED", "Authentication is not configured")
         session_id = uuid4().hex
-        access_token, expiration = create_access_token(
-            {"id": user.id, "email": user.email, "sid": session_id},
-            token_lifespan,
+        refresh_token = new_refresh_token(session_id)
+        user, record = self.user_repository.create_session(
+            session_id, user.id, digest(refresh_token), remember_me, user.password
         )
-        self.user_repository.create_session(
-            session_id, user.id, datetime.strptime(expiration, configs.DATETIME_FORMAT), user.password
+        return self._auth_response(user, record, refresh_token)
+
+    def refresh(self, token: str, attempt: str) -> dict:
+        session_id = refresh_session_id(token)
+        if session_id is not None and configs.SECRET_KEY:
+            next_token = next_refresh_token(session_id, token, attempt)
+            result = self.user_repository.rotate_refresh(session_id, digest(token), digest(next_token), digest(attempt))
+            if result is not None:
+                user, record = result
+                return self._auth_response(user, record, next_token)
+        raise AppError(401, "SESSION_INVALID", "Session expired or revoked")
+
+    def revoke_refresh(self, token: str) -> None:
+        session_id = refresh_session_id(token)
+        if session_id is not None:
+            self.user_repository.revoke_refresh_session(session_id, digest(token))
+
+    @staticmethod
+    def _auth_response(user, record, refresh_token: str) -> dict:
+        remaining = min(record.expires_at, record.idle_expires_at) - datetime.utcnow()
+        if remaining <= timedelta(0):
+            raise AppError(401, "SESSION_INVALID", "Session expired or revoked")
+        token_lifespan = min(remaining, timedelta(minutes=configs.ACCESS_TOKEN_EXPIRE_MINUTES))
+        access_token, expiration = create_access_token(
+            {"id": user.id, "email": user.email, "sid": record.id, "purpose": "access"},
+            token_lifespan,
         )
         return {
             "access_token": access_token,
             "expiration": expiration,
             "user_info": to_user_response(user),
+            "session_id": record.id,
+            "refresh_token": refresh_token,
+            "cookie_max_age": max(0, int((record.expires_at - datetime.utcnow()).total_seconds())) if record.remembered else None,
         }
 
     def sign_up(self, user_info: SignUp, logo_file: UploadFile | None = None) -> dict:

@@ -1,16 +1,16 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { clearAccessToken, getAccessToken, saveAccessToken, subscribeToAuthChanges } from "@/lib/auth-session";
+import { clearAccessToken, ensureAccessToken, getAccessToken, getSessionId, isCurrentSession, subscribeToAuthChanges } from "@/lib/auth-session";
 import { defaultAddress, deleteAddress, listAddresses, patchProfile, persistAddress, getPendingEmailChange, resendEmailChange, verifyEmailChange } from "@/lib/api/profile";
 import { getCurrentUser, signOutWithApi, type EmailCodeDelivery } from "@/lib/api/auth";
 import { customerMessage } from "./display-text";
 import { ApiRequestError } from "@/lib/api/client";
-import type { AuthResponse } from "@/lib/types";
+import type { AuthUser } from "@/lib/types";
 import { products, type Product, type Variant } from "./catalog";
 import { getPromotionProgress } from "./promotions";
 
-export type Profile = { name: string; email: string; phone?: string };
+export type Profile = { name: string; email: string; phone?: string; authProvider?: AuthUser["auth_provider"] };
 export type ProfileSaveResult = Profile & { emailVerification?: EmailCodeDelivery };
 
 export type Address = {
@@ -113,9 +113,14 @@ function subscribe(listener: () => void) {
   if (!subscriptions.size) {
     window.addEventListener("storage", onStorage);
     window.addEventListener("focus", refreshAccountOnFocus);
-    unsubscribeAuth = subscribeToAuthChanges(() => { void refreshAccount(); });
+    unsubscribeAuth = subscribeToAuthChanges(() => {
+      if (accountSessionId && accountSessionId !== getSessionId()) {
+        update((state) => ({ ...state, profile: null, addresses: [], orders: [], pendingOrderCode: null, userId: null }));
+      }
+      void refreshAccount();
+    });
     queueMicrotask(() => {
-      if (accountToken !== getAccessToken() || getStoreSnapshot().accountStatus === "idle") void refreshAccount();
+      if (accountSessionId !== getSessionId() || getStoreSnapshot().accountStatus === "idle") void refreshAccount();
     });
   }
   subscriptions.add(listener);
@@ -185,16 +190,24 @@ function removeItem(variantId: string) {
   return setQuantity(variantId, 0);
 }
 
-let accountToken: string | null | undefined;
+let accountSessionId: string | null | undefined;
 let accountVersion = 0;
 
 function refreshAccountOnFocus() { void refreshAccount(true); }
 
 export async function refreshAccount(background = false) {
-  const token = getAccessToken();
   const version = ++accountVersion;
-  const changed = accountToken !== undefined && accountToken !== token;
-  accountToken = token;
+  let token: string | null;
+  try {
+    token = await ensureAccessToken();
+  } catch (error) {
+    if (version === accountVersion) update((state) => ({ ...state, accountStatus: "error", accountError: customerMessage(error, "Chưa tải được tài khoản.") }));
+    return;
+  }
+  if (version !== accountVersion) return;
+  const sid = getSessionId();
+  const changed = accountSessionId !== undefined && accountSessionId !== sid;
+  accountSessionId = sid;
   update((state) => ({ ...state, accountStatus: token ? (background && !changed && state.profile ? "ready" : "loading") : "ready", accountError: "",
     ...(background && !changed ? {} : { profile: null, addresses: [] }),
     ...(!token || changed ? { orders: [], pendingOrderCode: null, userId: null } : {}),
@@ -202,24 +215,20 @@ export async function refreshAccount(background = false) {
   if (!token) return;
   try {
     const [user, addresses] = await Promise.all([getCurrentUser(token), listAddresses(token)]);
-    if (version !== accountVersion || getAccessToken() !== token) return;
+    if (version !== accountVersion || !isCurrentSession(token)) return;
     update((state) => ({ ...state, accountStatus: "ready", accountError: "", userId: user.id,
-      profile: { name: user.full_name || "", email: user.email || "", phone: user.phone_number || undefined },
+      profile: accountProfile(user),
       addresses, orders: state.userId === user.id ? state.orders : [],
       pendingOrderCode: state.userId === user.id ? state.pendingOrderCode : null,
     }));
   } catch (error) {
-    if (version !== accountVersion || getAccessToken() !== token) return;
-    if (error instanceof ApiRequestError && [401, 403].includes(error.status)) {
+    if (version !== accountVersion || !isCurrentSession(token)) return;
+    if (error instanceof ApiRequestError && error.code === "SESSION_INVALID") {
       clearSession();
       return;
     }
     update((state) => ({ ...state, accountStatus: "error", accountError: customerMessage(error, "Chưa tải được tài khoản.") }));
   }
-}
-
-export function startSession({ access_token }: AuthResponse) {
-  saveAccessToken(access_token);
 }
 
 export function clearSession() {
@@ -236,7 +245,12 @@ function requireToken() {
 }
 
 function verifySession(token: string) {
-  if (getAccessToken() !== token) throw new Error("Tài khoản đã thay đổi. Vui lòng thử lại.");
+  if (!isCurrentSession(token)) throw new Error("Tài khoản đã thay đổi. Vui lòng thử lại.");
+}
+
+function accountProfile(user: AuthUser): Profile {
+  return { name: user.full_name || "", email: user.email || "", phone: user.phone_number || undefined,
+    authProvider: user.auth_provider };
 }
 
 async function updateProfile(profile: Profile) {
@@ -244,7 +258,7 @@ async function updateProfile(profile: Profile) {
   const user = await patchProfile(profile, token);
   verifySession(token);
   ++accountVersion;
-  const savedProfile = { name: user.full_name || "", email: user.email || "", phone: user.phone_number || undefined };
+  const savedProfile = accountProfile(user);
   update((state) => ({ ...state, profile: savedProfile }));
   return { ...savedProfile, emailVerification: user.email_verification };
 }
@@ -268,20 +282,19 @@ export async function confirmProfileEmailChange(email: string, code: string): Pr
   const user = await verifyEmailChange(email, code, token);
   verifySession(token);
   ++accountVersion;
-  const profile = { name: user.full_name || "", email: user.email || "", phone: user.phone_number || undefined };
+  const profile = accountProfile(user);
   update((state) => ({ ...state, profile }));
   return profile;
 }
 
 export async function signOut() {
-  const token = getAccessToken();
+  const sid = getSessionId();
   clearSession();
-  if (!token) return { revoked: true };
   try {
-    const result = await signOutWithApi(token);
+    const result = await signOutWithApi(sid);
     return { revoked: result.signed_out };
-  } catch (error) {
-    return { revoked: error instanceof ApiRequestError && [401, 403].includes(error.status) };
+  } catch {
+    return { revoked: false };
   }
 }
 

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ShoppingBag } from "lucide-react";
 import { getAccessToken } from "@/lib/auth-session";
 import { ApiRequestError } from "@/lib/api/client";
-import { createCheckoutOrder, getShippingQuote, type DeliveryMethod, type ShippingQuote } from "@/lib/api/orders";
+import { createCheckoutOrder, getCheckoutQuote, type DeliveryMethod, type CheckoutQuote } from "@/lib/api/orders";
 import { persistAddress } from "@/lib/api/profile";
 import { readStockConflicts, type StockConflict } from "@/lib/checkout-stock";
 import { formatPrice } from "@/lib/storefront/catalog";
@@ -49,7 +49,7 @@ function CheckoutForm() {
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>("standard");
   const [quoteAttempt, setQuoteAttempt] = useState(0);
   const [quoteState, setQuoteState] = useState<{
-    context: string; quote: ShippingQuote | null; error: string;
+    context: string; quote: CheckoutQuote | null; error: string;
   } | null>(null);
   const busy = useRef(false);
   const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
@@ -57,7 +57,8 @@ function CheckoutForm() {
     state.addresses.find((item) => item.isDefault) ?? state.addresses[0];
   const addressId = address ? Number(address.id) : null;
   const hasItems = cart.items.length > 0;
-  const quoteContext = JSON.stringify([state.userId, address, deliveryMethod, quoteAttempt]);
+  const quoteContext = JSON.stringify([state.userId, address, deliveryMethod, quoteAttempt,
+    cart.items.map((item) => [item.variant_id, item.quantity, item.unit_price_minor])]);
   const quote = quoteState?.context === quoteContext ? quoteState.quote : null;
   const quoteError = quoteState?.context === quoteContext ? quoteState.error : "";
 
@@ -65,7 +66,7 @@ function CheckoutForm() {
     const token = getAccessToken();
     if (!token || addressId === null || !hasItems) return;
     const controller = new AbortController();
-    const pendingQuote = getShippingQuote(token, addressId, deliveryMethod, controller.signal);
+    const pendingQuote = getCheckoutQuote(token, addressId, deliveryMethod, controller.signal);
     async function load() {
       try {
         const result = await pendingQuote;
@@ -77,16 +78,31 @@ function CheckoutForm() {
           clearSession();
           return;
         }
-        let message = error instanceof Error ? error.message : "Chưa tính được phí giao hàng.";
+        let message = error instanceof Error ? error.message : "Chưa tính được tổng tiền.";
         if (message === "shipping_address_incomplete") {
           message = "Bổ sung tỉnh/thành và thông tin nhận hàng trong địa chỉ.";
         }
         setQuoteState({ context: quoteContext, quote: null, error: message });
+        if (error instanceof ApiRequestError && error.status === 409) {
+          setConflicts(readStockConflicts(error.errors));
+        }
       }
     }
     void load();
     return () => controller.abort();
   }, [addressId, deliveryMethod, quoteContext, hasItems]);
+
+  useEffect(() => {
+    const onReturn = () => {
+      if (!document.hidden) setQuoteAttempt((current) => current + 1);
+    };
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
+  }, []);
 
   async function saveAddress(newAddress: Address) {
     const token = getAccessToken();
@@ -116,7 +132,7 @@ function CheckoutForm() {
     setConflicts([]);
     try {
       const order = await createCheckoutOrder(token, attempt.current.key, Number(address.id),
-        deliveryMethod, quote.shipping_fee_minor);
+        deliveryMethod, quote.shipping_fee_minor, quote.total_minor);
       if (getAccessToken() !== token) return;
       router.push(`/account/orders/${encodeURIComponent(order.order_code)}`);
     } catch (requestError) {
@@ -125,9 +141,9 @@ function CheckoutForm() {
         router.push("/sign-in?next=/checkout");
         return;
       }
-      if (requestError instanceof ApiRequestError && requestError.message === "shipping_quote_changed") {
+      if (requestError instanceof ApiRequestError && ["shipping_quote_changed", "checkout_quote_changed"].includes(requestError.message)) {
         setQuoteAttempt((current) => current + 1);
-        setOrderError("Phí giao đã thay đổi. Kiểm tra tổng mới rồi xác nhận lại.");
+        setOrderError("Giá, ưu đãi hoặc phí giao đã thay đổi. Kiểm tra tổng mới rồi xác nhận lại.");
         return;
       }
       const shortages = requestError instanceof ApiRequestError && requestError.status === 409
@@ -188,10 +204,11 @@ function CheckoutForm() {
         {cart.items.map((item) => {
           const conflict = conflicts.find((entry) => entry.variantId === item.variant_id &&
             (entry.requested === null || entry.requested === item.quantity));
+          const quotedItem = quote?.items.find((entry) => entry.variant_id === item.variant_id);
           return <article key={item.id} className="space-y-2 border-b border-zinc-100 py-4">
             <h3 className="font-semibold">{item.product_name}</h3>
             <p>{[item.sku, item.size, item.color].filter(Boolean).join(" · ")}</p>
-            <p>{item.quantity} × {formatPrice(item.unit_price_minor)} = {formatPrice(item.line_subtotal_minor)}</p>
+            <p>{item.quantity} × {formatPrice(quotedItem?.unit_price_minor ?? item.unit_price_minor)} = {formatPrice(quotedItem?.line_subtotal_minor ?? item.line_subtotal_minor)}</p>
             {conflict && <div role="alert" className={`${styles.error} space-y-2`}>
               <p>{conflict.available === null ? "Phiên bản này đã ngừng bán hoặc không còn tồn tại."
                 : `Bạn chọn ${conflict.requested}, hiện còn ${conflict.available} sản phẩm có thể mua.`}</p>
@@ -229,12 +246,16 @@ function CheckoutForm() {
           <label className="flex items-center gap-2"><input type="radio" name="delivery_method"
             checked={deliveryMethod === "express"} onChange={() => setDeliveryMethod("express")} />Giao nhanh</label>
         </fieldset>
-        <p className="flex justify-between gap-3 font-semibold"><span>Tạm tính sản phẩm</span><span>{formatPrice(cart.subtotal_minor)}</span></p>
+        <p className="flex justify-between gap-3 font-semibold"><span>Tiền hàng trước ưu đãi</span><span>{formatPrice(quote?.subtotal_minor ?? cart.subtotal_minor)}</span></p>
         {quote ? <>
+          {quote.discounts.map((discount) => <p key={discount.promotion_id} className="flex justify-between gap-3 text-brand-700">
+            <span>{discount.promotion_name}</span><span>−{formatPrice(discount.amount_minor)}</span>
+          </p>)}
+          {!quote.discounts.length && <p className={`${styles.muted} text-sm`}>Chưa có ưu đãi phù hợp với giỏ hàng hiện tại.</p>}
           <p className="flex justify-between gap-3"><span>Phí giao hàng</span><span>{formatPrice(quote.shipping_fee_minor)}</span></p>
-          <p className="flex justify-between gap-3 font-semibold"><span>Tổng dự kiến</span><span>{formatPrice(cart.subtotal_minor + quote.shipping_fee_minor)}</span></p>
-        </> : address && <p role="status">{quoteError || "Đang tính phí giao hàng…"}</p>}
-        {quoteError && <button type="button" className={styles.secondary} onClick={() => setQuoteAttempt((current) => current + 1)}>Thử lại phí giao</button>}
+          <p className="flex justify-between gap-3 font-semibold"><span>Tổng phải trả</span><span>{formatPrice(quote.total_minor)}</span></p>
+        </> : address && <p role="status">{quoteError || "Đang tính tổng tiền…"}</p>}
+        {quoteError && <button type="button" className={styles.secondary} onClick={() => setQuoteAttempt((current) => current + 1)}>Tính lại tổng tiền</button>}
         <button type="submit" disabled={disabled || addingAddress || !address || !quote} className={`${styles.primary} w-full`}>
           {submitting ? "Đang kiểm tra tồn kho…" : "Xác nhận và giữ hàng"}
         </button>

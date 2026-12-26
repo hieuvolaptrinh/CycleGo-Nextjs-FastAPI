@@ -15,6 +15,7 @@ from app.model.order_item import OrderItem
 from app.model.product_variant import ProductVariant
 from app.model.user_address import UserAddress
 from app.repository.cart_repository import CartRepository
+from app.repository.inventory_repository import InventoryRepository
 from app.repository.order_repository import OrderRepository, SnapshotSource
 from app.schema.order_schema import (
     AdminOrderStatus,
@@ -29,7 +30,7 @@ from app.schema.order_schema import (
     OrderSummaryResponse,
     OrderStatusResponse,
 )
-from app.services.inventory_service import InventoryService
+from app.services.inventory_service import InventoryService, ReservationConflict
 
 
 PENDING_PAYMENT = "PENDING_PAYMENT"
@@ -252,6 +253,26 @@ class CheckoutOrderService:
                 expires_at = InventoryService(session).reserve(snapshot.id)
                 return CheckoutOrderResponse(**snapshot.model_dump(), expires_at=expires_at)
 
+    def cancel_order(self, user_id: int, order_code: str) -> OrderStatusResponse:
+        with self.session_factory() as session, session.begin():
+            order = OrderRepository.find_for_user(session, user_id, order_code, lock=True)
+            if order is None:
+                raise NotFoundError("order_not_found")
+            if order.status == "CANCELLED":
+                return OrderStatusResponse(
+                    order_code=order.order_code, status=order.status, completed_at=order.completed_at
+                )
+            if order.status != PENDING_PAYMENT or order.payment_status in ("PAID", "REFUNDED"):
+                raise ConflictError("order_not_cancellable")
+            try:
+                InventoryService(session).release(order.id)
+            except ReservationConflict as error:
+                raise ConflictError(str(error)) from error
+            order.status = "CANCELLED"
+            return OrderStatusResponse(
+                order_code=order.order_code, status=order.status, completed_at=order.completed_at
+            )
+
 
 class OrderStatusService:
     """Apply one valid admin fulfilment transition and persist its audit trail."""
@@ -343,8 +364,20 @@ class OrderReadService:
                 order_id
             )
             summary = self._summary(order, len(items), payment_status)
+            inventory = InventoryRepository(session)
+            holds = inventory.reservations(order_id)
+            reservation_status = holds[0].status if holds else None
+            expires_at = min((hold.expires_at for hold in holds), default=None)
+            if reservation_status == "held" and expires_at <= inventory.database_time():
+                reservation_status = "expired"
             return CustomerOrderDetailResponse(
                 **summary.model_dump(),
+                reservation_status=reservation_status,
+                expires_at=expires_at,
+                payment_needs_review=(
+                    order.payment_status not in ("PAID", "REFUNDED")
+                    and self.repository.payment_needs_review(session, order_id)
+                ),
                 recipient_name=order.recipient_name,
                 recipient_phone=order.recipient_phone,
                 shipping_address_text=order.shipping_address_text,

@@ -11,6 +11,7 @@ import type { StorefrontProduct } from "@/components/section/user/catalog/types"
 import { ProductDetailSection } from "@/components/section/user/product-detail/product-detail-section";
 import { ProductDetailSkeleton } from "@/components/section/user/product-detail/product-detail-skeleton";
 import { AddToCart } from "@/components/section/user/product-detail/add-to-cart";
+import { RefreshStock } from "@/components/section/user/product-detail/refresh-stock";
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
@@ -84,6 +85,7 @@ async function ProductDetailLoader({ params, searchParams }: ProductPageProps) {
 
   return (
     <main className="mx-auto w-full max-w-4xl space-y-4 px-4 py-10">
+      <RefreshStock />
       <Link href="/products" className="underline">Danh mục sản phẩm</Link>
       <p className="text-fg-muted">{product.category.name}</p>
       <h1 className="text-h1">{product.name}</h1>

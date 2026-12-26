@@ -12,6 +12,7 @@ from app.model.order import Order
 from app.model.order_item import OrderItem
 from app.model.order_status_history import OrderStatusHistory
 from app.model.payment import Payment
+from app.model.payment_event import PaymentEvent
 from app.model.product import Product
 from app.model.product_variant import ProductVariant
 
@@ -61,10 +62,22 @@ class OrderRepository:
         return orders, total
 
     @staticmethod
-    def find_for_user(session: Session, user_id: int, order_code: str) -> Order | None:
-        return session.scalar(
-            select(Order).where(Order.user_id == user_id, Order.order_code == order_code)
+    def find_for_user(
+        session: Session, user_id: int, order_code: str, *, lock: bool = False
+    ) -> Order | None:
+        statement = select(Order).where(Order.user_id == user_id, Order.order_code == order_code)
+        if lock:
+            statement = statement.with_for_update().execution_options(populate_existing=True)
+        return session.scalar(statement)
+
+    @staticmethod
+    def payment_needs_review(session: Session, order_id: int) -> bool:
+        review = (
+            select(PaymentEvent.id)
+            .join(Payment, Payment.id == PaymentEvent.payment_id)
+            .where(Payment.order_id == order_id, PaymentEvent.processing_status == "needs_review")
         )
+        return session.scalar(select(review.exists()))
 
     @staticmethod
     def list_items_for_orders(

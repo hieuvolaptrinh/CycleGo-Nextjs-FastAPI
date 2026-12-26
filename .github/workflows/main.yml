@@ -81,6 +81,6 @@ jobs:
             if ! docker network inspect cyclego-proxy >/dev/null 2>&1; then
               docker network create cyclego-proxy
             fi
-            docker compose --env-file be/.env up -d --build --wait --wait-timeout 120 backend
+            docker compose --env-file be/.env up -d --build --wait --wait-timeout 120 backend inventory-expiry
             docker compose --env-file be/.env exec -T backend python -c \
               "from urllib.request import urlopen; urlopen('http://127.0.0.1:1888/api/v1/categories', timeout=5).close()"

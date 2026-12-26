@@ -102,6 +102,16 @@ def get_order(
     return service.get_order(current_user.id, order_code)
 
 
+@router.post("/orders/{order_code}/cancel", response_model=OrderStatusResponse)
+@inject
+def cancel_order(
+    order_code: OrderCode,
+    service: Annotated[CheckoutOrderService, Depends(Provide[Container.checkout_order_service])],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> OrderStatusResponse:
+    return service.cancel_order(current_user.id, order_code)
+
+
 @router.patch("/admin/orders/{order_code}/status", response_model=OrderStatusResponse)
 @inject
 def update_order_status(

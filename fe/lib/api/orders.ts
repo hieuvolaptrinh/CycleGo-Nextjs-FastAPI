@@ -30,6 +30,9 @@ export type CustomerOrderItem = {
 }
 
 export type CustomerOrderDetail = CustomerOrderSummary & {
+  reservation_status: "held" | "captured" | "released" | "expired" | null
+  expires_at: string | null
+  payment_needs_review: boolean
   recipient_name: string
   recipient_phone: string
   shipping_address_text: string
@@ -37,6 +40,14 @@ export type CustomerOrderDetail = CustomerOrderSummary & {
   discount_minor: number
   shipping_fee_minor: number
   items: CustomerOrderItem[]
+}
+
+export function cancelOrder(accessToken: string, orderCode: string) {
+  return apiRequest<{ order_code: string; status: string; completed_at: string | null }>(
+    `/orders/${encodeURIComponent(orderCode)}/cancel`,
+    { method: "POST" },
+    accessToken,
+  )
 }
 
 export function getOrders(accessToken: string, page = 1, pageSize = 20) {

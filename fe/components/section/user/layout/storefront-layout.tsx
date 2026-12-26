@@ -6,6 +6,7 @@ import { AuthSuccessNotice } from "@/components/section/user/auth/use-auth-succe
 import { CartDrawer } from "@/components/section/user/cart/cart-drawer";
 import { CartProvider } from "@/components/section/user/cart/cart-provider";
 import { StorefrontAccountMenu } from "./storefront-account-menu";
+import { StorefrontSearch } from "./storefront-search";
 import { ChatWidget } from "@/components/section/user/chat/chat-widget";
 
 const shopLinks = [
@@ -31,7 +32,7 @@ export function StorefrontLayout({ children }: { children: ReactNode }) {
     <CartProvider>
       <div lang="vi" className="flex min-h-screen flex-1 flex-col bg-white font-sans text-zinc-950">
         <StorefrontHeader />
-        <div id={contentId} tabIndex={-1} className="flex flex-1 scroll-mt-28 flex-col">
+        <div id={contentId} tabIndex={-1} className="flex flex-1 scroll-mt-44 flex-col md:scroll-mt-32 xl:scroll-mt-20">
           {children}
         </div>
         <Suspense fallback={null}><AuthSuccessNotice /></Suspense>
@@ -64,13 +65,14 @@ function StorefrontHeader() {
       >
         Đến nội dung chính
       </a>
-      <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] items-center px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr] lg:px-8">
+      <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] items-center px-4 sm:px-6 md:grid-cols-[auto_1fr_auto] md:gap-x-5 lg:px-8 xl:grid-cols-[auto_1fr_auto_auto] xl:gap-x-8">
         <div className="flex h-16 items-center md:h-18">
           <BrandLink />
         </div>
+        <StorefrontSearch />
         <nav
           aria-label="Điều hướng chính"
-          className="col-span-2 row-start-2 flex min-w-0 items-center justify-between gap-x-3 border-t border-zinc-100 md:col-span-1 md:col-start-2 md:row-start-1 md:gap-x-8 md:border-0"
+          className="col-span-2 row-start-3 flex min-w-0 items-center justify-between gap-x-3 border-t border-zinc-100 md:col-span-3 md:row-start-2 md:justify-center md:gap-x-8 xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:border-0"
         >
           {[...shopLinks, cartLink].map(({ label, href }) => (
             <Link
@@ -82,7 +84,7 @@ function StorefrontHeader() {
             </Link>
           ))}
         </nav>
-        <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 md:col-start-3">
+        <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 md:col-start-3 xl:col-start-4">
           <StorefrontAccountMenu />
           <CartDrawer className="min-h-11" />
         </div>

@@ -10,6 +10,8 @@ Bộ tài liệu chuẩn bị bàn giao từ code trên `main` sau PR #59. Chưa
 | Tuần tự từ giỏ đến tạo đơn, Stripe và đường lỗi | [checkout-sequence.mmd](checkout-sequence.mmd) | [SVG](checkout-sequence.svg) |
 | Ví dụ đối chiếu số tiền | Mục ví dụ trong tài liệu này | Markdown có thể đưa vào báo cáo |
 
+Kịch bản trình diễn, địa chỉ mẫu, bảng tổng tiền và test tái lập: [bộ HH11 cho Đại Hiếu](../hh11/README.md).
+
 ERD này là phần trích phục vụ Checkout, không thay cho [ERD toàn dự án](../../erd.mmd). `orders` lưu snapshot địa chỉ bằng text, không có FK đến `user_addresses`; thay địa chỉ trong sổ không sửa đơn cũ. Một đơn có nhiều lần thử thanh toán; chỉ được có một payment thành công. Các bảng snapshot giữ tên/giá lúc mua.
 
 ## Hợp đồng và nghiệp vụ thực tế
@@ -19,7 +21,7 @@ Tất cả API dưới đây có prefix `/api/v1`. API khách hàng cần đăng
 | API | Trách nhiệm |
 | --- | --- |
 | `POST /orders/shipping-quote` | Báo riêng phí giao: `standard` 60.000₫; `express` 120.000₫ cho mọi địa chỉ hợp lệ. Giá trị mặc định có thể đổi bằng cấu hình triển khai. |
-| `POST /orders/quote` | Tính lại giỏ, giá, ưu đãi và phí giao; trả các trường ở cấp cao nhất, gồm `items`, `discounts`, `quote_fingerprint`. Chưa tạo đơn/giữ hàng. |
+| `POST /orders/quote` | Tính lại giỏ, giá, ưu đãi và phí giao; trả `data` gồm `items`, `discounts`, `quote_fingerprint` trong response HTTP. Chưa tạo đơn/giữ hàng. |
 | `POST /orders` | Body gồm `checkout_key`, `address_id`, `delivery_method`, ba trường `expected_*` từ quote. Trả đơn trong `data`, gồm `order_code`, snapshot, tổng tiền và `expires_at`. |
 | `GET /orders/{order_code}` | Đọc đơn trong `data`, gồm `payment_status`, `reservation_status`, `payment_needs_review`. |
 | `POST /orders/{order_code}/cancel` | Hủy đơn chưa trả tiền và giải phóng reserved; gọi lại không trừ tồn lần nữa. |
@@ -36,7 +38,7 @@ Webhook thành công hợp lệ capture tồn, chuyển `PAID` và xóa giỏ đ
 
 ## Ví dụ đối chiếu số tiền
 
-Một `DEMO-X1-M-BLK` giá 4.500.000₫ và một `DEMO-HELMET` giá 300.000₫ → subtotal 4.800.000₫. Với seed mặc định còn hiệu lực, sale xe giảm 450.000₫, combo giảm 200.000₫; hệ thống chọn sale lớn hơn, không cộng dồn. Giao thường: `4.800.000 - 450.000 + 60.000 = 4.410.000₫`. Giao nhanh: 4.470.000₫. Nguồn: `be/app/seed_shop.py`; giá và ưu đãi thực tế phải được kiểm tra lại trước demo vì seed không ghi đè dữ liệu cũ. Bộ kịch bản HH11 được triển khai ở phase bàn giao demo kế tiếp.
+Một `DEMO-X1-M-BLK` giá 4.500.000₫ và một `DEMO-HELMET` giá 300.000₫ → subtotal 4.800.000₫. Với seed mặc định còn hiệu lực, sale xe giảm 450.000₫, combo giảm 200.000₫; hệ thống chọn sale lớn hơn, không cộng dồn. Giao thường: `4.800.000 - 450.000 + 60.000 = 4.410.000₫`. Giao nhanh: 4.470.000₫. Nguồn: `be/app/seed_shop.py`; giá và ưu đãi thực tế phải được kiểm tra lại trước demo vì seed không ghi đè dữ liệu cũ. Xem bộ HH11 cho ca combo và ưu đãi hết hạn.
 
 ## Nguồn đối chiếu
 

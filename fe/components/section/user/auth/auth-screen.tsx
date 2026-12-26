@@ -12,6 +12,7 @@ import { Field, fieldValue } from "./form-ui";
 import { safeReturnPath, oauthAttemptKey } from "./return-path";
 import { EmailCodeForm } from "./email-code-form";
 import { authErrorMessage } from "./auth-errors";
+import { useAuthSuccess } from "./use-auth-success";
 
 const authLink = "cursor-pointer inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-semibold text-navy-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700";
 const authInput = "h-12 rounded-md border-neutral-200 bg-neutral-0 px-3.5 text-base text-navy-900 placeholder:text-neutral-400 focus-visible:border-navy-600 focus-visible:ring-navy-200/40";
@@ -76,7 +77,9 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [confirmPasswordError, setConfirmPasswordError] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitting, setIsSubmitting] = useState(false);
+  const { showSuccess, redirecting } = useAuthSuccess();
+  const isSubmitting = submitting || redirecting;
 
   function socialSignIn(provider: OAuthProvider) {
     if (isSubmitting) return;
@@ -117,7 +120,7 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
       } else {
         const response = await signInWithApi(email, password);
         startSession(response);
-        router.replace(next);
+        showSuccess(next);
       }
     } catch (requestError) {
       if (!isSignUp && requestError instanceof ApiRequestError && requestError.status === 403 && requestError.message === "Email is not verified") {

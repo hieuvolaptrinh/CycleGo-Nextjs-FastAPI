@@ -9,12 +9,15 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
-from app.core.exceptions_handler import ConflictError, NotFoundError
+from app.core.config import configs
+from app.core.exceptions_handler import ConflictError, NotFoundError, ValidationError
 from app.model.order import Order
 from app.model.order_item import OrderItem
+from app.model.order_discount import OrderDiscount
 from app.model.product_variant import ProductVariant
 from app.model.user_address import UserAddress
 from app.repository.cart_repository import CartRepository
+from app.repository.inventory_repository import InventoryRepository
 from app.repository.order_repository import OrderRepository, SnapshotSource
 from app.schema.order_schema import (
     AdminOrderStatus,
@@ -28,8 +31,14 @@ from app.schema.order_schema import (
     OrderSnapshotResponse,
     OrderSummaryResponse,
     OrderStatusResponse,
+    ShippingQuoteRequest,
+    ShippingQuoteResponse,
+    CheckoutQuoteResponse,
+    CheckoutQuoteItem,
+    OrderDiscountInfo,
 )
-from app.services.inventory_service import InventoryService
+from app.services.inventory_service import InventoryService, ReservationConflict
+from app.services.checkout_pricing import CheckoutPrice, price_checkout
 
 
 PENDING_PAYMENT = "PENDING_PAYMENT"
@@ -113,6 +122,7 @@ class OrderSnapshotService:
             subtotal_minor=subtotal_minor,
             discount_minor=payload.discount_minor,
             shipping_fee_minor=payload.shipping_fee_minor,
+            delivery_method=payload.delivery_method,
             total_minor=total_minor,
         )
         session.add(order)
@@ -153,6 +163,8 @@ class OrderSnapshotService:
             "shipping_address_text": payload.shipping_address_text,
             "shipping_fee_minor": payload.shipping_fee_minor,
         }
+        if payload.delivery_method != "standard":
+            canonical["delivery_method"] = payload.delivery_method
         encoded = json.dumps(canonical, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
         return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
@@ -174,6 +186,7 @@ class OrderSnapshotService:
             subtotal_minor=order.subtotal_minor,
             discount_minor=order.discount_minor,
             shipping_fee_minor=order.shipping_fee_minor,
+            delivery_method=order.delivery_method,
             total_minor=order.total_minor,
             items=[
                 OrderSnapshotItemResponse(
@@ -189,6 +202,15 @@ class OrderSnapshotService:
                 for item in items
             ],
         )
+
+    @staticmethod
+    def discount_info(discounts: list[OrderDiscount]) -> list[OrderDiscountInfo]:
+        return [OrderDiscountInfo(
+            promotion_id=discount.promotion_id,
+            promotion_name=discount.promotion_name_at_purchase,
+            promotion_kind=discount.promotion_kind_at_purchase,
+            amount_minor=discount.amount_minor,
+        ) for discount in discounts]
 
     @staticmethod
     def _order_id(order: Order) -> int:
@@ -215,6 +237,68 @@ class CheckoutOrderService:
         self.snapshot_service = snapshot_service
         self.session_factory = session_factory
 
+    @staticmethod
+    def _shipping_fee(delivery_method: str) -> int:
+        if delivery_method == "express":
+            return configs.SHIPPING_EXPRESS_FEE_MINOR
+        return configs.SHIPPING_STANDARD_FEE_MINOR
+
+    @staticmethod
+    def _require_complete_address(address: UserAddress) -> None:
+        if not all(value.strip() for value in (
+            address.recipient_name, address.recipient_phone, address.address_text, address.city
+        )):
+            raise ValidationError("shipping_address_incomplete")
+
+    def shipping_quote(self, user_id: int, payload: ShippingQuoteRequest) -> ShippingQuoteResponse:
+        with self.session_factory() as session:
+            address = session.get(UserAddress, payload.address_id)
+            if address is None or address.user_id != user_id:
+                raise NotFoundError("address_not_found")
+            self._require_complete_address(address)
+            return ShippingQuoteResponse(**payload.model_dump(),
+                                         shipping_fee_minor=self._shipping_fee(payload.delivery_method))
+
+    @staticmethod
+    def _cart_quantities(session: Session, user_id: int) -> dict[int, int]:
+        cart = CartRepository.find_active_cart(session, user_id, lock=True)
+        if cart is None or cart.id is None:
+            raise EmptyCart("cart_empty")
+        quantities = CartRepository.item_quantities(session, cart.id)
+        if not quantities:
+            raise EmptyCart("cart_empty")
+        return quantities
+
+    def _cart_price(
+        self, session: Session, user_id: int, quantities: dict[int, int]
+    ) -> tuple[CheckoutPrice, dict[int, SnapshotSource]]:
+        sources = self.snapshot_service.repository.lock_active_snapshot_sources(session, sorted(quantities))
+        missing_ids = sorted(set(quantities) - set(sources))
+        if missing_ids:
+            raise SnapshotVariantUnavailable(missing_ids)
+        return price_checkout(session, user_id, sources, quantities), sources
+
+    def quote(self, user_id: int, payload: ShippingQuoteRequest) -> CheckoutQuoteResponse:
+        with self.session_factory() as session, session.begin():
+            address = session.get(UserAddress, payload.address_id)
+            if address is None or address.user_id != user_id:
+                raise NotFoundError("address_not_found")
+            self._require_complete_address(address)
+            quantities = self._cart_quantities(session, user_id)
+            price, sources = self._cart_price(session, user_id, quantities)
+            shipping_fee = self._shipping_fee(payload.delivery_method)
+            return CheckoutQuoteResponse(
+                **payload.model_dump(), shipping_fee_minor=shipping_fee,
+                subtotal_minor=price.subtotal_minor, discount_minor=price.discount_minor,
+                total_minor=price.subtotal_minor - price.discount_minor + shipping_fee,
+                discounts=price.discounts,
+                items=[CheckoutQuoteItem(
+                    variant_id=variant_id, quantity=quantity,
+                    unit_price_minor=sources[variant_id].variant.unit_price_minor,
+                    line_subtotal_minor=sources[variant_id].variant.unit_price_minor * quantity,
+                ) for variant_id, quantity in sorted(quantities.items())],
+            )
+
     def create_order(
         self, user_id: int, payload: CheckoutOrderCreate
     ) -> CheckoutOrderResponse:
@@ -224,12 +308,30 @@ class CheckoutOrderService:
                 if address is None or address.user_id != user_id:
                     raise NotFoundError("address_not_found")
 
-                cart = CartRepository.find_active_cart(session, user_id, lock=True)
-                if cart is None or cart.id is None:
-                    raise EmptyCart("cart_empty")
-                quantities = CartRepository.item_quantities(session, cart.id)
-                if not quantities:
-                    raise EmptyCart("cart_empty")
+                quantities = self._cart_quantities(session, user_id)
+
+                existing = OrderRepository.find_by_checkout_key(session, user_id, payload.checkout_key)
+                shipping_fee = self._shipping_fee(payload.delivery_method)
+                if existing is not None:
+                    shipping_fee = existing.shipping_fee_minor
+                elif payload.expected_shipping_fee_minor is not None:
+                    self._require_complete_address(address)
+                    if payload.expected_shipping_fee_minor != shipping_fee:
+                        raise ConflictError("shipping_quote_changed")
+                if existing is not None:
+                    discounts = OrderRepository.order_discounts(session, existing.id)
+                    price = CheckoutPrice(existing.subtotal_minor, OrderSnapshotService.discount_info(discounts))
+                    discount_amount = existing.discount_minor
+                else:
+                    price, _ = self._cart_price(session, user_id, quantities)
+                    discount_amount = price.discount_minor
+                    total = price.subtotal_minor - discount_amount + shipping_fee
+                    if payload.expected_total_minor is not None and payload.expected_total_minor != total:
+                        raise ConflictError("checkout_quote_changed")
+                shipping_address = ", ".join(filter(None, [address.address_text, address.city, address.postal_code]))
+                # Preserve retries for orders saved before structured addresses were included.
+                if existing is not None and existing.shipping_address_text == address.address_text:
+                    shipping_address = address.address_text
 
                 snapshot = self.snapshot_service.create_snapshot_in_session(
                     session,
@@ -238,9 +340,10 @@ class CheckoutOrderService:
                         checkout_key=payload.checkout_key,
                         recipient_name=address.recipient_name,
                         recipient_phone=address.recipient_phone,
-                        shipping_address_text=address.address_text,
-                        discount_minor=0,
-                        shipping_fee_minor=0,
+                        shipping_address_text=shipping_address,
+                        discount_minor=discount_amount,
+                        shipping_fee_minor=shipping_fee,
+                        delivery_method=payload.delivery_method,
                         items=[
                             OrderSnapshotItemCreate(
                                 variant_id=variant_id, quantity=quantity
@@ -249,8 +352,38 @@ class CheckoutOrderService:
                         ],
                     ),
                 )
+                if existing is None:
+                    session.add_all([OrderDiscount(
+                        order_id=snapshot.id, promotion_id=discount.promotion_id,
+                        promotion_name_at_purchase=discount.promotion_name,
+                        promotion_kind_at_purchase=discount.promotion_kind,
+                        amount_minor=discount.amount_minor,
+                    ) for discount in price.discounts])
                 expires_at = InventoryService(session).reserve(snapshot.id)
-                return CheckoutOrderResponse(**snapshot.model_dump(), expires_at=expires_at)
+                return CheckoutOrderResponse(
+                    **snapshot.model_dump(exclude={"discounts"}),
+                    discounts=price.discounts, expires_at=expires_at,
+                )
+
+    def cancel_order(self, user_id: int, order_code: str) -> OrderStatusResponse:
+        with self.session_factory() as session, session.begin():
+            order = OrderRepository.find_for_user(session, user_id, order_code, lock=True)
+            if order is None:
+                raise NotFoundError("order_not_found")
+            if order.status == "CANCELLED":
+                return OrderStatusResponse(
+                    order_code=order.order_code, status=order.status, completed_at=order.completed_at
+                )
+            if order.status != PENDING_PAYMENT or order.payment_status in ("PAID", "REFUNDED"):
+                raise ConflictError("order_not_cancellable")
+            try:
+                InventoryService(session).release(order.id)
+            except ReservationConflict as error:
+                raise ConflictError(str(error)) from error
+            order.status = "CANCELLED"
+            return OrderStatusResponse(
+                order_code=order.order_code, status=order.status, completed_at=order.completed_at
+            )
 
 
 class OrderStatusService:
@@ -343,14 +476,28 @@ class OrderReadService:
                 order_id
             )
             summary = self._summary(order, len(items), payment_status)
+            inventory = InventoryRepository(session)
+            holds = inventory.reservations(order_id)
+            reservation_status = holds[0].status if holds else None
+            expires_at = min((hold.expires_at for hold in holds), default=None)
+            if reservation_status == "held" and expires_at <= inventory.database_time():
+                reservation_status = "expired"
             return CustomerOrderDetailResponse(
                 **summary.model_dump(),
+                discounts=OrderSnapshotService.discount_info(self.repository.order_discounts(session, order_id)),
+                reservation_status=reservation_status,
+                expires_at=expires_at,
+                payment_needs_review=(
+                    order.payment_status not in ("PAID", "REFUNDED")
+                    and self.repository.payment_needs_review(session, order_id)
+                ),
                 recipient_name=order.recipient_name,
                 recipient_phone=order.recipient_phone,
                 shipping_address_text=order.shipping_address_text,
                 subtotal_minor=order.subtotal_minor,
                 discount_minor=order.discount_minor,
                 shipping_fee_minor=order.shipping_fee_minor,
+                delivery_method=order.delivery_method,
                 items=[
                     OrderSnapshotItemResponse(
                         variant_id=item.variant_id,

@@ -126,7 +126,7 @@ export function AddressDetails({ address }: { address: Pick<Address, "name" | "p
   );
 }
 
-function AddressEditor({ address, onSave, onCancel }: { address: Address; onSave: (address: Address) => Promise<void>; onCancel: () => void }) {
+export function AddressEditor({ address, onSave, onCancel }: { address: Address; onSave: (address: Address) => Promise<void>; onCancel: () => void }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 

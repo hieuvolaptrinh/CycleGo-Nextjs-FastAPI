@@ -11,13 +11,13 @@ test("keeps internal destinations and their query and fragment", () => {
 
 test("rejects external destinations, including paths that normalize to an authority", () => {
   for (const path of ["https://example.com", "//example.com", "/a/..//example.com", "/%2fexample.com", "/%5cexample.com", "/%2e%2e/%2Fexample.com", "javascript:alert(1)"]) {
-    assert.equal(safeReturnPath(path), "/account");
+    assert.equal(safeReturnPath(path), "/");
   }
 });
 
-test("falls back from missing, malformed, or recursive destinations", () => {
-  for (const path of [null, "/broken%", "/sign-up?next=/checkout", "/sign-in/"]) {
-    assert.equal(safeReturnPath(path), "/account");
+test("uses the storefront home for missing, malformed, recursive, or account landing destinations", () => {
+  for (const path of [null, "/broken%", "/sign-up?next=/checkout", "/sign-in/", "/account", "/account/?tab=profile"]) {
+    assert.equal(safeReturnPath(path), "/");
   }
 });
 
@@ -37,7 +37,7 @@ test("OAuth preserves safe destinations and rejects callback loops", () => {
     assert.deepEqual(readOAuthAttempt(JSON.stringify({ provider, next: "/checkout?step=2", startedAt: 100 }), 200),
       { provider, next: "/checkout?step=2", startedAt: 100 });
     for (const next of ["https://example.com", "/auth/callback", "/auth/callback#code=bad"]) {
-      assert.equal(readOAuthAttempt(JSON.stringify({ provider, next, startedAt: 100 }), 200).next, "/account");
+      assert.equal(readOAuthAttempt(JSON.stringify({ provider, next, startedAt: 100 }), 200).next, "/");
     }
   }
 });

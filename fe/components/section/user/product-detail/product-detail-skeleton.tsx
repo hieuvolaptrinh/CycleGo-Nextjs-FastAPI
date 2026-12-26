@@ -5,7 +5,7 @@ export function ProductDetailSkeleton() {
     <div className="min-h-screen bg-[#F6FBF8]">
       <div className="border-b border-[#D8EAE0] bg-white">
         <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
-          <Skeleton className="h-4 w-64 bg-[#E6F2EC]" />
+          <p role="status" className="font-medium text-fg">Đang tải thông tin sản phẩm…</p>
         </div>
       </div>
 

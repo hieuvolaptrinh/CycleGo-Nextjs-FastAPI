@@ -8,6 +8,8 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.model.order_discount import OrderDiscount
+from app.model.order import Order
+from app.model.vip_tier import VipTier
 from app.model.product import Product
 from app.model.product_variant import ProductVariant
 from app.model.promotion import Promotion
@@ -17,6 +19,33 @@ from app.model.promotion_product import PromotionProduct
 class PromotionRepository:
     def __init__(self, session_factory: Callable[[], AbstractContextManager[Session]]):
         self.session_factory = session_factory
+
+    @staticmethod
+    def checkout_candidates(
+        session: Session, now: datetime
+    ) -> tuple[list[Promotion], dict[int, list[PromotionProduct]]]:
+        promotions = list(session.scalars(
+            select(Promotion).where(
+                Promotion.is_active.is_(True), Promotion.starts_at <= now, Promotion.ends_at >= now
+            ).order_by(Promotion.id)
+        ))
+        links: dict[int, list[PromotionProduct]] = defaultdict(list)
+        if promotions:
+            for link in session.scalars(select(PromotionProduct).where(
+                PromotionProduct.promotion_id.in_([promotion.id for promotion in promotions])
+            )):
+                links[link.promotion_id].append(link)
+        return promotions, links
+
+    @staticmethod
+    def completed_spend(session: Session, user_id: int) -> int:
+        return session.scalar(select(func.coalesce(func.sum(Order.total_minor), 0)).where(
+            Order.user_id == user_id, Order.status == "COMPLETED"
+        ))
+
+    @staticmethod
+    def eligible_vip_tiers(session: Session, spend: int) -> set[int]:
+        return set(session.scalars(select(VipTier.id).where(VipTier.min_completed_spend_minor <= spend)))
 
     @staticmethod
     def _product_ids(session: Session, promotion_ids: list[int]) -> dict[int, list[int]]:

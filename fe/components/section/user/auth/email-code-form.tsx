@@ -9,10 +9,64 @@ import { clearSession, startSession } from "@/lib/storefront/store";
 import { Field, fieldValue } from "./form-ui";
 import { safeReturnPath } from "./return-path";
 import { authErrorMessage } from "./auth-errors";
+import { useAuthSuccess } from "./use-auth-success";
 
 const inputClass = "h-12 rounded-md border-neutral-200 bg-neutral-0 px-3.5 text-base text-navy-900 focus-visible:border-navy-600 focus-visible:ring-navy-200/40";
 const buttonClass = "cursor-pointer inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand-600 px-5 py-3 text-sm font-bold text-navy-900 hover:bg-brand-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:opacity-50";
 const linkClass = "cursor-pointer inline-flex min-h-11 items-center justify-center rounded-sm text-sm font-semibold text-navy-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:opacity-50";
+
+function VerificationCodeInput({ code, onChange, disabled }: { code: string; onChange: (code: string) => void; disabled: boolean }) {
+  const [position, setPosition] = useState(0);
+
+  return (
+    <div className="space-y-2">
+      <label htmlFor="verification-code" className="block text-sm font-semibold text-navy-900">Mã xác thực 6 số</label>
+      <div className="relative">
+        <input
+          id="verification-code"
+          name="code"
+          className="peer absolute inset-0 h-full w-full cursor-text rounded-md text-base text-transparent caret-transparent opacity-0 disabled:cursor-not-allowed"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          pattern="[0-9]{6}"
+          maxLength={6}
+          required
+          disabled={disabled}
+          aria-describedby="email-code-help"
+          value={code}
+          onChange={(event) => {
+            const input = event.currentTarget;
+            const next = input.value.replace(/[^0-9]/g, "");
+            setPosition(Math.min(input.selectionStart ?? next.length, next.length));
+            onChange(next);
+          }}
+          onSelect={(event) => setPosition(event.currentTarget.selectionStart ?? 0)}
+          onClick={(event) => {
+            const input = event.currentTarget;
+            const { left, width } = input.getBoundingClientRect();
+            const index = Math.min(code.length, 5, Math.max(0, Math.floor(((event.clientX - left) / width) * 6)));
+            input.setSelectionRange(index, Math.min(index + 1, code.length));
+            setPosition(index);
+          }}
+          onPaste={(event) => {
+            const digits = event.clipboardData.getData("text").replace(/[^0-9]/g, "").slice(0, 6);
+            if (digits.length !== 6) return;
+            event.preventDefault();
+            onChange(digits);
+            setPosition(6);
+          }}
+        />
+        <div aria-hidden="true" className="pointer-events-none grid grid-cols-6 gap-1.5 peer-focus:[&>[data-active=true]]:border-navy-600 peer-focus:[&>[data-active=true]]:ring-2 peer-focus:[&>[data-active=true]]:ring-navy-200/60 peer-disabled:opacity-60 sm:gap-2">
+          {Array.from({ length: 6 }, (_, index) => (
+            <span key={index} data-active={index === Math.min(position, 5)} className="grid h-16 place-items-center rounded-md border border-neutral-200 bg-bg-subtle font-mono text-xl font-semibold text-navy-900">
+              {code[index]}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function EmailCodeForm({ purpose }: { purpose: "verify" | "reset" }) {
   const params = useSearchParams();
@@ -31,7 +85,9 @@ function EmailCodeFields({ purpose }: { purpose: "verify" | "reset" }) {
   const [cooldown, setCooldown] = useState(wasSent ? 60 : 0);
   const [error, setError] = useState(deliveryFailed ? "Chưa gửi được mã xác thực. Vui lòng chọn Gửi lại mã để thử lại." : "");
   const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [working, setBusy] = useState(false);
+  const { showSuccess, redirecting } = useAuthSuccess("Xác thực email thành công");
+  const busy = working || redirecting;
   const [showPassword, setShowPassword] = useState(false);
   const inFlight = useRef(false);
   const counting = cooldown > 0;
@@ -43,7 +99,7 @@ function EmailCodeFields({ purpose }: { purpose: "verify" | "reset" }) {
   }, [counting]);
 
   async function sendCode() {
-    if (inFlight.current || cooldown > 0) return;
+    if (inFlight.current || redirecting || cooldown > 0) return;
     inFlight.current = true;
     setBusy(true);
     setError("");
@@ -70,7 +126,7 @@ function EmailCodeFields({ purpose }: { purpose: "verify" | "reset" }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (inFlight.current) return;
+    if (inFlight.current || redirecting) return;
     if (phase === "request") { await sendCode(); return; }
     const form = new FormData(event.currentTarget);
     const password = String(form.get("new_password") ?? "");
@@ -90,7 +146,7 @@ function EmailCodeFields({ purpose }: { purpose: "verify" | "reset" }) {
       if (purpose === "verify") {
         const response = await verifyEmail(email.trim().toLowerCase(), fieldValue(form, "code"));
         startSession(response);
-        router.replace(next);
+        showSuccess(next);
       } else {
         await resetPassword(email.trim().toLowerCase(), fieldValue(form, "code"), password);
         clearSession();
@@ -134,8 +190,12 @@ function EmailCodeFields({ purpose }: { purpose: "verify" | "reset" }) {
               <p className="mt-1 break-all">{email}</p>
               <p className="mt-2 text-neutral-600">Mã có hiệu lực 10 phút. Bạn được nhập sai tối đa 5 lần trong một giờ. Mã mới thay thế mã cũ. Tối đa 5 lần gửi mỗi giờ.</p>
             </div>
-            <Field className={`${inputClass} text-center font-mono text-2xl tracking-[0.4em]`} label="Mã xác thực 6 số" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} required value={code} onChange={(event) => setCode(event.target.value.replace(/[^0-9]/g, "").slice(0, 6))} placeholder="000000" disabled={busy} aria-describedby="email-code-help" />
-            <p id="email-code-help" className="text-xs leading-5 text-neutral-600">Bạn có thể dán toàn bộ mã từ email vào ô trên.</p>
+            {purpose === "verify" ? (
+              <VerificationCodeInput code={code} onChange={setCode} disabled={busy} />
+            ) : (
+              <Field className={`${inputClass} text-center font-mono text-2xl tracking-[0.4em]`} label="Mã xác thực 6 số" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} required value={code} onChange={(event) => setCode(event.target.value.replace(/[^0-9]/g, "").slice(0, 6))} placeholder="000000" disabled={busy} aria-describedby="email-code-help" />
+            )}
+            <p id="email-code-help" className="text-xs leading-5 text-neutral-600">Bạn có thể dán toàn bộ mã từ email.</p>
             {purpose === "reset" && (
               <>
                 <div className="relative">

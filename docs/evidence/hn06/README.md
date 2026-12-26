@@ -1,10 +1,12 @@
 # HN06 · Kiểm thử nút thêm giỏ MC02
 
+[Minh chứng HN06 trên Google Drive](https://drive.google.com/drive/folders/145cJNg7NhVHA8i3X1pjezTQT0ag4qYJL)
+
 **Chờ kiểm lại trên web nhóm.** Main được kiểm tra tại [177e589](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/tree/177e589ddec0857a903afc8ec21e4215632122d1) đã chứa [PR #14 — Cart API](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/pull/14) và [PR #16 — Cart UI](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/pull/16). Trang chi tiết dùng dữ liệu thật hiển thị SKU nhưng thiếu nút mua (HN-QA-04). Client giỏ hiện có hàm đọc, sửa và xóa; thao tác thêm của giao diện demo dùng store riêng.
 
 ## Video trên API nhóm
 
-FE production chạy local, cấu hình `NEXT_PUBLIC_API_URL=https://api.cyclego.vndtech.vn`. Bản ghi ngày 24/12/2026 dùng phiên khách mới trong Edge. [Video 390 × 844](api-nhom-390.webm) · [Video 1366 × 900](api-nhom-1366.webm) · [Giờ chạy, truy vấn API và kết quả từng màn](ket-qua.json)
+FE production chạy local, cấu hình `NEXT_PUBLIC_API_URL=https://api.cyclego.vndtech.vn`. Bản ghi ngày 24/12/2026 dùng phiên khách mới trong Edge. [Video 390 × 844](https://drive.google.com/file/d/1zpSuOwARgkmEjdAp-cBUSnvaVcTk_S1L/view?usp=drivesdk) · [Video 1366 × 900](https://drive.google.com/file/d/1Q_JKMxkk_sOT4bbP4WpG2iXPLYYarz8I/view?usp=drivesdk) · [Giờ chạy, truy vấn API và kết quả từng màn](ket-qua.json)
 
 | Ca | Quan sát ở cả hai kích thước | Kết luận |
 | --- | --- | --- |

@@ -236,3 +236,27 @@ def test_late_payment_and_expiry(sessions):
         with pytest.raises(ReservationConflict):
             service.capture(order_id)
     assert_stock(sessions, 1, 0, "expired")
+
+
+def test_two_workers_expire_one_hold_once(sessions):
+    with sessions.begin() as session:
+        order_id = make_order(session)
+        InventoryService(session).reserve(order_id)
+        session.execute(
+            update(InventoryReservation)
+            .where(InventoryReservation.order_id == order_id)
+            .values(expires_at=func.clock_timestamp() - timedelta(seconds=1))
+        )
+    barrier = Barrier(2)
+
+    def expire():
+        with sessions.begin() as session:
+            session.connection()
+            barrier.wait(timeout=10)
+            return InventoryService(session).expire_next()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: expire(), range(2)))
+    assert results.count(order_id) == 1
+    assert results.count(None) == 1
+    assert_stock(sessions, 1, 0, "expired")

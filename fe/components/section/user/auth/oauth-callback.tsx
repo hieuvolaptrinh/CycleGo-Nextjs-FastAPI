@@ -1,18 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, LoaderCircle } from "lucide-react";
 import { exchangeOAuthCode } from "@/lib/api/auth";
 import { startSession } from "@/lib/storefront/store";
 import { oauthAttemptKey, readOAuthAttempt } from "./return-path";
+import { useAuthSuccess } from "./use-auth-success";
 
 export function OAuthCallback() {
-  const router = useRouter();
+  const { showSuccess } = useAuthSuccess();
   const started = useRef(false);
   const [error, setError] = useState("");
-  const [next, setNext] = useState("/account");
+  const [next, setNext] = useState("/");
 
   useEffect(() => {
     // Strict Mode may run effects twice; the exchange code must only be sent once.
@@ -36,14 +36,14 @@ export function OAuthCallback() {
         }
         const response = await exchangeOAuthCode(attempt.provider, code);
         startSession(response);
-        router.replace(attempt.next);
+        showSuccess(attempt.next);
       } catch (cause) {
         setError(cause instanceof Error && cause.name !== "ApiRequestError"
           ? cause.message : "Không thể hoàn tất đăng nhập. Mã có thể đã hết hạn hoặc máy chủ chưa sẵn sàng. Vui lòng thử lại.");
       }
     }
     void complete();
-  }, [router]);
+  }, [showSuccess]);
 
   return (
     <main lang="vi" className="grid flex-1 place-items-center bg-bg-subtle px-4 py-16">

@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 from typing import ClassVar
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings
 from dotenv import load_dotenv
 
@@ -33,10 +33,10 @@ class Configs(BaseSettings):
     )
 
     # Mailtrap SMTP: STARTTLS by default, implicit TLS on port 465.
-    MAILTRAP_HOST: str = "sandbox.smtp.mailtrap.io"
-    MAILTRAP_PORT: int = 2525
-    MAILTRAP_USER: str = ""
-    MAILTRAP_PASS: str = ""
+    MAILTRAP_HOST: str = os.getenv("MAIL_HOST", "sandbox.smtp.mailtrap.io")
+    MAILTRAP_PORT: int = int(os.getenv("MAIL_PORT", "2525"))
+    MAILTRAP_USER: str = os.getenv("MAIL_USERNAME", "")
+    MAILTRAP_PASS: str = os.getenv("MAIL_PASSWORD", "")
     MAILTRAP_SENDER: str = "CycleGo <no-reply@cyclego.example>"
 
     GOOGLE_CLIENT_ID: str = ""
@@ -53,6 +53,8 @@ class Configs(BaseSettings):
     STRIPE_WEBHOOK_SECRET: str = os.getenv("STRIPE_WEBHOOK_SECRET", "")
     STRIPE_SUCCESS_URL: str = os.getenv("STRIPE_SUCCESS_URL", "")
     STRIPE_CANCEL_URL: str = os.getenv("STRIPE_CANCEL_URL", "")
+    SHIPPING_STANDARD_FEE_MINOR: int = Field(default=60_000, ge=0, le=9_223_372_036_854_775_807)
+    SHIPPING_EXPRESS_FEE_MINOR: int = Field(default=120_000, ge=0, le=9_223_372_036_854_775_807)
     # database
     DB: str = os.getenv("DB", "postgresql")
     DB_HOST: str = os.getenv("DB_HOST", "localhost")

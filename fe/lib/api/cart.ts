@@ -24,6 +24,14 @@ export function getCart(accessToken: string) {
   return apiRequest<Cart>("/cart", {}, accessToken)
 }
 
+export function addCartItem(accessToken: string, variantId: number, quantity: number) {
+  return apiRequest<Cart>(
+    "/cart/items",
+    { method: "POST", body: JSON.stringify({ variant_id: variantId, quantity }) },
+    accessToken,
+  )
+}
+
 export function updateCartItem(
   accessToken: string,
   itemId: number,

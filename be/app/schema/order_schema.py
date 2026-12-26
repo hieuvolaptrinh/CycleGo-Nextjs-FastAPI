@@ -9,6 +9,40 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 MAX_IDENTIFIER = 2_147_483_647
 MAX_QUANTITY = 10_000
 MAX_MONEY_MINOR = 9_223_372_036_854_775_807
+DeliveryMethod = Literal["standard", "express"]
+
+
+class ShippingQuoteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    address_id: int = Field(gt=0, le=MAX_IDENTIFIER)
+    delivery_method: DeliveryMethod = "standard"
+
+
+class ShippingQuoteResponse(ShippingQuoteRequest):
+    currency: Literal["VND"] = "VND"
+    shipping_fee_minor: int
+
+
+class OrderDiscountInfo(BaseModel):
+    promotion_id: int
+    promotion_name: str
+    promotion_kind: Literal["sale", "combo", "vip"]
+    amount_minor: int
+
+
+class CheckoutQuoteItem(BaseModel):
+    variant_id: int
+    quantity: int
+    unit_price_minor: int
+    line_subtotal_minor: int
+
+
+class CheckoutQuoteResponse(ShippingQuoteResponse):
+    subtotal_minor: int
+    discount_minor: int
+    total_minor: int
+    discounts: list[OrderDiscountInfo]
+    items: list[CheckoutQuoteItem]
 
 
 class OrderSnapshotItemCreate(BaseModel):
@@ -27,6 +61,7 @@ class OrderSnapshotCreate(BaseModel):
     shipping_address_text: str = Field(min_length=1, max_length=1_000)
     discount_minor: int = Field(default=0, ge=0, le=MAX_MONEY_MINOR)
     shipping_fee_minor: int = Field(default=0, ge=0, le=MAX_MONEY_MINOR)
+    delivery_method: DeliveryMethod = "standard"
     items: list[OrderSnapshotItemCreate] = Field(min_length=1)
 
     @field_validator(
@@ -68,8 +103,10 @@ class OrderSnapshotResponse(BaseModel):
     subtotal_minor: int
     discount_minor: int
     shipping_fee_minor: int
+    delivery_method: DeliveryMethod = "standard"
     total_minor: int
     items: list[OrderSnapshotItemResponse]
+    discounts: list[OrderDiscountInfo] = Field(default_factory=list)
 
 
 class CheckoutOrderCreate(BaseModel):
@@ -79,6 +116,9 @@ class CheckoutOrderCreate(BaseModel):
 
     checkout_key: str = Field(min_length=1, max_length=128)
     address_id: int = Field(gt=0, le=MAX_IDENTIFIER)
+    delivery_method: DeliveryMethod = "standard"
+    expected_shipping_fee_minor: int | None = Field(default=None, ge=0, le=MAX_MONEY_MINOR)
+    expected_total_minor: int | None = Field(default=None, ge=0, le=MAX_MONEY_MINOR)
 
     @field_validator("checkout_key", mode="before")
     @classmethod
@@ -126,6 +166,11 @@ class OrderPage(BaseModel):
 
 
 class CustomerOrderDetailResponse(OrderSummaryResponse):
+    discounts: list[OrderDiscountInfo] = Field(default_factory=list)
+    delivery_method: DeliveryMethod = "standard"
+    reservation_status: Literal["held", "captured", "released", "expired"] | None = None
+    expires_at: datetime | None = None
+    payment_needs_review: bool = False
     recipient_name: str
     recipient_phone: str
     shipping_address_text: str

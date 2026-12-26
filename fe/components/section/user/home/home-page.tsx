@@ -3,7 +3,8 @@ import Image from "next/image";
 import { GravelFeatureImage } from "./gravel-feature-image";
 import Link from "next/link";
 
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
+import { homeCategories, type Category } from "@/lib/home-categories";
 import { apiRequest } from "@/lib/api/client";
 import { ProductCard, type StoreProductCardModel } from "@/components/storefront/product-card";
 import { StoreSkeleton } from "@/components/storefront/skeleton";
@@ -12,21 +13,13 @@ import { HomeHero } from "./home-hero";
 const bikesHref = "/products?type=bike";
 const componentsHref = "/products?type=part";
 
-const gravel = {
-  name: "Xe gravel",
-  image: "/images/cyclego/gravel.webp",
-  href: `${bikesHref}&category=Gravel`,
-};
-
-const categories = [
-  gravel,
-  { name: "Xe đường trường", image: "/images/cyclego/road.webp", href: `${bikesHref}&category=Road` },
-  {
-    name: "Xe địa hình",
-    image: "/images/cyclego/trail.webp",
-    href: `${bikesHref}&category=Mountain`,
-  },
-];
+const getBikeLines = cache(async () => {
+  try {
+    return homeCategories(await apiRequest<Category[]>("/categories", { signal: AbortSignal.timeout(5000) }));
+  } catch {
+    return null;
+  }
+});
 
 const homeLinks = [
   {
@@ -49,7 +42,9 @@ export function HomePage() {
   return (
     <main lang="vi" className="mx-auto w-full max-w-7xl space-y-12 px-4 pt-4 pb-14 sm:space-y-16 sm:px-6 sm:pt-6 sm:pb-18 lg:space-y-20 lg:px-8">
       <HomeHero />
-      <Categories />
+      <Suspense fallback={<StoreSkeleton className="h-60" />}>
+        <Categories />
+      </Suspense>
       <Suspense fallback={<StoreSkeleton className="h-60" />}>
         <FeaturedProducts
           type="part"
@@ -58,7 +53,9 @@ export function HomePage() {
         />
         <FeaturedProducts type="bike" title="Xe đạp nổi bật" browseLabel="Xem tất cả xe" />
       </Suspense>
-      <GravelFeature />
+      <Suspense fallback={<StoreSkeleton className="h-60" />}>
+        <GravelFeature />
+      </Suspense>
       <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">
         {homeLinks.map(({ title, description, href, label, icon: Icon }) => (
           <section
@@ -85,7 +82,18 @@ export function HomePage() {
   );
 }
 
-function Categories() {
+async function Categories() {
+  const categories = await getBikeLines();
+  if (!categories?.length) {
+    return (
+      <section className="rounded-lg bg-slate-50 p-6 text-center">
+        <p role="status">{categories ? "Chưa có dòng xe để hiển thị." : "Chưa tải được danh mục xe."}</p>
+        <Link href={bikesHref} className="inline-flex min-h-11 items-center font-semibold underline">
+          Xem tất cả xe đạp
+        </Link>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="category-title">
       <h2 id="category-title" className="text-3xl font-bold tracking-tight sm:text-4xl">
@@ -93,14 +101,14 @@ function Categories() {
       </h2>
       <ul className="mt-5 grid grid-cols-1 gap-3 sm:mt-6 sm:grid-cols-3 sm:gap-4 lg:gap-5">
         {categories.map(({ name, image, href }) => (
-          <li key={name}>
+          <li key={href}>
             <Link
               href={href}
               className="group block overflow-hidden rounded-md border border-zinc-200 bg-white hover:border-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
               <div className="relative aspect-[3/2] overflow-hidden bg-slate-50">
                 <Image
-                  src={image}
+                  src={`/images/cyclego/${image}.webp`}
                   alt=""
                   fill
                   sizes="(min-width: 1280px) 389px, (min-width: 640px) 33vw, 100vw"
@@ -169,13 +177,15 @@ async function FeaturedProducts({
   );
 }
 
-function GravelFeature() {
+async function GravelFeature() {
+  const gravel = (await getBikeLines())?.find((line) => line.image === "gravel");
+  if (!gravel) return null;
   return (
     <section
       aria-labelledby="gravel-feature-title"
       className="grid overflow-hidden rounded-md border border-slate-200 bg-slate-50  md:grid-cols-2"
     >
-      <GravelFeatureImage src={gravel.image} />
+      <GravelFeatureImage src="/images/cyclego/gravel.webp" />
       <div className="flex flex-col items-start justify-center p-6 sm:p-9 lg:p-13">
         <h2
           id="gravel-feature-title"

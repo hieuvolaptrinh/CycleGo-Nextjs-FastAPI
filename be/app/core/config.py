@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 from typing import ClassVar
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings
 from dotenv import load_dotenv
 
@@ -53,6 +53,8 @@ class Configs(BaseSettings):
     STRIPE_WEBHOOK_SECRET: str = os.getenv("STRIPE_WEBHOOK_SECRET", "")
     STRIPE_SUCCESS_URL: str = os.getenv("STRIPE_SUCCESS_URL", "")
     STRIPE_CANCEL_URL: str = os.getenv("STRIPE_CANCEL_URL", "")
+    SHIPPING_STANDARD_FEE_MINOR: int = Field(default=60_000, ge=0, le=9_223_372_036_854_775_807)
+    SHIPPING_EXPRESS_FEE_MINOR: int = Field(default=120_000, ge=0, le=9_223_372_036_854_775_807)
     # database
     DB: str = os.getenv("DB", "postgresql")
     DB_HOST: str = os.getenv("DB_HOST", "localhost")

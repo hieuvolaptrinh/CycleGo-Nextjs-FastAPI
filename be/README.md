@@ -93,9 +93,9 @@ Từ `be/`, dùng PostgreSQL local riêng với `DB_NAME=cyclego_test` theo
 `python -m pytest --noconftest -q tests/integration_tests/test_payment_webhook.py`.
 Các ca này ký nội dung tại chỗ và giả lập truy vấn Stripe, không cần khóa thật.
 
-## RAG Playground
+## Chatbot RAG
 
-Đặt `GEMINI_API_KEY` trong `.env` trước khi chạy FastAPI. Chạy migration trên PostgreSQL có pgvector. Mở `http://localhost:3333/RAG` để nạp văn bản hoặc JSON và hỏi đáp trên toàn bộ tài liệu đã lưu. Mỗi lần nạp tạo một tài liệu mới. Nếu đổi `RAG_EMBEDDING_MODEL`, cần tạo lại embedding cho các tài liệu cũ bằng cùng model.
+Đặt `GEMINI_API_KEY` trong `.env` trước khi chạy FastAPI. Chạy migration trên PostgreSQL có pgvector. Đăng nhập admin rồi mở `http://localhost:3333/admin/rag` để nạp văn bản hoặc JSON, xem đoạn đã tách và xóa tài liệu. Nạp lại cùng tên sẽ thay bản cũ. Nút Đồng bộ sản phẩm (`POST /api/v1/admin/rag/sync`) tạo embedding cho từng sản phẩm đang bán, bỏ qua sản phẩm không đổi và gỡ sản phẩm đã ẩn. API quản lý nằm ở `/api/v1/admin/rag/documents` và chỉ nhận admin. Khách hỏi bằng nút Tư vấn ở mọi trang cửa hàng, gọi `POST /api/v1/rag/chat`. Phản hồi có `answer`, `sources` và `products` (giá, tồn kho lấy trực tiếp từ DB theo tên hoặc SKU xuất hiện trong câu trả lời). Nếu đổi `RAG_EMBEDDING_MODEL`, cần tạo lại embedding cho các tài liệu cũ bằng cùng model.
 
 ## Kiểm tra thay đổi
 
@@ -112,7 +112,13 @@ Với dữ liệu seed mới, lọc `min_price=4550000&max_price=4650000` sẽ k
 
 - Để đổi schema DB của shop, sửa model trong [app/model/](app/model/), đăng ký model mới trong [app/model/shop.py](app/model/shop.py), rồi tạo và rà soát revision mới trong [migrations/versions/](migrations/versions/). Kiểm tra revision bằng `& $bePython -m alembic heads` và `& $bePython -m alembic current`.
 - Khi tạo đơn `pending_payment`, gọi `InventoryService(session).reserve(order_id)` trong cùng giao dịch với đơn và các dòng đơn. Hạn mặc định là 15 phút tính theo giờ PostgreSQL sau khi khóa tồn kho. Bên gọi vẫn có thể truyền `expires_at` kèm múi giờ. Gọi lại cùng đơn và số lượng khi lượt giữ còn hiệu lực trả về hạn cũ.
+- Checkout báo phí bằng `POST /api/v1/orders/shipping-quote` với `address_id` và `delivery_method` (`standard` hoặc `express`). Địa chỉ phải thuộc tài khoản và có đủ thông tin nhận hàng, gồm tỉnh/thành. Phí mặc định cho mọi địa chỉ là 60.000₫ giao thường và 120.000₫ giao nhanh, cấu hình qua `SHIPPING_STANDARD_FEE_MINOR` và `SHIPPING_EXPRESS_FEE_MINOR`.
+- Khi tạo đơn, gửi thêm `delivery_method` và `expected_shipping_fee_minor` từ kết quả báo phí. Backend tính lại phí; nếu đã đổi thì trả `409 shipping_quote_changed` để khách xác nhận lại. Đơn thử lại cùng khóa giữ phương thức và phí đã lưu. Migration `d9c45be21a10` bổ sung phương thức giao hàng, gán `standard` cho đơn cũ và giữ nguyên số tiền của đơn cũ.
+- `POST /api/v1/orders/quote` nhận cùng địa chỉ và phương thức giao, trả giá gốc từng dòng, tạm tính, ưu đãi được chọn, phí giao và tổng phải trả. Báo giá chỉ đọc giỏ, không giữ tồn. Checkout chọn một ưu đãi giảm nhiều nhất theo [promotion-rules.md](../docs/promotion-rules.md), hòa thì lấy ID nhỏ hơn. Combo cần đủ các sản phẩm và số lượng tối thiểu; VIP xét tổng `total_minor` của đơn `COMPLETED` cùng tài khoản. Phần trăm làm tròn xuống trên tiền hàng được áp dụng; phí giao giữ nguyên.
+- Gửi `expected_total_minor` từ báo giá khi tạo đơn. Tổng thay đổi thì backend trả `409 checkout_quote_changed` để khách xem và xác nhận lại. Lượt tạo đơn thành công lưu mức giảm và tên ưu đãi tại thời điểm mua trong `order_discounts`. Thử lại cùng khóa giữ nguyên tổng và ưu đãi của đơn, kể cả khi chương trình đã hết hạn hoặc đổi tên.
 - Chạy `& $bePython -m app.expire_inventory --limit 100` trên DB dev để giải phóng lượt giữ hết hạn. Mỗi giao dịch của lệnh xử lý một đơn.
+- Compose gốc có tiến trình `inventory-expiry` chạy lệnh dọn hạn mỗi 30 giây sau khi backend sẵn sàng. Khởi động từ gốc repo bằng `docker compose --env-file be/.env up -d --build inventory-expiry`. Tiến trình tiếp tục thử ở lượt sau nếu một lượt dọn gặp lỗi.
+- Khách có thể gọi `POST /api/v1/orders/{order_code}/cancel` để hủy đơn `PENDING_PAYMENT` và nhả tồn trong cùng giao dịch. Gọi lặp trả lại trạng thái `CANCELLED`; đơn đã trả tiền trả `409`, mã đơn của người khác trả `404`. Chi tiết đơn có thêm `reservation_status`, `expires_at` và `payment_needs_review`. Trạng thái `expired` có thể xuất hiện trước khi lượt dọn tiếp theo giải phóng tồn. Thanh toán đến muộn được giữ ở trạng thái chờ đối soát.
 - Để kiểm tra riêng tồn kho, trỏ cấu hình DB tới PostgreSQL test có tên kết thúc bằng `_test` rồi chạy `& $bePython -m pytest --noconftest -q tests/integration_tests/test_inventory_service.py` từ `be/`. Mỗi ca tạo và dọn một schema riêng, không cần seed hay fixture của ứng dụng.
 - Khi dùng `pytest`, kiểm tra `DB_HOST` và đặt `DB_NAME` thành database test local riêng đã tạo sẵn, ví dụ `cyclego_test`. Thiết lập này chỉ dùng cho phiên chạy test. [tests/conftest.py](tests/conftest.py) có fixture drop và tạo lại bảng.
 

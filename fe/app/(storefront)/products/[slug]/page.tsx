@@ -10,6 +10,8 @@ import { products } from "@/lib/storefront/catalog";
 import type { StorefrontProduct } from "@/components/section/user/catalog/types";
 import { ProductDetailSection } from "@/components/section/user/product-detail/product-detail-section";
 import { ProductDetailSkeleton } from "@/components/section/user/product-detail/product-detail-skeleton";
+import { AddToCart } from "@/components/section/user/product-detail/add-to-cart";
+import { RefreshStock } from "@/components/section/user/product-detail/refresh-stock";
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
@@ -83,6 +85,7 @@ async function ProductDetailLoader({ params, searchParams }: ProductPageProps) {
 
   return (
     <main className="mx-auto w-full max-w-4xl space-y-4 px-4 py-10">
+      <RefreshStock />
       <Link href="/products" className="underline">Danh mục sản phẩm</Link>
       <p className="text-fg-muted">{product.category.name}</p>
       <h1 className="text-h1">{product.name}</h1>
@@ -93,6 +96,18 @@ async function ProductDetailLoader({ params, searchParams }: ProductPageProps) {
       <Price amount={variant.unit_price_minor} />
       <p>{[variant.color, variant.size].filter(Boolean).join(" · ")}</p>
       <p>Mã sản phẩm: {variant.sku}</p>
+      <nav aria-label="Chọn phiên bản" className="flex flex-wrap gap-2">
+        {product.variants.map((option) => (
+          <Link key={option.id} href={`${productPath}?variant_id=${option.id}`}
+            aria-current={option.id === variant.id ? "page" : undefined}
+            scroll={false}
+            className={`rounded-md border px-4 py-3 ${option.id === variant.id ? "border-brand-600 bg-brand-50 font-semibold" : "border-navy-100"}`}>
+            {[option.size, option.color].filter(Boolean).join(" · ") || option.sku}
+            {option.available_quantity === 0 ? " — Hết hàng" : ""}
+          </Link>
+        ))}
+      </nav>
+      <AddToCart key={variant.id} variantId={variant.id} availableQuantity={variant.available_quantity} />
       {variant.available_quantity > 0 ? <p>Còn hàng</p> : (
         <EmptyState
           title="Hết hàng"

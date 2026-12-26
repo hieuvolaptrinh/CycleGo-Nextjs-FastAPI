@@ -43,6 +43,23 @@ services:
       start_period: 30s
       retries: 5
 
+  inventory-expiry:
+    build:
+      context: ./be
+    env_file:
+      - ./be/.env
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "1543"
+      DB_NAME: ${DB_NAME:-ai-invoice}
+      DB_USER: ${DB_USER:-root}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in be/.env}
+    command: ["sh", "-c", "while true; do python -m app.expire_inventory --limit 100; sleep 30; done"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   postgres_data:
 

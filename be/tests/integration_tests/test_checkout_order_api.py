@@ -1,4 +1,6 @@
 from datetime import datetime, timedelta, timezone
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pytest
 from sqlalchemy import select
@@ -21,6 +23,7 @@ from app.model.user_address import UserAddress
 @pytest.fixture(autouse=True)
 def auth_settings(monkeypatch, mail_outbox):
     monkeypatch.setattr(configs, "SECRET_KEY", "checkout-email-test-key")
+    monkeypatch.setattr(configs, "SHIPPING_STANDARD_FEE_MINOR", 60_000)
 
 
 def register(client, email: str, mail_outbox) -> dict:
@@ -105,8 +108,8 @@ def test_checkout_creates_server_priced_order_and_inventory_hold(client, mail_ou
     assert order_data["status"] == "PENDING_PAYMENT"
     assert order_data["subtotal_minor"] == 3_000_000
     assert order_data["discount_minor"] == 0
-    assert order_data["shipping_fee_minor"] == 0
-    assert order_data["total_minor"] == 3_000_000
+    assert order_data["shipping_fee_minor"] == 60_000
+    assert order_data["total_minor"] == 3_060_000
     assert order_data["expires_at"]
     assert order_data["items"] == [
         {
@@ -190,6 +193,96 @@ def test_checkout_stock_shortage_rolls_back_everything(client, mail_outbox):
         assert session.scalars(select(OrderItem)).all() == []
         assert session.scalars(select(InventoryReservation)).all() == []
         assert session.get(Inventory, seed["variant_id"]).reserved == 0
+
+
+def test_checkout_shortage_can_be_fixed_through_cart_api(client, mail_outbox):
+    seed = seed_checkout(client, mail_outbox, on_hand=1)
+    response = checkout(client, seed, "fix-shortage")
+    assert response.status_code == 409
+    cart = client.get("/api/v1/cart", headers=seed["headers"]).json()["data"]
+    item = cart["items"][0]
+    assert item["variant_id"] == seed["variant_id"]
+    assert item["quantity"] == 2
+    assert item["available_quantity"] == 1
+    updated = client.patch(
+        f"/api/v1/cart/items/{item['id']}", headers=seed["headers"],
+        json={"quantity": 1},
+    )
+    assert updated.status_code == 200
+    response = checkout(client, seed, "fix-shortage")
+    assert response.status_code == 200
+    assert response.json()["data"]["items"][0]["quantity"] == 1
+    with db.session() as session:
+        assert len(session.scalars(select(Order)).all()) == 1
+        assert session.get(Inventory, seed["variant_id"]).reserved == 1
+
+
+def test_checkout_shortage_does_not_hold_other_cart_items(client, mail_outbox):
+    seed = seed_checkout(client, mail_outbox, on_hand=1)
+    with db.session() as session:
+        original = session.get(ProductVariant, seed["variant_id"])
+        extra = ProductVariant(
+            product_id=original.product_id, sku="TRAIL-X1-S-BLUE", size="S",
+            color="Blue", unit_price_minor=1_500_000,
+        )
+        session.add(extra)
+        session.flush()
+        extra_id = extra.id
+        session.add(Inventory(variant_id=extra_id, on_hand=3))
+        cart = session.scalar(select(Cart).where(Cart.user_id == seed["buyer_id"]))
+        session.add(CartItem(cart_id=cart.id, variant_id=extra_id, quantity=1))
+        session.commit()
+    response = checkout(client, seed)
+    assert response.status_code == 409
+    assert response.json()["errors"] == [
+        {"variant_id": seed["variant_id"], "requested": 2, "available": 1}
+    ]
+    with db.session() as session:
+        assert session.scalars(select(Order)).all() == []
+        assert session.scalars(select(OrderItem)).all() == []
+        assert session.scalars(select(InventoryReservation)).all() == []
+        assert session.get(Inventory, extra_id).reserved == 0
+        assert session.get(Inventory, seed["variant_id"]).reserved == 0
+
+
+def test_two_buyers_checkout_the_last_unit(client, mail_outbox):
+    first = seed_checkout(client, mail_outbox, on_hand=1)
+    second_user = register(client, "second-checkout@example.com", mail_outbox)
+    with db.session() as session:
+        first_item = session.scalar(select(CartItem))
+        first_item.quantity = 1
+        second_cart = Cart(user_id=second_user["user_info"]["id"], status="active")
+        session.add(second_cart)
+        session.flush()
+        session.add(CartItem(cart_id=second_cart.id, variant_id=first["variant_id"], quantity=1))
+        address = UserAddress(
+            user_id=second_user["user_info"]["id"], recipient_name="Second buyer",
+            recipient_phone="0900000001", address_text="2 Nguyen Hue",
+        )
+        session.add(address)
+        session.flush()
+        second = {"address_id": address.id, "headers": {
+            "Authorization": f"Bearer {second_user['access_token']}"
+        }}
+        session.commit()
+    barrier = Barrier(2)
+
+    def buy(seed):
+        barrier.wait(timeout=10)
+        return checkout(client, seed)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(buy, [first, second]))
+    assert sorted(response.status_code for response in responses) == [200, 409]
+    failure = next(response for response in responses if response.status_code == 409)
+    assert failure.json()["errors"] == [
+        {"variant_id": first["variant_id"], "requested": 1, "available": 0}
+    ]
+    with db.session() as session:
+        assert len(session.scalars(select(Order)).all()) == 1
+        assert len(session.scalars(select(InventoryReservation)).all()) == 1
+        stock = session.get(Inventory, first["variant_id"])
+        assert (stock.on_hand, stock.reserved) == (1, 1)
 
 
 def test_checkout_rejects_client_supplied_totals(client, mail_outbox):

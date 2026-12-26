@@ -8,7 +8,7 @@ from loguru import logger
 def log_admin_change(
     admin_id: int,
     action: Literal["create", "update", "delete"],
-    resource: Literal["category", "product", "variant", "inventory"],
+    resource: Literal["category", "product", "variant", "inventory", "rag_document"],
     record_id: int,
 ) -> None:
     """Call after the owning transaction has committed successfully."""

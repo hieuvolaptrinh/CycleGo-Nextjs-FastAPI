@@ -16,6 +16,9 @@ from app.schema.order_schema import (
     OrderPage,
     OrderStatusResponse,
     OrderStatusUpdate,
+    ShippingQuoteRequest,
+    ShippingQuoteResponse,
+    CheckoutQuoteResponse,
 )
 from app.services.inventory_service import InsufficientStock, ReservationConflict
 from app.services.order_service import (
@@ -81,6 +84,29 @@ def create_order(
         _raise_checkout_error(error)
 
 
+@router.post("/orders/shipping-quote", response_model=ShippingQuoteResponse)
+@inject
+def shipping_quote(
+    payload: ShippingQuoteRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    service: Annotated[CheckoutOrderService, Depends(Provide[Container.checkout_order_service])],
+) -> ShippingQuoteResponse:
+    return service.shipping_quote(current_user.id, payload)
+
+
+@router.post("/orders/quote", response_model=CheckoutQuoteResponse)
+@inject
+def checkout_quote(
+    payload: ShippingQuoteRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    service: Annotated[CheckoutOrderService, Depends(Provide[Container.checkout_order_service])],
+) -> CheckoutQuoteResponse:
+    try:
+        return service.quote(current_user.id, payload)
+    except (EmptyCart, SnapshotVariantUnavailable) as error:
+        _raise_checkout_error(error)
+
+
 @router.get("/orders", response_model=OrderPage)
 @inject
 def list_orders(
@@ -100,6 +126,16 @@ def get_order(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> CustomerOrderDetailResponse:
     return service.get_order(current_user.id, order_code)
+
+
+@router.post("/orders/{order_code}/cancel", response_model=OrderStatusResponse)
+@inject
+def cancel_order(
+    order_code: OrderCode,
+    service: Annotated[CheckoutOrderService, Depends(Provide[Container.checkout_order_service])],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> OrderStatusResponse:
+    return service.cancel_order(current_user.id, order_code)
 
 
 @router.patch("/admin/orders/{order_code}/status", response_model=OrderStatusResponse)

@@ -24,6 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ApiRequestError } from "@/lib/api/client"
 import {
   getOrder,
+  cancelOrder,
   getOrders,
   type CustomerOrderDetail,
   type CustomerOrderPage,
@@ -31,6 +32,7 @@ import {
 } from "@/lib/api/orders"
 import { getAccessToken, subscribeToAuthChanges } from "@/lib/auth-session"
 import { formatPrice } from "@/lib/storefront/catalog"
+import { useCart } from "@/components/section/user/cart/cart-provider"
 
 type LoadState<T> = {
   data: T | null
@@ -94,8 +96,11 @@ function useOrderPage(page: number) {
 
     setState((current) => ({ ...current, error: null, status: "loading" }))
     try {
-      setState({ data: await getOrders(token, page, pageSize), error: null, status: "ready" })
+      const data = await getOrders(token, page, pageSize)
+      if (getAccessToken() !== token) return
+      setState({ data, error: null, status: "ready" })
     } catch (error) {
+      if (getAccessToken() !== token) return
       if (isUnauthenticated(error)) {
         setState({ data: null, error: null, status: "unauthenticated" })
         return
@@ -107,9 +112,14 @@ function useOrderPage(page: number) {
   React.useEffect(() => {
     const timer = window.setTimeout(() => void refresh(), 0)
     const unsubscribe = subscribeToAuthChanges(() => void refresh())
+    const onReturn = () => { if (!document.hidden) void refresh() }
+    window.addEventListener("focus", onReturn)
+    document.addEventListener("visibilitychange", onReturn)
     return () => {
       window.clearTimeout(timer)
       unsubscribe()
+      window.removeEventListener("focus", onReturn)
+      document.removeEventListener("visibilitychange", onReturn)
     }
   }, [refresh])
 
@@ -128,8 +138,11 @@ function useOrderDetail(orderCode: string) {
 
     setState((current) => ({ ...current, error: null, status: "loading" }))
     try {
-      setState({ data: await getOrder(token, orderCode), error: null, status: "ready" })
+      const data = await getOrder(token, orderCode)
+      if (getAccessToken() !== token) return
+      setState({ data, error: null, status: "ready" })
     } catch (error) {
+      if (getAccessToken() !== token) return
       if (isUnauthenticated(error)) {
         setState({ data: null, error: null, status: "unauthenticated" })
         return
@@ -141,11 +154,23 @@ function useOrderDetail(orderCode: string) {
   React.useEffect(() => {
     const timer = window.setTimeout(() => void refresh(), 0)
     const unsubscribe = subscribeToAuthChanges(() => void refresh())
+    const onReturn = () => { if (!document.hidden) void refresh() }
+    window.addEventListener("focus", onReturn)
+    document.addEventListener("visibilitychange", onReturn)
     return () => {
       window.clearTimeout(timer)
       unsubscribe()
+      window.removeEventListener("focus", onReturn)
+      document.removeEventListener("visibilitychange", onReturn)
     }
   }, [refresh])
+
+  React.useEffect(() => {
+    if (state.data?.reservation_status !== "held" || !state.data.expires_at) return
+    const delay = Math.max(1000, Date.parse(state.data.expires_at) - Date.now() + 1000)
+    const timer = window.setTimeout(() => { if (!document.hidden) void refresh() }, delay)
+    return () => window.clearTimeout(timer)
+  }, [state.data?.reservation_status, state.data?.expires_at, refresh])
 
   return { ...state, refresh }
 }
@@ -232,10 +257,50 @@ export function OrderDetail({ code, invoice = false }: { code: string; invoice?:
   if (status === "error" || !data) return <LoadFailure message={error || "Không tìm thấy đơn hàng này."} onRetry={() => void refresh()} backToOrders />
   if (invoice) return <Invoice order={data} />
 
-  return <OrderDetailContent order={data} />
+  return <OrderDetailContent order={data} onRefresh={refresh} />
 }
 
-function OrderDetailContent({ order }: { order: CustomerOrderDetail }) {
+function OrderStockStatus({ order, onRefresh }: { order: CustomerOrderDetail; onRefresh: () => Promise<void> }) {
+  const { refresh: refreshCart } = useCart()
+  const [pending, setPending] = React.useState(false)
+  const [error, setError] = React.useState("")
+  const busy = React.useRef(false)
+
+  async function cancel() {
+    const token = getAccessToken()
+    if (!token || busy.current) return
+    busy.current = true
+    setPending(true)
+    setError("")
+    try {
+      await cancelOrder(token, order.order_code)
+      if (getAccessToken() !== token) return
+      await Promise.all([refreshCart(), onRefresh()])
+    } catch (requestError) {
+      if (getAccessToken() === token) setError(errorMessage(requestError))
+    } finally {
+      busy.current = false
+      setPending(false)
+    }
+  }
+
+  return <section className="space-y-3 rounded-xl border border-navy-100 bg-white p-5" aria-label="Giữ hàng">
+    {order.reservation_status === "held" && order.expires_at &&
+      <p>Giữ hàng đến {new Date(order.expires_at).toLocaleString("vi-VN")}.</p>}
+    {order.reservation_status === "expired" &&
+      <p>Đã hết thời gian giữ hàng. Kiểm tra lại tồn kho trong giỏ trước khi đặt đơn mới.</p>}
+    {order.reservation_status === "released" && <p>Số lượng đã giữ đã được trả lại kho.</p>}
+    {order.payment_needs_review && <p role="alert">Thanh toán đang chờ đối soát. Hãy liên hệ hỗ trợ kèm mã đơn và kiểm tra trạng thái trước khi thanh toán lại.</p>}
+    {order.status === "PENDING_PAYMENT" && !order.payment_needs_review &&
+      <Button type="button" variant="outline" disabled={pending} onClick={() => void cancel()}>
+        {pending ? "Đang hủy…" : "Hủy đơn và trả lại hàng"}
+      </Button>}
+    <Button type="button" variant="outline" disabled={pending} onClick={() => void onRefresh()}>Cập nhật trạng thái</Button>
+    {error && <p role="alert" className="text-danger-600">{error}</p>}
+  </section>
+}
+
+function OrderDetailContent({ order, onRefresh }: { order: CustomerOrderDetail; onRefresh: () => Promise<void> }) {
   return (
     <div className="space-y-5">
       <section>
@@ -247,6 +312,8 @@ function OrderDetailContent({ order }: { order: CustomerOrderDetail }) {
       </section>
 
       <Tracking order={order} />
+      <p>Phương thức giao hàng: {order.delivery_method === "express" ? "Giao nhanh" : "Giao thường"}</p>
+      <OrderStockStatus order={order} onRefresh={onRefresh} />
 
       <Card className="border-navy-100 bg-white shadow-sm">
         <CardHeader className="border-b border-navy-100 pb-4"><CardTitle className="text-h3 text-navy-900">Sản phẩm đã mua</CardTitle></CardHeader>
@@ -271,7 +338,7 @@ function Tracking({ order }: { order: CustomerOrderDetail }) {
 }
 
 function PaymentSummary({ order }: { order: CustomerOrderDetail }) {
-  return <dl className="space-y-3 text-body-sm tabular-nums text-fg-muted"><div className="flex justify-between gap-4"><dt>Tạm tính</dt><dd>{formatPrice(order.subtotal_minor)}</dd></div>{order.discount_minor > 0 && <div className="flex justify-between gap-4 text-success-600"><dt>Giảm giá</dt><dd>−{formatPrice(order.discount_minor)}</dd></div>}<div className="flex justify-between gap-4"><dt>Phí giao hàng</dt><dd>{formatPrice(order.shipping_fee_minor)}</dd></div><Separator className="bg-navy-100" /><div className="flex justify-between gap-4 text-body font-semibold text-navy-900"><dt>Tổng tiền</dt><dd className="text-price text-brand-700">{formatPrice(order.total_minor)}</dd></div><div className="flex justify-between gap-4 border-t border-navy-100 pt-3"><dt>Trạng thái thanh toán</dt><dd className="font-semibold text-navy-900">{paymentLabel(order.payment_status)}</dd></div></dl>
+  return <dl className="space-y-3 text-body-sm tabular-nums text-fg-muted"><div className="flex justify-between gap-4"><dt>Tạm tính</dt><dd>{formatPrice(order.subtotal_minor)}</dd></div>{order.discount_minor > 0 && <div className="flex justify-between gap-4 text-success-600"><dt>{order.discounts.map((discount) => discount.promotion_name).join(" + ") || "Giảm giá"}</dt><dd>−{formatPrice(order.discount_minor)}</dd></div>}<div className="flex justify-between gap-4"><dt>Phí giao hàng</dt><dd>{formatPrice(order.shipping_fee_minor)}</dd></div><Separator className="bg-navy-100" /><div className="flex justify-between gap-4 text-body font-semibold text-navy-900"><dt>Tổng tiền</dt><dd className="text-price text-brand-700">{formatPrice(order.total_minor)}</dd></div><div className="flex justify-between gap-4 border-t border-navy-100 pt-3"><dt>Trạng thái thanh toán</dt><dd className="font-semibold text-navy-900">{paymentLabel(order.payment_status)}</dd></div></dl>
 }
 
 function Invoice({ order }: { order: CustomerOrderDetail }) {

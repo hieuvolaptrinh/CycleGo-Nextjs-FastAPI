@@ -1,0 +1,32 @@
+import { adminApi, apiRequest } from "../api"
+
+export type RagSourceType = "text" | "json"
+export type RagDocument = { id: number; title: string; source_type: RagSourceType | "catalog"; chunk_count: number }
+export type RagChunk = { chunk_index: number; content: string }
+export type ChatProduct = {
+  variant_id: number
+  name: string
+  slug: string
+  sku: string
+  size: string | null
+  color: string | null
+  unit_price_minor: number
+  available_quantity: number
+  image_url: string | null
+}
+export type ChatAnswer = {
+  answer: string
+  sources: (RagChunk & { document_id: number; title: string; similarity: number })[]
+  products: ChatProduct[]
+}
+
+export const askChatbot = (question: string) =>
+  apiRequest<ChatAnswer>("/rag/chat", { method: "POST", body: JSON.stringify({ question }) })
+
+export const listRagDocuments = () => adminApi.get<RagDocument[]>("/rag/documents")
+export const listRagChunks = (id: number) => adminApi.get<RagChunk[]>(`/rag/documents/${id}/chunks`)
+export const createRagDocument = (body: { title: string; source_type: RagSourceType; content: string }) =>
+  adminApi.post<RagDocument>("/rag/documents", body)
+export const syncRagCatalog = () =>
+  adminApi.post<{ updated: number; unchanged: number; removed: number }>("/rag/sync")
+export const deleteRagDocument = (id: number) => adminApi.delete<unknown>(`/rag/documents/${id}`)

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  ArrowUpRight, Boxes, ChevronRight, LayoutDashboard, LogOut, Package,
+  ArrowUpRight, Boxes, ChevronRight, LayoutDashboard, LogOut, MessageCircle, Package,
   ShoppingBag, Store, TicketPercent, Users,
 } from "lucide-react";
 import type { AuthUser } from "@/lib/types";
@@ -13,6 +13,7 @@ const links = [
   { label: "Đơn hàng", href: "/admin/orders", icon: ShoppingBag },
   { label: "Ưu đãi", href: "/admin/promotions", icon: TicketPercent },
   { label: "Khách", href: "/admin/customers", icon: Users },
+  { label: "Chatbot", href: "/admin/rag", icon: MessageCircle },
 ];
 
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400";
@@ -27,7 +28,7 @@ function AdminNavigation({ current }: { current?: string }) {
       <div className="mx-5 hidden border-t border-navy-600/60 pt-7 pb-3 text-caption font-medium tracking-widest text-navy-200 uppercase lg:block">
         Quản lý cửa hàng
       </div>
-      <nav aria-label="Quản trị" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-navy-100 bg-bg pb-[env(safe-area-inset-bottom)] lg:static lg:flex lg:flex-col lg:gap-1.5 lg:border-0 lg:bg-transparent lg:px-3 lg:pb-6">
+      <nav aria-label="Quản trị" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t border-navy-100 bg-bg pb-[env(safe-area-inset-bottom)] lg:static lg:flex lg:flex-col lg:gap-1.5 lg:border-0 lg:bg-transparent lg:px-3 lg:pb-6">
         {links.map(({ label, href, icon: Icon }) => {
           const selected = current === href;
           return (

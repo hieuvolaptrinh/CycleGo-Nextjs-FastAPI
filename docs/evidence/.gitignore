@@ -4,6 +4,11 @@
 /hn0[1-9]*/**/*.jpeg
 /hn0[1-9]*/**/*.webm
 /hn0[1-9]*/**/*.mp4
+/hn10/**/*.png
+/hn10/**/*.jpg
+/hn10/**/*.jpeg
+/hn10/**/*.webm
+/hn10/**/*.mp4
 /hn11/**/*.png
 /hn11/**/*.jpg
 /hn11/**/*.jpeg

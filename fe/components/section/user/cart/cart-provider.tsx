@@ -86,6 +86,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [refresh])
 
+  React.useEffect(() => {
+    const onReturn = () => {
+      if (!document.hidden && mutationItemId === null) void refresh()
+    }
+    window.addEventListener("focus", onReturn)
+    document.addEventListener("visibilitychange", onReturn)
+    return () => {
+      window.removeEventListener("focus", onReturn)
+      document.removeEventListener("visibilitychange", onReturn)
+    }
+  }, [refresh, mutationItemId])
+
   const updateQuantity = React.useCallback(
     async (itemId: number, quantity: number) => {
       const token = getAccessToken()

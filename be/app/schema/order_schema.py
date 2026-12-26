@@ -23,6 +23,28 @@ class ShippingQuoteResponse(ShippingQuoteRequest):
     shipping_fee_minor: int
 
 
+class OrderDiscountInfo(BaseModel):
+    promotion_id: int
+    promotion_name: str
+    promotion_kind: Literal["sale", "combo", "vip"]
+    amount_minor: int
+
+
+class CheckoutQuoteItem(BaseModel):
+    variant_id: int
+    quantity: int
+    unit_price_minor: int
+    line_subtotal_minor: int
+
+
+class CheckoutQuoteResponse(ShippingQuoteResponse):
+    subtotal_minor: int
+    discount_minor: int
+    total_minor: int
+    discounts: list[OrderDiscountInfo]
+    items: list[CheckoutQuoteItem]
+
+
 class OrderSnapshotItemCreate(BaseModel):
     """A selected SKU and its quantity; prices are always read from the database."""
 
@@ -84,6 +106,7 @@ class OrderSnapshotResponse(BaseModel):
     delivery_method: DeliveryMethod = "standard"
     total_minor: int
     items: list[OrderSnapshotItemResponse]
+    discounts: list[OrderDiscountInfo] = Field(default_factory=list)
 
 
 class CheckoutOrderCreate(BaseModel):
@@ -95,6 +118,7 @@ class CheckoutOrderCreate(BaseModel):
     address_id: int = Field(gt=0, le=MAX_IDENTIFIER)
     delivery_method: DeliveryMethod = "standard"
     expected_shipping_fee_minor: int | None = Field(default=None, ge=0, le=MAX_MONEY_MINOR)
+    expected_total_minor: int | None = Field(default=None, ge=0, le=MAX_MONEY_MINOR)
 
     @field_validator("checkout_key", mode="before")
     @classmethod
@@ -142,6 +166,7 @@ class OrderPage(BaseModel):
 
 
 class CustomerOrderDetailResponse(OrderSummaryResponse):
+    discounts: list[OrderDiscountInfo] = Field(default_factory=list)
     delivery_method: DeliveryMethod = "standard"
     reservation_status: Literal["held", "captured", "released", "expired"] | None = None
     expires_at: datetime | None = None

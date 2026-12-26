@@ -8,6 +8,27 @@ export type ShippingQuote = {
   shipping_fee_minor: number
 }
 
+export type OrderDiscount = {
+  promotion_id: number
+  promotion_name: string
+  promotion_kind: "sale" | "combo" | "vip"
+  amount_minor: number
+}
+
+export type CheckoutQuote = ShippingQuote & {
+  subtotal_minor: number
+  discount_minor: number
+  total_minor: number
+  discounts: OrderDiscount[]
+  items: { variant_id: number; quantity: number; unit_price_minor: number; line_subtotal_minor: number }[]
+}
+
+export function getCheckoutQuote(accessToken: string, addressId: number, method: DeliveryMethod, signal?: AbortSignal) {
+  return apiRequest<CheckoutQuote>("/orders/quote", {
+    method: "POST", body: JSON.stringify({ address_id: addressId, delivery_method: method }), signal,
+  }, accessToken)
+}
+
 export function getShippingQuote(accessToken: string, addressId: number, method: DeliveryMethod, signal?: AbortSignal) {
   return apiRequest<ShippingQuote>("/orders/shipping-quote", {
     method: "POST", body: JSON.stringify({ address_id: addressId, delivery_method: method }), signal,
@@ -44,6 +65,7 @@ export type CustomerOrderItem = {
 }
 
 export type CustomerOrderDetail = CustomerOrderSummary & {
+  discounts: OrderDiscount[]
   delivery_method: DeliveryMethod
   reservation_status: "held" | "captured" | "released" | "expired" | null
   expires_at: string | null
@@ -74,6 +96,7 @@ export function getOrders(accessToken: string, page = 1, pageSize = 20) {
 }
 
 export type CheckoutOrder = {
+  discounts: OrderDiscount[]
   delivery_method: DeliveryMethod
   order_code: string
   status: string
@@ -86,12 +109,13 @@ export type CheckoutOrder = {
 
 export function createCheckoutOrder(
   accessToken: string, checkoutKey: string, addressId: number,
-  deliveryMethod: DeliveryMethod = "standard", expectedShippingFee?: number,
+  deliveryMethod: DeliveryMethod = "standard", expectedShippingFee?: number, expectedTotal?: number,
 ) {
   return apiRequest<CheckoutOrder>(
     "/orders",
     { method: "POST", body: JSON.stringify({ checkout_key: checkoutKey, address_id: addressId,
-      delivery_method: deliveryMethod, expected_shipping_fee_minor: expectedShippingFee }) },
+      delivery_method: deliveryMethod, expected_shipping_fee_minor: expectedShippingFee,
+      expected_total_minor: expectedTotal }) },
     accessToken,
   )
 }

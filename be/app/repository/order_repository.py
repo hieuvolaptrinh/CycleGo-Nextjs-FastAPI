@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.model.order import Order
 from app.model.order_item import OrderItem
+from app.model.order_discount import OrderDiscount
 from app.model.order_status_history import OrderStatusHistory
 from app.model.payment import Payment
 from app.model.payment_event import PaymentEvent
@@ -26,6 +27,12 @@ class SnapshotSource:
 class OrderRepository:
     def __init__(self, session_factory: Callable[[], AbstractContextManager[Session]]):
         self.session_factory = session_factory
+
+    @staticmethod
+    def order_discounts(session: Session, order_id: int) -> list[OrderDiscount]:
+        return list(session.scalars(select(OrderDiscount).where(
+            OrderDiscount.order_id == order_id
+        ).order_by(OrderDiscount.id)))
 
     @staticmethod
     def database_time(session: Session) -> datetime:

@@ -18,6 +18,7 @@ from app.schema.order_schema import (
     OrderStatusUpdate,
     ShippingQuoteRequest,
     ShippingQuoteResponse,
+    CheckoutQuoteResponse,
 )
 from app.services.inventory_service import InsufficientStock, ReservationConflict
 from app.services.order_service import (
@@ -91,6 +92,19 @@ def shipping_quote(
     service: Annotated[CheckoutOrderService, Depends(Provide[Container.checkout_order_service])],
 ) -> ShippingQuoteResponse:
     return service.shipping_quote(current_user.id, payload)
+
+
+@router.post("/orders/quote", response_model=CheckoutQuoteResponse)
+@inject
+def checkout_quote(
+    payload: ShippingQuoteRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    service: Annotated[CheckoutOrderService, Depends(Provide[Container.checkout_order_service])],
+) -> CheckoutQuoteResponse:
+    try:
+        return service.quote(current_user.id, payload)
+    except (EmptyCart, SnapshotVariantUnavailable) as error:
+        _raise_checkout_error(error)
 
 
 @router.get("/orders", response_model=OrderPage)

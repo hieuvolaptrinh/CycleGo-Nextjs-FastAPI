@@ -57,6 +57,10 @@ docker compose up -d --build
 FastAPI is exposed on 127.0.0.1:8888, matching the frontend default NEXT_PUBLIC_API_URL. PostgreSQL data volumes are preserved. No local/override Compose file is required. The proxy network configured in the main Compose file must exist.
 
 
+## Checkout và thanh toán Stripe test
+
+Checkout lưu khóa thử lại theo tài khoản và nội dung giỏ trong sessionStorage trước khi tạo đơn. Sau khi có mã đơn, `/checkout/payment?order_code=...` mở phiên Stripe test qua backend; reload hoặc lỗi mạng tiếp tục trên cùng đơn. Trang `/checkout/result/[code]` đọc trạng thái thật từ backend, tự tải lại tối đa 15 lần cách nhau 2 giây và có nút cập nhật thủ công. Quay lại từ Stripe bằng URL hủy không tự hủy đơn hoặc nhả hàng. Cấu hình các URL trả về có `{order_code}` theo hướng dẫn backend khi triển khai.
+
 ## Email verification and forgotten passwords
 
 `/sign-up` now opens `/verify-email` after registering. The six-digit code must be confirmed before a session is stored. The page supports pasting the full code, resending with a 60-second countdown, and changing the email address used to request a code. Signup requires a matching password confirmation before sending a request. Returning users enter email/password on the sign-in page; only a correct password for an unverified account triggers a verification-code request and redirects directly to code entry. Failed credentials stay on sign-in without requesting a code. There is no separate unfinished-verification link. If mail delivery fails, code entry shows a retryable error and enables resend. The safe `next` destination is preserved through these pages.

@@ -147,7 +147,14 @@ async function FeaturedProducts({
     );
     featured = page.items;
   } catch {
-    return <Link href={type === "bike" ? bikesHref : componentsHref}>{browseLabel}</Link>;
+    return (
+      <Link
+        href={type === "bike" ? bikesHref : componentsHref}
+        className="flex min-h-11 items-center justify-between gap-2 rounded-md border border-slate-200 px-4 font-semibold text-[#173350] hover:border-emerald-400"
+      >
+        {browseLabel} <ArrowRight aria-hidden="true" className="size-4" />
+      </Link>
+    );
   }
   if (!featured.length) return null;
 

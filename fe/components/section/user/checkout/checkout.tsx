@@ -1,15 +1,17 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShoppingBag } from "lucide-react";
 import { getAccessToken } from "@/lib/auth-session";
 import { ApiRequestError } from "@/lib/api/client";
-import { createCheckoutOrder } from "@/lib/api/orders";
+import { createCheckoutOrder, getShippingQuote, type DeliveryMethod, type ShippingQuote } from "@/lib/api/orders";
+import { persistAddress } from "@/lib/api/profile";
 import { readStockConflicts, type StockConflict } from "@/lib/checkout-stock";
 import { formatPrice } from "@/lib/storefront/catalog";
-import { useShop } from "@/lib/storefront/store";
+import { clearSession, useShop, type Address } from "@/lib/storefront/store";
+import { AddressEditor } from "@/components/section/user/account/addresses";
 import { useCart } from "@/components/section/user/cart/cart-provider";
 import { AddressDetails, CheckoutFrame, CheckoutGate, CheckoutLoading, CheckoutMessage } from "./checkout-ui";
 import styles from "./checkout.module.css";
@@ -35,7 +37,7 @@ export function Checkout() {
 }
 
 function CheckoutForm() {
-  const { state } = useShop();
+  const { state, refreshAccount } = useShop();
   const { cart, status, error, mutationItemId, refresh, updateQuantity, removeItem } = useCart();
   const router = useRouter();
   const [addressChoice, setAddressChoice] = useState("");
@@ -43,20 +45,68 @@ function CheckoutForm() {
   const [orderError, setOrderError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [addingAddress, setAddingAddress] = useState(false);
+  const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>("standard");
+  const [quoteAttempt, setQuoteAttempt] = useState(0);
+  const [quoteState, setQuoteState] = useState<{
+    context: string; quote: ShippingQuote | null; error: string;
+  } | null>(null);
   const busy = useRef(false);
   const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
   const address = state.addresses.find((item) => item.id === addressChoice) ??
     state.addresses.find((item) => item.isDefault) ?? state.addresses[0];
+  const addressId = address ? Number(address.id) : null;
+  const hasItems = cart.items.length > 0;
+  const quoteContext = JSON.stringify([state.userId, address, deliveryMethod, quoteAttempt]);
+  const quote = quoteState?.context === quoteContext ? quoteState.quote : null;
+  const quoteError = quoteState?.context === quoteContext ? quoteState.error : "";
+
+  useEffect(() => {
+    const token = getAccessToken();
+    if (!token || addressId === null || !hasItems) return;
+    const controller = new AbortController();
+    const pendingQuote = getShippingQuote(token, addressId, deliveryMethod, controller.signal);
+    async function load() {
+      try {
+        const result = await pendingQuote;
+        if (controller.signal.aborted || getAccessToken() !== token) return;
+        setQuoteState({ context: quoteContext, quote: result, error: "" });
+      } catch (error) {
+        if (controller.signal.aborted || getAccessToken() !== token) return;
+        if (error instanceof ApiRequestError && error.status === 401) {
+          clearSession();
+          return;
+        }
+        let message = error instanceof Error ? error.message : "Chưa tính được phí giao hàng.";
+        if (message === "shipping_address_incomplete") {
+          message = "Bổ sung tỉnh/thành và thông tin nhận hàng trong địa chỉ.";
+        }
+        setQuoteState({ context: quoteContext, quote: null, error: message });
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [addressId, deliveryMethod, quoteContext, hasItems]);
+
+  async function saveAddress(newAddress: Address) {
+    const token = getAccessToken();
+    if (!token) throw new Error("Đăng nhập lại để lưu địa chỉ.");
+    const saved = await persistAddress(newAddress, token);
+    if (getAccessToken() !== token) return;
+    await refreshAccount(true);
+    setAddressChoice(saved.id);
+    setAddingAddress(false);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy.current || editing || mutationItemId !== null || !address || !cart.items.length) return;
+    if (busy.current || editing || addingAddress || mutationItemId !== null || !address || !quote || !cart.items.length) return;
     const token = getAccessToken();
     if (!token) {
       router.push("/sign-in?next=/checkout");
       return;
     }
-    const fingerprint = JSON.stringify([token, address.id, cart.items.map((item) => [item.variant_id, item.quantity])]);
+    const fingerprint = JSON.stringify([token, address.id, deliveryMethod, cart.items.map((item) => [item.variant_id, item.quantity])]);
     if (attempt.current?.fingerprint !== fingerprint) {
       attempt.current = { fingerprint, key: crypto.randomUUID() };
     }
@@ -65,13 +115,19 @@ function CheckoutForm() {
     setOrderError("");
     setConflicts([]);
     try {
-      const order = await createCheckoutOrder(token, attempt.current.key, Number(address.id));
+      const order = await createCheckoutOrder(token, attempt.current.key, Number(address.id),
+        deliveryMethod, quote.shipping_fee_minor);
       if (getAccessToken() !== token) return;
       router.push(`/account/orders/${encodeURIComponent(order.order_code)}`);
     } catch (requestError) {
       if (getAccessToken() !== token) return;
       if (requestError instanceof ApiRequestError && requestError.status === 401) {
         router.push("/sign-in?next=/checkout");
+        return;
+      }
+      if (requestError instanceof ApiRequestError && requestError.message === "shipping_quote_changed") {
+        setQuoteAttempt((current) => current + 1);
+        setOrderError("Phí giao đã thay đổi. Kiểm tra tổng mới rồi xác nhận lại.");
         return;
       }
       const shortages = requestError instanceof ApiRequestError && requestError.status === 409
@@ -117,6 +173,13 @@ function CheckoutForm() {
 
   const disabled = submitting || editing || mutationItemId !== null;
   return (
+    <>
+    {addingAddress && <section className={`${styles.card} mb-5 p-5`} aria-label="Địa chỉ mới">
+      <h2 className="mb-4 text-xl font-semibold">Nhập địa chỉ mới</h2>
+      <AddressEditor address={{ id: "", label: "Nhận hàng", name: state.profile?.name ?? "",
+        phone: state.profile?.phone ?? "", line1: "", city: "", isDefault: false }}
+        onSave={saveAddress} onCancel={() => setAddingAddress(false)} />
+    </section>}
     <form onSubmit={submit} className="grid items-start gap-5 lg:grid-cols-[1fr_24rem]">
       <section className={`${styles.card} space-y-4 p-5`} aria-label="Sản phẩm trong đơn">
         <h2 className="text-xl font-semibold">Sản phẩm</h2>
@@ -157,12 +220,26 @@ function CheckoutForm() {
           <AddressDetails address={address} />
         </> : <p>Thêm địa chỉ nhận hàng để tiếp tục.</p>}
         <Link href="/account/addresses" className={styles.link}>Thêm hoặc sửa địa chỉ</Link>
+        <button type="button" disabled={disabled || addingAddress} className={styles.secondary}
+          onClick={() => setAddingAddress(true)}>Nhập địa chỉ mới</button>
+        <fieldset className="space-y-2" disabled={disabled || addingAddress}>
+          <legend className="font-semibold">Phương thức giao hàng</legend>
+          <label className="flex items-center gap-2"><input type="radio" name="delivery_method"
+            checked={deliveryMethod === "standard"} onChange={() => setDeliveryMethod("standard")} />Giao thường</label>
+          <label className="flex items-center gap-2"><input type="radio" name="delivery_method"
+            checked={deliveryMethod === "express"} onChange={() => setDeliveryMethod("express")} />Giao nhanh</label>
+        </fieldset>
         <p className="flex justify-between gap-3 font-semibold"><span>Tạm tính sản phẩm</span><span>{formatPrice(cart.subtotal_minor)}</span></p>
-        <p className={`${styles.muted} text-sm`}>Số tiền và thời hạn giữ hàng được hiển thị trên đơn sau khi xác nhận.</p>
-        <button type="submit" disabled={disabled || !address} className={`${styles.primary} w-full`}>
+        {quote ? <>
+          <p className="flex justify-between gap-3"><span>Phí giao hàng</span><span>{formatPrice(quote.shipping_fee_minor)}</span></p>
+          <p className="flex justify-between gap-3 font-semibold"><span>Tổng dự kiến</span><span>{formatPrice(cart.subtotal_minor + quote.shipping_fee_minor)}</span></p>
+        </> : address && <p role="status">{quoteError || "Đang tính phí giao hàng…"}</p>}
+        {quoteError && <button type="button" className={styles.secondary} onClick={() => setQuoteAttempt((current) => current + 1)}>Thử lại phí giao</button>}
+        <button type="submit" disabled={disabled || addingAddress || !address || !quote} className={`${styles.primary} w-full`}>
           {submitting ? "Đang kiểm tra tồn kho…" : "Xác nhận và giữ hàng"}
         </button>
       </aside>
     </form>
+    </>
   );
 }

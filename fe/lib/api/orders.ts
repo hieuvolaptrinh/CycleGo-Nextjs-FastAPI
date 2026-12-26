@@ -1,5 +1,19 @@
 import { apiRequest } from "./client"
 
+export type DeliveryMethod = "standard" | "express"
+export type ShippingQuote = {
+  address_id: number
+  delivery_method: DeliveryMethod
+  currency: "VND"
+  shipping_fee_minor: number
+}
+
+export function getShippingQuote(accessToken: string, addressId: number, method: DeliveryMethod, signal?: AbortSignal) {
+  return apiRequest<ShippingQuote>("/orders/shipping-quote", {
+    method: "POST", body: JSON.stringify({ address_id: addressId, delivery_method: method }), signal,
+  }, accessToken)
+}
+
 export type CustomerOrderSummary = {
   order_code: string
   status: string
@@ -30,6 +44,7 @@ export type CustomerOrderItem = {
 }
 
 export type CustomerOrderDetail = CustomerOrderSummary & {
+  delivery_method: DeliveryMethod
   reservation_status: "held" | "captured" | "released" | "expired" | null
   expires_at: string | null
   payment_needs_review: boolean
@@ -59,6 +74,7 @@ export function getOrders(accessToken: string, page = 1, pageSize = 20) {
 }
 
 export type CheckoutOrder = {
+  delivery_method: DeliveryMethod
   order_code: string
   status: string
   subtotal_minor: number
@@ -68,10 +84,14 @@ export type CheckoutOrder = {
   expires_at: string
 }
 
-export function createCheckoutOrder(accessToken: string, checkoutKey: string, addressId: number) {
+export function createCheckoutOrder(
+  accessToken: string, checkoutKey: string, addressId: number,
+  deliveryMethod: DeliveryMethod = "standard", expectedShippingFee?: number,
+) {
   return apiRequest<CheckoutOrder>(
     "/orders",
-    { method: "POST", body: JSON.stringify({ checkout_key: checkoutKey, address_id: addressId }) },
+    { method: "POST", body: JSON.stringify({ checkout_key: checkoutKey, address_id: addressId,
+      delivery_method: deliveryMethod, expected_shipping_fee_minor: expectedShippingFee }) },
     accessToken,
   )
 }

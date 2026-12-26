@@ -312,6 +312,7 @@ function OrderDetailContent({ order, onRefresh }: { order: CustomerOrderDetail; 
       </section>
 
       <Tracking order={order} />
+      <p>Phương thức giao hàng: {order.delivery_method === "express" ? "Giao nhanh" : "Giao thường"}</p>
       <OrderStockStatus order={order} onRefresh={onRefresh} />
 
       <Card className="border-navy-100 bg-white shadow-sm">

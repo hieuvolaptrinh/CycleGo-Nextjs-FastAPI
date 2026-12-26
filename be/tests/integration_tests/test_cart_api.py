@@ -1,24 +1,33 @@
 import pytest
 
 from app.core.config import configs
-from app.core.security import create_access_token
 from app.main import db
 from app.model.category import Category
 from app.model.inventory import Inventory
 from app.model.product import Product
 from app.model.product_image import ProductImage
 from app.model.product_variant import ProductVariant
-from app.model.user import User
 
 
 @pytest.fixture
-def cart_seed(client, monkeypatch):
+def cart_seed(client, monkeypatch, mail_outbox):
     monkeypatch.setattr(configs, "SECRET_KEY", "cart-api-test-secret")
+    tokens = []
+    for email in ("cart-buyer@example.com", "other-buyer@example.com"):
+        response = client.post(
+            "/api/v1/auth/sign-up",
+            data={"email": email, "password": "test-password", "phone_number": "0123456789"},
+        )
+        assert response.status_code == 201
+        response = client.post(
+            "/api/v1/auth/verify-email",
+            json={"email": email, "code": mail_outbox[-1]["code"]},
+        )
+        assert response.status_code == 200
+        tokens.append(response.json()["data"]["access_token"])
     with db.session() as session:
-        buyer = User(email="cart-buyer@example.com", password="test-password")
-        other_buyer = User(email="other-buyer@example.com", password="test-password")
         category = Category(name="Bikes", slug="bikes")
-        session.add_all([buyer, other_buyer, category])
+        session.add(category)
         session.flush()
 
         bike = Product(
@@ -67,8 +76,6 @@ def cart_seed(client, monkeypatch):
                 ProductImage(product_id=bike.id, variant_id=in_stock.id, url="https://example.test/x1.jpg"),
             ]
         )
-        buyer_id, buyer_email = buyer.id, buyer.email
-        other_buyer_id, other_buyer_email = other_buyer.id, other_buyer.email
         in_stock_id, accessory_id, sold_out_id = (
             in_stock.id,
             accessory.id,
@@ -76,13 +83,9 @@ def cart_seed(client, monkeypatch):
         )
         session.commit()
 
-    token, _ = create_access_token({"id": buyer_id, "email": buyer_email})
-    other_token, _ = create_access_token(
-        {"id": other_buyer_id, "email": other_buyer_email}
-    )
     return {
-        "headers": {"Authorization": f"Bearer {token}"},
-        "other_headers": {"Authorization": f"Bearer {other_token}"},
+        "headers": {"Authorization": f"Bearer {tokens[0]}"},
+        "other_headers": {"Authorization": f"Bearer {tokens[1]}"},
         "in_stock_id": in_stock_id,
         "accessory_id": accessory_id,
         "sold_out_id": sold_out_id,

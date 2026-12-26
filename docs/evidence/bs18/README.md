@@ -22,3 +22,12 @@ So sánh bản gốc `aa9f5c9` với giao diện sau `5e48f0f`. Ghép các ảnh
 - Tiền hàng 4.800.000 ₫, giảm 450.000 ₫, giao thường 60.000 ₫. “Sale 10% Trail X1” là tên ưu đãi trong dữ liệu mẫu. Giữ nguyên tên sản phẩm, mã hàng, thương hiệu và dữ liệu do người dùng nhập.
 - Rà thêm nhãn điều hướng, danh mục, chi tiết sản phẩm, tài khoản, địa chỉ và trạng thái thanh toán trong mã nguồn. Bảng trên ghi riêng các luồng đã chạy. Không sửa nghiệp vụ ưu đãi, quản trị hay Stripe.
 - Trong thư mục `fe`, chạy `npm run build`, `npm run test:unit` (59/59 đạt) và ESLint trên các tệp mã nguồn đã sửa (đạt).
+
+## Kiểm tra lại sau khi đồng bộ #61
+
+Ảnh và video trên Drive ở đầu báo cáo ghi lại bản BS-18 ban đầu. Kết quả dưới đây áp dụng cho bản đã đồng bộ với `08c3b71`, bao gồm chỉnh sửa bố cục ở `5867d09`.
+
+- Trên Edge ở 390 × 844 và 1366 × 900, đã kiểm tra lại 3 chủ đề, 6 câu hỏi và liên kết trong Hỗ trợ. Trang xác nhận đơn khôi phục được tổng tiền sau lỗi 503 giả lập và phản hồi chậm.
+- Đăng nhập qua biểu mẫu trên `http://localhost:3333`, kiểm tra giỏ trống, thêm dữ liệu thử qua API rồi từ trang chủ mở giỏ và xác nhận giữ hàng. Dùng FastAPI và PostgreSQL cục bộ, bổ sung tồn kho mẫu để mỗi lượt có xe cỡ M.
+- Mở trang thanh toán, chuyển đến biên nhận và tải lại. Tổng tiền vẫn là 4.410.000 ₫. Các nút và liên kết trên hai trang đã tách dòng, không tràn ngang. Mở sổ địa chỉ và xác nhận nhãn “Nhà riêng”. Không chuyển sang Stripe hoặc thanh toán thật.
+- Build thành công, ESLint đạt trên các tệp đã sửa, 67/67 bài kiểm thử tự động đạt.

@@ -1,5 +1,7 @@
 "use client";
 
+import { customerMessage } from "@/lib/storefront/display-text";
+
 import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from "react";
 import { ApiRequestError } from "@/lib/api/client";
 import { profilePhonePattern, validateProfile, type ProfileFieldErrors } from "@/lib/profile-validation";
@@ -45,10 +47,10 @@ function ProfileForm({ profile, saveProfile }: { profile: Profile; saveProfile: 
     const next = { name: values.name.trim(), email: values.email.trim().toLowerCase(), phone: (values.phone || "").trim() };
     const nextErrors = validateProfile(next);
     const email = form.elements.namedItem("email") as HTMLInputElement;
-    if (!email.validity.valid) nextErrors.email = "Enter a valid email address.";
+    if (!email.validity.valid) nextErrors.email = "Vui lòng nhập địa chỉ email hợp lệ.";
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
-      setNotice({ type: "error", text: "Please check the highlighted fields." });
+      setNotice({ type: "error", text: "Vui lòng kiểm tra các trường được đánh dấu." });
       (form.elements.namedItem(Object.keys(nextErrors)[0]) as HTMLInputElement)?.focus();
       return;
     }
@@ -62,18 +64,18 @@ function ProfileForm({ profile, saveProfile }: { profile: Profile; saveProfile: 
       setEmailVerification(saved.emailVerification ?? null);
       setNotice({ type: "success", text: saved.emailVerification
         ? "Hồ sơ đã lưu. Hãy xác thực email mới để hoàn tất đổi email."
-        : "Profile saved." });
+        : "Đã lưu hồ sơ." });
     } catch (error) {
       if (error instanceof ApiRequestError) {
         const fields = { full_name: "name", phone_number: "phone", email: "email" } as const;
         const fieldErrors: ProfileFieldErrors = {};
         for (const detail of error.errors || []) {
           const field = fields[detail.field as keyof typeof fields];
-          if (field) fieldErrors[field] = detail.message.replace(/^Value error, /, "");
+          if (field) fieldErrors[field] = customerMessage(detail.message.replace(/^Value error, /, ""), "Vui lòng kiểm tra lại thông tin.");
         }
         setErrors(fieldErrors);
       }
-      setNotice({ type: "error", text: error instanceof Error ? error.message : "Could not save your profile. Please try again." });
+      setNotice({ type: "error", text: customerMessage(error, "Chưa lưu được hồ sơ. Vui lòng thử lại.") });
     } finally {
       pending.current = false;
       setSaving(false);
@@ -88,21 +90,21 @@ function ProfileForm({ profile, saveProfile }: { profile: Profile; saveProfile: 
 
   return (
     <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-8">
-      <h2 className="text-2xl font-semibold tracking-tight text-emerald-950">Profile</h2>
-      <p className="mt-2 text-sm leading-6 text-zinc-600">Update the contact details you use for CycleGo.</p>
-      <form className="mt-6 max-w-xl" onSubmit={save} noValidate aria-label="Profile" aria-busy={saving}>
+      <h2 className="text-2xl font-semibold tracking-tight text-emerald-950">Hồ sơ</h2>
+      <p className="mt-2 text-sm leading-6 text-zinc-600">Cập nhật thông tin liên hệ của bạn trên CycleGo.</p>
+      <form className="mt-6 max-w-xl" onSubmit={save} noValidate aria-label="Hồ sơ" aria-busy={saving}>
         <fieldset disabled={saving || checkingEmail || Boolean(emailVerification)} className="space-y-4">
-          <legend className="sr-only">Contact details</legend>
-          <ProfileField label="Full name" name="name" autoComplete="name" value={values.name}
+          <legend className="sr-only">Thông tin liên hệ</legend>
+          <ProfileField label="Họ và tên" name="name" autoComplete="name" value={values.name}
             onChange={(event) => change("name", event.target.value)} maxLength={100} required error={errors.name} />
-          <ProfileField label="Email address" name="email" type="email" autoComplete="email" value={values.email}
+          <ProfileField label="Địa chỉ email" name="email" type="email" autoComplete="email" value={values.email}
             onChange={(event) => change("email", event.target.value)} maxLength={254} required={Boolean(profile.email)} error={errors.email} />
-          <ProfileField label="Phone number" name="phone" type="tel" autoComplete="tel" value={values.phone || ""}
+          <ProfileField label="Số điện thoại" name="phone" type="tel" autoComplete="tel" value={values.phone || ""}
             onChange={(event) => change("phone", event.target.value)} maxLength={32} required pattern={profilePhonePattern}
             aria-describedby="profile-phone-hint" error={errors.phone} />
-          <p id="profile-phone-hint" className="text-sm leading-6 text-zinc-500">Use 8–15 digits. Spaces, parentheses, dots, hyphens and a leading + are allowed.</p>
+          <p id="profile-phone-hint" className="text-sm leading-6 text-zinc-500">Nhập từ 8 đến 15 chữ số. Bạn có thể dùng khoảng trắng, dấu ngoặc đơn, dấu chấm, dấu gạch nối và dấu + ở đầu số.</p>
           <div className="flex flex-wrap items-center gap-4 pt-2">
-            <button type="submit" disabled={saving} className={primaryAction}>{saving ? "Saving…" : "Save changes"}</button>
+            <button type="submit" disabled={saving} className={primaryAction}>{saving ? "Đang lưu…" : "Lưu thay đổi"}</button>
           </div>
         </fieldset>
         {notice && <p role={notice.type === "error" ? "alert" : "status"}

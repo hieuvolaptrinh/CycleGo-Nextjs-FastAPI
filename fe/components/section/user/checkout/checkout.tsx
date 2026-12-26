@@ -198,7 +198,7 @@ function CheckoutForm() {
       <section className={`${styles.card} space-y-4 p-5`} aria-label="Sản phẩm trong đơn">
         <h2 className="text-xl font-semibold">Sản phẩm</h2>
         {orderError && <p role="alert" className={styles.error}>{orderError}</p>}
-        {error && <p role="alert" className={styles.error}>{error}</p>}
+        {error && <p role="alert" className={styles.error}>{customerMessage(error, "Chưa cập nhật được giỏ hàng.")}</p>}
         {cart.items.map((item) => {
           const conflict = conflicts.find((entry) => entry.variantId === item.variant_id &&
             (entry.requested === null || entry.requested === item.quantity));

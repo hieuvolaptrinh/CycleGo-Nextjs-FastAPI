@@ -8,13 +8,13 @@ import { useShop } from "@/lib/storefront/store";
 import { primaryAction, textAction } from "../auth/form-ui";
 
 const accountLinks = [
-  { href: "/account", label: "Profile", icon: UserRound },
-  { href: "/account/addresses", label: "Addresses", icon: MapPin },
-  { href: "/account/orders", label: "Orders", icon: Package },
+  { href: "/account", label: "Hồ sơ", icon: UserRound },
+  { href: "/account/addresses", label: "Địa chỉ", icon: MapPin },
+  { href: "/account/orders", label: "Đơn hàng", icon: Package },
 ];
 
 export function AccountLoading() {
-  return <p role="status" className="mx-auto max-w-6xl px-4 py-16 text-sm text-zinc-600 sm:px-6">Loading your account…</p>;
+  return <p role="status" className="mx-auto max-w-6xl px-4 py-16 text-sm text-zinc-600 sm:px-6">Đang tải tài khoản…</p>;
 }
 
 export function AccountShell({ children }: { children: ReactNode }) {
@@ -27,7 +27,7 @@ export function AccountShell({ children }: { children: ReactNode }) {
   if (state.accountError) return (
     <main className="mx-auto max-w-6xl px-4 py-16">
       <p role="alert" className="text-red-700">{state.accountError}</p>
-      <button type="button" className={primaryAction} onClick={() => void refreshAccount()}>Try again</button>
+      <button type="button" className={primaryAction} onClick={() => void refreshAccount()}>Thử lại</button>
     </main>
   );
 
@@ -39,11 +39,11 @@ export function AccountShell({ children }: { children: ReactNode }) {
           <div className="mx-auto mb-5 grid size-12 place-items-center rounded-2xl bg-emerald-50 text-emerald-800">
             <UserRound aria-hidden="true" className="size-6" />
           </div>
-          <h1 className="text-3xl font-semibold tracking-tight text-emerald-950">Your account</h1>
-          <p className="mt-3 text-sm leading-6 text-zinc-600">Sign in to manage your profile, track your orders, and view paid invoices.</p>
+          <h1 className="text-3xl font-semibold tracking-tight text-emerald-950">Tài khoản của bạn</h1>
+          <p className="mt-3 text-sm leading-6 text-zinc-600">Đăng nhập để quản lý hồ sơ, theo dõi đơn hàng và xem hóa đơn đã thanh toán.</p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-4">
-            <Link className={primaryAction} href={{ pathname: "/sign-in", query: { next } }}>Sign in</Link>
-            <Link className={textAction} href={{ pathname: "/sign-up", query: { next } }}>Create an account</Link>
+            <Link className={primaryAction} href={{ pathname: "/sign-in", query: { next } }}>Đăng nhập</Link>
+            <Link className={textAction} href={{ pathname: "/sign-up", query: { next } }}>Tạo tài khoản</Link>
           </div>
         </section>
       </main>
@@ -60,13 +60,13 @@ export function AccountShell({ children }: { children: ReactNode }) {
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 print:max-w-none print:p-0">
         <header className="mb-7 sm:mb-9 print:hidden">
           <Link className={`${textAction} mb-4`} href="/">
-            <ArrowLeft aria-hidden="true" className="size-4" /> Back to store
+            <ArrowLeft aria-hidden="true" className="size-4" /> Quay lại cửa hàng
           </Link>
-          <h1 className="text-3xl font-semibold tracking-tight text-emerald-950 sm:text-4xl">Your account</h1>
+          <h1 className="text-3xl font-semibold tracking-tight text-emerald-950 sm:text-4xl">Tài khoản của bạn</h1>
         </header>
         <div className="grid items-start gap-5 md:grid-cols-[13rem_minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)] print:block">
           <aside className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-2 shadow-sm print:hidden">
-            <nav aria-label="Account navigation" className="grid grid-cols-3 gap-1 md:grid-cols-1">
+            <nav aria-label="Điều hướng tài khoản" className="grid grid-cols-3 gap-1 md:grid-cols-1">
               {accountLinks.map(({ href, label, icon: Icon }) => {
                 const selected = pathname === href || (href !== "/account" && pathname?.startsWith(`${href}/`));
                 return (
@@ -83,7 +83,7 @@ export function AccountShell({ children }: { children: ReactNode }) {
             </nav>
             <div className="mt-2 border-t border-zinc-100 pt-2">
               <button type="button" onClick={leaveAccount} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-emerald-700">
-                <LogOut aria-hidden="true" className="size-4" /> Sign out
+                <LogOut aria-hidden="true" className="size-4" /> Đăng xuất
               </button>
             </div>
           </aside>

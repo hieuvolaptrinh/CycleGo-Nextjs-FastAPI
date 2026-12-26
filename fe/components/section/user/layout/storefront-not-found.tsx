@@ -8,24 +8,24 @@ export function StorefrontNotFound() {
         <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-white text-emerald-800">
           <MapPinOff aria-hidden="true" className="size-6" />
         </div>
-        <p className="mt-6 text-sm font-semibold text-emerald-800">Error 404</p>
-        <h1 className="mt-2 text-4xl font-bold tracking-tight">Page not found</h1>
+        <p className="mt-6 text-sm font-semibold text-emerald-800">Lỗi 404</p>
+        <h1 className="mt-2 text-4xl font-bold tracking-tight">Không tìm thấy trang</h1>
         <p className="mx-auto mt-4 max-w-sm leading-7 text-zinc-600">
-          This page may have moved. You can head back to CycleGo or browse the bike catalog.
+          Trang này có thể đã chuyển sang địa chỉ khác. Bạn có thể về trang chủ hoặc xem danh mục xe đạp.
         </p>
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
           <Link
             href="/"
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800"
           >
-            Back to home
+            Về trang chủ
             <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
           <Link
             href="/products?type=bike"
             className="inline-flex min-h-11 items-center justify-center rounded-lg border border-emerald-200 bg-white px-4 text-sm font-semibold text-emerald-900 hover:bg-emerald-100"
           >
-            Shop bikes
+            Xem xe đạp
           </Link>
         </div>
       </div>

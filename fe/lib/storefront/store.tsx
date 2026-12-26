@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { clearAccessToken, getAccessToken, saveAccessToken, subscribeToAuthChanges } from "@/lib/auth-session";
 import { defaultAddress, deleteAddress, listAddresses, patchProfile, persistAddress, getPendingEmailChange, resendEmailChange, verifyEmailChange } from "@/lib/api/profile";
 import { getCurrentUser, signOutWithApi, type EmailCodeDelivery } from "@/lib/api/auth";
+import { customerMessage } from "./display-text";
 import { ApiRequestError } from "@/lib/api/client";
 import type { AuthResponse } from "@/lib/types";
 import { products, type Product, type Variant } from "./catalog";
@@ -158,7 +159,7 @@ export function getTotals(lines: CartLine[], delivery?: Delivery): Totals {
   const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
   const { estimatedPartsSavings: partsDiscount, estimatedComboSavings: bikeBundle } = getPromotionProgress(lines);
   const discount = Math.max(partsDiscount, bikeBundle);
-  const promotion = discount === 0 ? null : bikeBundle >= partsDiscount ? "Bike + TrailGrip pedals" : "Buy 2 parts, save 10%";
+  const promotion = discount === 0 ? null : bikeBundle >= partsDiscount ? "Xe đạp và bàn đạp TrailGrip" : "Mua 2 phụ kiện, giảm 10%";
   const shipping = delivery && lines.length ? shippingFees[delivery] : 0;
   return { subtotal, discount, shipping, grandTotal: subtotal - discount + shipping, promotion };
 }
@@ -213,7 +214,7 @@ export async function refreshAccount(background = false) {
       clearSession();
       return;
     }
-    update((state) => ({ ...state, accountStatus: "error", accountError: error instanceof Error ? error.message : "Could not load your account." }));
+    update((state) => ({ ...state, accountStatus: "error", accountError: customerMessage(error, "Chưa tải được tài khoản.") }));
   }
 }
 
@@ -230,12 +231,12 @@ export function clearSession() {
 
 function requireToken() {
   const token = getAccessToken();
-  if (!token) throw new Error("Sign in to update your account.");
+  if (!token) throw new Error("Đăng nhập để cập nhật tài khoản.");
   return token;
 }
 
 function verifySession(token: string) {
-  if (getAccessToken() !== token) throw new Error("Your account changed. Please try again.");
+  if (getAccessToken() !== token) throw new Error("Tài khoản đã thay đổi. Vui lòng thử lại.");
 }
 
 async function updateProfile(profile: Profile) {

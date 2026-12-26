@@ -27,7 +27,7 @@ const contentId = "storefront-content";
 export function StorefrontLayout({ children }: { children: ReactNode }) {
   return (
     <CartProvider>
-      <div className="flex min-h-screen flex-1 flex-col bg-white font-sans text-zinc-950">
+      <div lang="vi" className="flex min-h-screen flex-1 flex-col bg-white font-sans text-zinc-950">
         <StorefrontHeader />
         <div id={contentId} tabIndex={-1} className="flex flex-1 scroll-mt-28 flex-col">
           {children}
@@ -114,7 +114,7 @@ function StorefrontFooter() {
         </div>
         <div className="flex items-center justify-between gap-3 border-t border-emerald-100 py-5 text-xs text-slate-200">
           <p>© CycleGo</p>
-          <Link href="/admin" className="hover:text-emerald-800 hover:underline">Admin demo</Link>
+          <Link href="/admin" className="hover:text-emerald-800 hover:underline">Trang quản trị thử nghiệm</Link>
         </div>
       </div>
     </footer>

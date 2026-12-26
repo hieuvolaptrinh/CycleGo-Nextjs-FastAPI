@@ -21,6 +21,9 @@ from app.repository.payment_repository import PaymentRepository
 from app.services.cart_service import CartService
 from app.services.inventory_service import InventoryService
 from app.services.payment_service import PaymentService
+from app.services.order_service import CheckoutOrderService, OrderSnapshotService
+from app.repository.order_repository import OrderRepository
+from fastapi import HTTPException
 from tests.integration_tests.test_inventory_service import make_order, sessions  # noqa: F401
 
 PATH = "/api/v1/payments/stripe/webhook"
@@ -155,6 +158,25 @@ def test_expired_hold(webhook, sessions):
     assert assert_state(sessions, False) == {"evt_1": "needs_review"}
 
 
+def test_payment_after_expiry_worker_preserves_stock_and_cart(webhook, sessions):
+    with sessions.begin() as db:
+        for hold in db.scalars(select(InventoryReservation)):
+            hold.expires_at -= timedelta(hours=1)
+        db.flush()
+        assert InventoryService(db).expire_next() is not None
+    assert send(webhook).status_code == 200
+    assert send(webhook).status_code == 200
+    with sessions() as db:
+        order = db.scalar(select(Order))
+        assert (order.status, order.payment_status) == ("PENDING_PAYMENT", "UNPAID")
+        assert db.scalar(select(Payment)).status == "PENDING"
+        assert [(stock.on_hand, stock.reserved) for stock in db.scalars(select(Inventory))] == [(1, 0)] * 2
+        assert len(db.scalars(select(CartItem)).all()) == 3
+        events = db.scalars(select(PaymentEvent)).all()
+        assert len(events) == 1
+        assert events[0].processing_status == "needs_review"
+
+
 def test_rollback_and_retry(webhook, sessions):
     clear = CartService.clear_purchased
 
@@ -168,3 +190,39 @@ def test_rollback_and_retry(webhook, sessions):
     assert assert_state(sessions, False) == {}
     assert send(webhook).status_code == 200
     assert assert_state(sessions, True) == {"evt_1": "processed"}
+
+
+def test_cancel_competes_with_successful_payment(webhook, sessions):
+    orders = CheckoutOrderService(OrderSnapshotService(OrderRepository(sessions)), sessions)
+    barrier = Barrier(2)
+
+    def cancel():
+        barrier.wait(timeout=10)
+        try:
+            return orders.cancel_order(1, CODE).status
+        except HTTPException as error:
+            assert error.status_code == 409
+            return "payment_won"
+
+    def pay():
+        barrier.wait(timeout=10)
+        return send(webhook)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        cancelled = pool.submit(cancel)
+        paid = pool.submit(pay)
+        cancellation = cancelled.result(timeout=20)
+        assert paid.result(timeout=20).status_code == 200
+    with sessions() as db:
+        order = db.scalar(select(Order))
+        event = db.scalar(select(PaymentEvent))
+        stocks = [(s.on_hand, s.reserved) for s in db.scalars(select(Inventory))]
+        if cancellation == "CANCELLED":
+            assert order.status == "CANCELLED"
+            assert stocks == [(1, 0)] * 2
+            assert event.processing_status == "needs_review"
+            assert db.scalar(select(Payment)).status == "PENDING"
+        else:
+            assert order.status == "PAID"
+            assert stocks == [(0, 0)] * 2
+            assert event.processing_status == "processed"

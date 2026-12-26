@@ -40,6 +40,8 @@ def users(client, monkeypatch, mail_outbox):
             user = session.get(User, user_id)
             user.role = role
             session.commit()
+        if role == "admin":
+            data = client.post("/api/v1/auth/sign-in", json={"email": email, "password": "test-password"}).json()["data"]
         result[role] = {
             "id": user_id,
             "headers": {"Authorization": f"Bearer {data['access_token']}"},

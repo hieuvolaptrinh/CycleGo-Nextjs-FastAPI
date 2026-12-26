@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShoppingBag } from "lucide-react";
-import { getAccessToken } from "@/lib/auth-session";
+import { getAccessToken, isCurrentSession } from "@/lib/auth-session";
 import { ApiRequestError } from "@/lib/api/client";
 import { createCheckoutOrder, getCheckoutQuote, type DeliveryMethod, type CheckoutQuote } from "@/lib/api/orders";
 import { persistAddress } from "@/lib/api/profile";
@@ -70,10 +70,10 @@ function CheckoutForm() {
     async function load() {
       try {
         const result = await pendingQuote;
-        if (controller.signal.aborted || getAccessToken() !== token) return;
+        if (controller.signal.aborted || !isCurrentSession(token)) return;
         setQuoteState({ context: quoteContext, quote: result, error: "" });
       } catch (error) {
-        if (controller.signal.aborted || getAccessToken() !== token) return;
+        if (controller.signal.aborted || !isCurrentSession(token)) return;
         if (error instanceof ApiRequestError && error.status === 401) {
           clearSession();
           return;
@@ -108,7 +108,7 @@ function CheckoutForm() {
     const token = getAccessToken();
     if (!token) throw new Error("Đăng nhập lại để lưu địa chỉ.");
     const saved = await persistAddress(newAddress, token);
-    if (getAccessToken() !== token) return;
+    if (!isCurrentSession(token)) return;
     await refreshAccount(true);
     setAddressChoice(saved.id);
     setAddingAddress(false);
@@ -133,10 +133,10 @@ function CheckoutForm() {
     try {
       const order = await createCheckoutOrder(token, attempt.current.key, Number(address.id),
         deliveryMethod, quote.shipping_fee_minor, quote.total_minor);
-      if (getAccessToken() !== token) return;
+      if (!isCurrentSession(token)) return;
       router.push(`/account/orders/${encodeURIComponent(order.order_code)}`);
     } catch (requestError) {
-      if (getAccessToken() !== token) return;
+      if (!isCurrentSession(token)) return;
       if (requestError instanceof ApiRequestError && requestError.status === 401) {
         router.push("/sign-in?next=/checkout");
         return;

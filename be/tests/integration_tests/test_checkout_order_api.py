@@ -23,6 +23,7 @@ from app.model.user_address import UserAddress
 @pytest.fixture(autouse=True)
 def auth_settings(monkeypatch, mail_outbox):
     monkeypatch.setattr(configs, "SECRET_KEY", "checkout-email-test-key")
+    monkeypatch.setattr(configs, "SHIPPING_STANDARD_FEE_MINOR", 60_000)
 
 
 def register(client, email: str, mail_outbox) -> dict:
@@ -107,8 +108,8 @@ def test_checkout_creates_server_priced_order_and_inventory_hold(client, mail_ou
     assert order_data["status"] == "PENDING_PAYMENT"
     assert order_data["subtotal_minor"] == 3_000_000
     assert order_data["discount_minor"] == 0
-    assert order_data["shipping_fee_minor"] == 0
-    assert order_data["total_minor"] == 3_000_000
+    assert order_data["shipping_fee_minor"] == 60_000
+    assert order_data["total_minor"] == 3_060_000
     assert order_data["expires_at"]
     assert order_data["items"] == [
         {

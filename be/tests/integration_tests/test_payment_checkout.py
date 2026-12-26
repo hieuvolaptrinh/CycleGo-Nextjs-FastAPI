@@ -112,6 +112,7 @@ def test_caller_can_rollback(sessions, sdk):
 @pytest.mark.parametrize("model,field,value", [
     (Order, "currency", "USD"), (Order, "status", "INVALID"),
     (Order, "payment_status", "PENDING"), (Payment, "currency", "USD"),
+    (Order, "delivery_method", "invalid"),
     (Payment, "status", "UNPAID"),
 ])
 def test_payment_constraints(sessions, model, field, value):

@@ -16,6 +16,8 @@ from app.schema.order_schema import (
     OrderPage,
     OrderStatusResponse,
     OrderStatusUpdate,
+    ShippingQuoteRequest,
+    ShippingQuoteResponse,
 )
 from app.services.inventory_service import InsufficientStock, ReservationConflict
 from app.services.order_service import (
@@ -79,6 +81,16 @@ def create_order(
         ReservationConflict,
     ) as error:
         _raise_checkout_error(error)
+
+
+@router.post("/orders/shipping-quote", response_model=ShippingQuoteResponse)
+@inject
+def shipping_quote(
+    payload: ShippingQuoteRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    service: Annotated[CheckoutOrderService, Depends(Provide[Container.checkout_order_service])],
+) -> ShippingQuoteResponse:
+    return service.shipping_quote(current_user.id, payload)
 
 
 @router.get("/orders", response_model=OrderPage)

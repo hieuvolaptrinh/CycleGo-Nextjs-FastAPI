@@ -9,7 +9,8 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
-from app.core.exceptions_handler import ConflictError, NotFoundError
+from app.core.config import configs
+from app.core.exceptions_handler import ConflictError, NotFoundError, ValidationError
 from app.model.order import Order
 from app.model.order_item import OrderItem
 from app.model.product_variant import ProductVariant
@@ -29,6 +30,8 @@ from app.schema.order_schema import (
     OrderSnapshotResponse,
     OrderSummaryResponse,
     OrderStatusResponse,
+    ShippingQuoteRequest,
+    ShippingQuoteResponse,
 )
 from app.services.inventory_service import InventoryService, ReservationConflict
 
@@ -114,6 +117,7 @@ class OrderSnapshotService:
             subtotal_minor=subtotal_minor,
             discount_minor=payload.discount_minor,
             shipping_fee_minor=payload.shipping_fee_minor,
+            delivery_method=payload.delivery_method,
             total_minor=total_minor,
         )
         session.add(order)
@@ -154,6 +158,8 @@ class OrderSnapshotService:
             "shipping_address_text": payload.shipping_address_text,
             "shipping_fee_minor": payload.shipping_fee_minor,
         }
+        if payload.delivery_method != "standard":
+            canonical["delivery_method"] = payload.delivery_method
         encoded = json.dumps(canonical, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
         return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
@@ -175,6 +181,7 @@ class OrderSnapshotService:
             subtotal_minor=order.subtotal_minor,
             discount_minor=order.discount_minor,
             shipping_fee_minor=order.shipping_fee_minor,
+            delivery_method=order.delivery_method,
             total_minor=order.total_minor,
             items=[
                 OrderSnapshotItemResponse(
@@ -216,6 +223,28 @@ class CheckoutOrderService:
         self.snapshot_service = snapshot_service
         self.session_factory = session_factory
 
+    @staticmethod
+    def _shipping_fee(delivery_method: str) -> int:
+        if delivery_method == "express":
+            return configs.SHIPPING_EXPRESS_FEE_MINOR
+        return configs.SHIPPING_STANDARD_FEE_MINOR
+
+    @staticmethod
+    def _require_complete_address(address: UserAddress) -> None:
+        if not all(value.strip() for value in (
+            address.recipient_name, address.recipient_phone, address.address_text, address.city
+        )):
+            raise ValidationError("shipping_address_incomplete")
+
+    def shipping_quote(self, user_id: int, payload: ShippingQuoteRequest) -> ShippingQuoteResponse:
+        with self.session_factory() as session:
+            address = session.get(UserAddress, payload.address_id)
+            if address is None or address.user_id != user_id:
+                raise NotFoundError("address_not_found")
+            self._require_complete_address(address)
+            return ShippingQuoteResponse(**payload.model_dump(),
+                                         shipping_fee_minor=self._shipping_fee(payload.delivery_method))
+
     def create_order(
         self, user_id: int, payload: CheckoutOrderCreate
     ) -> CheckoutOrderResponse:
@@ -232,6 +261,19 @@ class CheckoutOrderService:
                 if not quantities:
                     raise EmptyCart("cart_empty")
 
+                existing = OrderRepository.find_by_checkout_key(session, user_id, payload.checkout_key)
+                shipping_fee = self._shipping_fee(payload.delivery_method)
+                if existing is not None:
+                    shipping_fee = existing.shipping_fee_minor
+                elif payload.expected_shipping_fee_minor is not None:
+                    self._require_complete_address(address)
+                    if payload.expected_shipping_fee_minor != shipping_fee:
+                        raise ConflictError("shipping_quote_changed")
+                shipping_address = ", ".join(filter(None, [address.address_text, address.city, address.postal_code]))
+                # Preserve retries for orders saved before structured addresses were included.
+                if existing is not None and existing.shipping_address_text == address.address_text:
+                    shipping_address = address.address_text
+
                 snapshot = self.snapshot_service.create_snapshot_in_session(
                     session,
                     user_id,
@@ -239,9 +281,10 @@ class CheckoutOrderService:
                         checkout_key=payload.checkout_key,
                         recipient_name=address.recipient_name,
                         recipient_phone=address.recipient_phone,
-                        shipping_address_text=address.address_text,
+                        shipping_address_text=shipping_address,
                         discount_minor=0,
-                        shipping_fee_minor=0,
+                        shipping_fee_minor=shipping_fee,
+                        delivery_method=payload.delivery_method,
                         items=[
                             OrderSnapshotItemCreate(
                                 variant_id=variant_id, quantity=quantity
@@ -384,6 +427,7 @@ class OrderReadService:
                 subtotal_minor=order.subtotal_minor,
                 discount_minor=order.discount_minor,
                 shipping_fee_minor=order.shipping_fee_minor,
+                delivery_method=order.delivery_method,
                 items=[
                     OrderSnapshotItemResponse(
                         variant_id=item.variant_id,

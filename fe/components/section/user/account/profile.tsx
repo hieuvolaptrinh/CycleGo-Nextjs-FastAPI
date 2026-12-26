@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from "react";
 import { toast } from "sonner";
 import { ApiRequestError } from "@/lib/api/client";
+import { changePassword } from "@/lib/api/profile";
+import { getAccessToken, isCurrentSession } from "@/lib/auth-session";
 import { profilePhonePattern, validateProfile, type ProfileFieldErrors } from "@/lib/profile-validation";
-import { useShop, loadPendingProfileEmailChange, resendProfileEmailChange, confirmProfileEmailChange, type Profile, type ProfileSaveResult } from "@/lib/storefront/store";
+import { clearSession, useShop, loadPendingProfileEmailChange, resendProfileEmailChange, confirmProfileEmailChange, type Profile, type ProfileSaveResult } from "@/lib/storefront/store";
 import type { EmailCodeDelivery } from "@/lib/api/auth";
 import { EmailChangeVerification } from "./email-change-verification";
 import { Field, primaryAction } from "../auth/form-ui";
@@ -44,7 +46,7 @@ function ProfileForm({ profile, saveProfile }: { profile: Profile; saveProfile: 
     loadPendingProfileEmailChange().then((delivery) => {
       if (!cancelled) setEmailVerification(delivery);
     }).catch(() => {
-      if (!cancelled) setNotice({ type: "error", text: "Chưa tải được yêu cầu đổi email. Bạn có thể nhập lại email mới và lưu để tiếp tục." });
+      if (!cancelled) setNotice({ type: "error", text: "Chưa kiểm tra được yêu cầu đổi email. Bạn có thể nhập lại địa chỉ email mới rồi bấm Lưu thay đổi." });
     }).finally(() => { if (!cancelled) setCheckingEmail(false); });
     return () => { cancelled = true; };
   }, []);
@@ -77,7 +79,7 @@ function ProfileForm({ profile, saveProfile }: { profile: Profile; saveProfile: 
       setEmailVerification(saved.emailVerification ?? null);
       toast.success("Đã lưu hồ sơ thành công", {
         duration: 2500,
-        description: saved.emailVerification ? "Hãy xác thực email mới để hoàn tất đổi email." : undefined,
+        description: saved.emailVerification ? "Nhập mã đã gửi đến địa chỉ email mới để hoàn tất việc đổi email." : undefined,
       });
     } catch (error) {
       if (error instanceof ApiRequestError) {
@@ -141,7 +143,7 @@ function ProfileForm({ profile, saveProfile }: { profile: Profile; saveProfile: 
           setSavedValues(confirmed);
           setValues(confirmed);
           setEmailVerification(null);
-          setNotice({ type: "success", text: "Đã xác thực và cập nhật email mới." });
+          setNotice({ type: "success", text: "Đã đổi sang địa chỉ email mới." });
         }}
         onResend={() => resendProfileEmailChange(emailVerification.email)}
         onEdit={() => {
@@ -153,8 +155,89 @@ function ProfileForm({ profile, saveProfile }: { profile: Profile; saveProfile: 
   );
 }
 
+function PasswordSection({ provider }: { provider: Profile["authProvider"] }) {
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
+  const pending = useRef(false);
+  const providerName = provider === "google" ? "Google" : "Facebook";
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const token = getAccessToken();
+    if (pending.current || !token) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const currentPassword = String(data.get("current_password") ?? "");
+    const newPassword = String(data.get("new_password") ?? "");
+    if (!currentPassword || !newPassword || !data.get("confirm_password")) {
+      setNotice({ error: true, text: "Vui lòng điền đầy đủ cả ba trường mật khẩu." });
+      form.querySelector<HTMLInputElement>("input:invalid")?.focus();
+      return;
+    }
+    if (newPassword !== data.get("confirm_password")) {
+      setNotice({ error: true, text: "Mật khẩu nhập lại chưa khớp." });
+      form.querySelector<HTMLInputElement>("[name=confirm_password]")?.focus();
+      return;
+    }
+    const passwordTooShort = [...newPassword].length < 8;
+    if (passwordTooShort || new TextEncoder().encode(newPassword).length > 72) {
+      setNotice({ error: true, text: passwordTooShort
+        ? "Mật khẩu mới quá ngắn. Hãy nhập ít nhất 8 ký tự."
+        : "Mật khẩu mới quá dài. Hãy dùng mật khẩu ngắn hơn." });
+      form.querySelector<HTMLInputElement>("[name=new_password]")?.focus();
+      return;
+    }
+    pending.current = true;
+    setBusy(true);
+    setNotice(null);
+    try {
+      await changePassword(currentPassword, newPassword, token);
+      if (!isCurrentSession(token)) return;
+      form.reset();
+      setNotice({ error: false, text: "Đã đổi mật khẩu. Bạn cần đăng nhập lại ở những nơi khác đang mở tài khoản này." });
+    } catch (error) {
+      if (!isCurrentSession(token)) return;
+      if (error instanceof ApiRequestError && (error.status === 401 || error.code === "SESSION_INVALID")) {
+        clearSession();
+        return;
+      }
+      const incorrect = error instanceof ApiRequestError && error.message === "Incorrect current password";
+      setNotice({ error: true, text: incorrect ? "Mật khẩu hiện tại chưa đúng." : "Không thể đổi mật khẩu. Vui lòng kiểm tra thông tin và thử lại." });
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  if (!provider) return null;
+  return (
+    <section className="rounded-2xl border border-navy-100 bg-white p-5 shadow-sm sm:p-8" aria-labelledby="password-title">
+      <h2 id="password-title" className="text-xl font-semibold text-navy-900">Đổi mật khẩu</h2>
+      {provider !== "local" ? (
+        <p className="mt-3 text-sm leading-6 text-zinc-600">Để vào tài khoản này, hãy chọn {providerName} trên trang đăng nhập CycleGo.</p>
+      ) : (
+        <form className="mt-4 max-w-lg space-y-4" onSubmit={submit} noValidate aria-labelledby="password-title" aria-busy={busy}>
+          <p id="change-password-hint" className="text-sm text-zinc-600">Mật khẩu mới cần ít nhất 8 ký tự. Sau khi đổi, bạn vẫn đăng nhập ở đây. Ở những nơi khác đang mở tài khoản này, bạn sẽ cần đăng nhập lại.</p>
+          <fieldset className="space-y-4" disabled={busy}>
+            <Field name="current_password" label="Mật khẩu hiện tại" type="password" autoComplete="current-password" required />
+            <Field name="new_password" label="Mật khẩu mới" type="password" autoComplete="new-password" aria-describedby="change-password-hint" required />
+            <Field name="confirm_password" label="Nhập lại mật khẩu mới" type="password" autoComplete="new-password" required />
+            <button className={primaryAction} type="submit">{busy ? "Đang đổi mật khẩu…" : "Đổi mật khẩu"}</button>
+          </fieldset>
+          {notice && <p className={`text-sm ${notice.error ? "text-red-700" : "text-emerald-800"}`} role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+        </form>
+      )}
+    </section>
+  );
+}
+
 export function ProfilePanel() {
   const { state, updateProfile } = useShop();
   if (!state.profile) return null;
-  return <ProfileForm key={state.userId} profile={state.profile} saveProfile={updateProfile} />;
+  return (
+    <div className="space-y-6" key={state.userId}>
+      <ProfileForm profile={state.profile} saveProfile={updateProfile} />
+      <PasswordSection provider={state.profile.authProvider} />
+    </div>
+  );
 }

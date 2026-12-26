@@ -30,8 +30,8 @@ import {
   type CustomerOrderPage,
   type CustomerOrderSummary,
 } from "@/lib/api/orders"
-import { getAccessToken, subscribeToAuthChanges } from "@/lib/auth-session"
-import { formatPrice } from "@/lib/storefront/catalog"
+import { getAccessToken, isCurrentSession, subscribeToAuthChanges } from "@/lib/auth-session"
+import { formatVnd as formatPrice } from "@/lib/format"
 import { useCart } from "@/components/section/user/cart/cart-provider"
 
 type LoadState<T> = {
@@ -68,12 +68,12 @@ function emptyState<T>(): LoadState<T> {
 }
 
 function isUnauthenticated(error: unknown) {
-  return error instanceof ApiRequestError && (error.status === 401 || error.status === 403)
+  return error instanceof ApiRequestError && (error.status === 401 || error.code === "SESSION_INVALID")
 }
 
-function errorMessage(error: unknown) {
+function errorMessage(error: unknown, fallback: string) {
   if (error instanceof ApiRequestError && error.status === 404) return "Không tìm thấy đơn hàng."
-  return "Không thể tải dữ liệu đơn hàng. Vui lòng thử lại."
+  return fallback
 }
 
 function formatDate(value: string) {
@@ -98,15 +98,15 @@ function useOrderPage(page: number) {
     setState((current) => ({ ...current, error: null, status: "loading" }))
     try {
       const data = await getOrders(token, page, pageSize)
-      if (getAccessToken() !== token) return
+      if (!isCurrentSession(token)) return
       setState({ data, error: null, status: "ready" })
     } catch (error) {
-      if (getAccessToken() !== token) return
+      if (!isCurrentSession(token)) return
       if (isUnauthenticated(error)) {
         setState({ data: null, error: null, status: "unauthenticated" })
         return
       }
-      setState({ data: null, error: errorMessage(error), status: "error" })
+      setState({ data: null, error: errorMessage(error, "Bạn có thể thử lại sau ít phút."), status: "error" })
     }
   }, [page])
 
@@ -140,15 +140,15 @@ function useOrderDetail(orderCode: string) {
     setState((current) => ({ ...current, error: null, status: "loading" }))
     try {
       const data = await getOrder(token, orderCode)
-      if (getAccessToken() !== token) return
+      if (!isCurrentSession(token)) return
       setState({ data, error: null, status: "ready" })
     } catch (error) {
-      if (getAccessToken() !== token) return
+      if (!isCurrentSession(token)) return
       if (isUnauthenticated(error)) {
         setState({ data: null, error: null, status: "unauthenticated" })
         return
       }
-      setState({ data: null, error: errorMessage(error), status: "error" })
+      setState({ data: null, error: errorMessage(error, "Bạn có thể thử lại sau ít phút."), status: "error" })
     }
   }, [orderCode])
 
@@ -274,10 +274,10 @@ function OrderStockStatus({ order, onRefresh }: { order: CustomerOrderDetail; on
     setError("")
     try {
       await cancelOrder(token, order.order_code)
-      if (getAccessToken() !== token) return
+      if (!isCurrentSession(token)) return
       await Promise.all([refreshCart(), onRefresh()])
     } catch (requestError) {
-      if (getAccessToken() === token) setError(errorMessage(requestError))
+      if (isCurrentSession(token)) setError(errorMessage(requestError, "Chưa hủy được đơn hàng. Hãy thử lại sau ít phút."))
     } finally {
       busy.current = false
       setPending(false)
@@ -288,9 +288,9 @@ function OrderStockStatus({ order, onRefresh }: { order: CustomerOrderDetail; on
     {order.reservation_status === "held" && order.expires_at &&
       <p>Giữ hàng đến {new Date(order.expires_at).toLocaleString("vi-VN")}.</p>}
     {order.reservation_status === "expired" &&
-      <p>Đã hết thời gian giữ hàng. Kiểm tra lại tồn kho trong giỏ trước khi đặt đơn mới.</p>}
-    {order.reservation_status === "released" && <p>Số lượng đã giữ đã được trả lại kho.</p>}
-    {order.payment_needs_review && <p role="alert">Thanh toán đang chờ đối soát. Hãy liên hệ hỗ trợ kèm mã đơn và kiểm tra trạng thái trước khi thanh toán lại.</p>}
+      <p>Đã hết thời gian giữ hàng. Hãy mở giỏ hàng để xem sản phẩm còn hàng không trước khi đặt lại.</p>}
+    {order.reservation_status === "released" && <p>CycleGo đã ngừng giữ sản phẩm cho đơn này.</p>}
+    {order.payment_needs_review && <p role="alert">CycleGo đang kiểm tra khoản thanh toán này. Trước khi trả tiền lần nữa, hãy gửi mã đơn hàng cho bộ phận hỗ trợ.</p>}
     {order.status === "PENDING_PAYMENT" && !order.payment_needs_review &&
       <Button type="button" variant="outline" disabled={pending} onClick={() => void cancel()}>
         {pending ? "Đang hủy…" : "Hủy đơn và trả lại hàng"}
@@ -348,7 +348,7 @@ function Invoice({ order }: { order: CustomerOrderDetail }) {
 }
 
 function OrderStatusBadge({ status }: { status: string }) {
-  const meta = orderStatusMeta[status.toUpperCase()] || { label: status, className: "bg-navy-50 text-navy-700", step: 0 }
+  const meta = orderStatusMeta[status.toUpperCase()] || { label: "Chưa rõ trạng thái", className: "bg-navy-50 text-navy-700", step: 0 }
   return <Badge className={cn("rounded-full", meta.className)}>{meta.label}</Badge>
 }
 
@@ -357,7 +357,7 @@ function PaymentStatusBadge({ status }: { status: string | null }) {
 }
 
 function paymentLabel(status: string | null) {
-  return status ? paymentStatusLabels[status.toUpperCase()] || status : "Chưa tạo thanh toán"
+  return status ? paymentStatusLabels[status.toUpperCase()] || "Chưa rõ trạng thái" : "Chưa tạo thanh toán"
 }
 
 function isPaid(status: string | null) {
@@ -373,7 +373,31 @@ function EmptyOrders() {
 }
 
 function LoadFailure({ backToOrders = false, message, onRetry }: { backToOrders?: boolean; message: string | null; onRetry: () => void }) {
-  return <Card className="mx-auto max-w-xl border-danger-600/20 bg-white text-center shadow-sm"><CardContent className="flex flex-col items-center p-8 sm:p-12"><div className="grid size-16 place-items-center rounded-2xl bg-danger-50 text-danger-600"><CircleAlert className="size-7" aria-hidden="true" /></div><h2 className="mt-5 text-h2 text-navy-900">Không tải được đơn hàng</h2><p className="mt-2 text-body-sm leading-6 text-fg-muted">{message || "Hãy thử lại sau ít phút."}</p><div className="mt-6 flex flex-wrap justify-center gap-3"><Button type="button" size="lg" onClick={onRetry} className="h-11 rounded-lg bg-brand-600 text-white hover:bg-brand-700"><RefreshCw className="size-4" aria-hidden="true" /> Thử lại</Button>{backToOrders && <Link href="/account/orders" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-11 rounded-lg border-navy-200 text-navy-700")}>Lịch sử đơn</Link>}</div></CardContent></Card>
+  const Heading = backToOrders ? "h2" : "h3"
+
+  return (
+    <div className="@container rounded-xl bg-navy-50/70 px-4 py-4 sm:px-5">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-3 @lg:grid-cols-[auto_minmax(0,1fr)_auto] @lg:items-center @lg:gap-x-4">
+        <span className="grid size-10 place-items-center rounded-lg bg-danger-50 text-danger-600">
+          <CircleAlert aria-hidden="true" className="size-5" />
+        </span>
+        <div role="alert" className="min-w-0 self-center">
+          <Heading className="font-semibold text-navy-900">Không tải được đơn hàng</Heading>
+          <p className="mt-1 text-sm leading-5 text-fg-muted">{message || "Bạn có thể thử lại sau ít phút."}</p>
+        </div>
+        <div className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-2 @lg:col-auto">
+          <Button type="button" onClick={onRetry} className="h-11 gap-2 bg-navy-900 px-3.5 font-semibold text-white hover:bg-navy-700">
+            <RefreshCw aria-hidden="true" className="size-4" /> Thử lại
+          </Button>
+          {backToOrders && (
+            <Link href="/account/orders" className={cn(buttonVariants({ variant: "ghost" }), "h-11 px-2 text-navy-700")}>
+              Về danh sách đơn
+            </Link>
+          )}
+        </div>
+      </div>
+    </div>
+  )
 }
 
 function OrderListLoading() {

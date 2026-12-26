@@ -5,7 +5,7 @@ from pydantic import ValidationError
 
 from app.core.config import configs
 from app.core.container import Container
-from app.core.exceptions_handler import AuthError
+from app.core.exceptions_handler import AppError, AuthError
 from app.core.security import ALGORITHM, JWTBearer
 from app.model.user import User
 from app.schema.auth_schema import Payload
@@ -33,7 +33,7 @@ def get_current_user(
     )
 
     if not current_user:
-        raise AuthError(detail="User not found")
+        raise AppError(403, "SESSION_INVALID", "Session expired or revoked")
 
     return current_user
 

@@ -3,11 +3,22 @@
 ## Existing local authentication (TK02, TK03)
 
 - POST /api/v1/auth/sign-up: multipart/form-data email, password, phone_number; optional full_name/logo_file. Returns 201 with {email, expires_in, resend_after}; verification is required before a session is issued.
-- POST /api/v1/auth/sign-in: JSON email/password. Returns 200; wrong credentials return 403; duplicate signup returns 400.
+- POST /api/v1/auth/sign-in: JSON email/password and optional `remember_me` (default false). Returns 200; wrong credentials return 403; duplicate signup returns 400.
 - GET /api/v1/auth/me: Authorization: Bearer <access_token>.
 - POST /api/v1/auth/sign-out: revokes current database session; another device stays logged in.
 - GET /api/v1/auth/admin/me: checks current database role, rejects customer with 403.
 - Missing/invalid/expired bearer: 401; revoked session: 403. Existing v2 APIs remain available.
+
+## Session lifetime and release
+
+The same policy applies to password sign-in, email verification and OAuth exchange. Access JWTs are valid for up to 10 minutes. Customers without **Ghi nhớ đăng nhập** have a two-hour idle limit and a 24-hour absolute limit. Remembered customers have a seven-day idle limit and a 30-day absolute limit. Admin sessions have a 30-minute idle limit and an eight-hour absolute limit. The backend ignores `remember_me` for admin accounts. Each session starts with a new `session_id`.
+
+- `POST /api/v{1,2}/auth/refresh` accepts the `cyclego_refresh` cookie and an `X-Refresh-Attempt` UUID. It rotates the cookie and returns `{access_token, expiration, session_id, user_info}`. A retry with the same UUID and cookie can recover the same successor for 15 seconds. A competing attempt during that interval receives 409. A used token presented after that interval revokes the session.
+- `POST /api/v{1,2}/auth/end-session` accepts the refresh cookie and `X-Session-Action: logout`. It clears the cookie and revokes that session even after the access JWT expires. Existing bearer logout remains available at `/api/v1/auth/sign-out`.
+- `POST /api/v{1,2}/auth/activity` accepts a verified bearer and extends the idle deadline within the absolute limit. The web client sends it after user input, at most once per minute. Refresh and account polling do not extend the idle deadline.
+- `ACCESS_EXPIRED` identifies an expired JWT. `SESSION_INVALID` identifies a missing, expired or revoked session after authentication. A plain permission denial is separate from these session errors.
+
+**Cutover.** Deploy matching backend and frontend, and apply `e02a4a947f11` with the old backend drained before reopening traffic. The migration deletes legacy sessions and adds the refresh schema. Users sign in again while account data and shopping data are retained. For rollback to an older backend, drain traffic again and reverse the auth migration before starting that backend. Downgrade also removes sessions, so previously issued JWTs remain revoked. Verify the deployment origin, API consumers and live provider callbacks on staging before opening production traffic.
 
 ## Google/Facebook (TK04, TK05)
 
@@ -20,12 +31,12 @@ Set the variables in .env.example. Register these exact public HTTPS callback UR
 
 Google requires a Web application OAuth client. Meta requires Facebook Login and a permitted test account/app role while in development mode. Backend startup does not require OAuth keys; attempting unconfigured login returns 503. Local HTTP is permitted only for localhost/127.0.0.1.
 
-Frontend integration contract (frontend implementation is still required):
+Frontend integration contract:
 
 1. Navigate the browser to GET /api/v1/auth/oauth/google/login or /facebook/login. Do not use a background fetch; the browser must receive the HttpOnly state cookie and follow the redirect.
 2. Provider returns to backend callback. A five-minute, browser-bound state is consumed once. On consent denial the backend redirects to the configured frontend callback with #error=access_denied; show the sign-in page and allow retry. Other provider denial codes become #error=oauth_failed.
 3. Success redirects to the fixed frontend callback with #code=<one-time-code>&provider=google (or facebook). No access token is placed in the URL. Remove the fragment with history.replaceState, then POST {"code":"..."} as JSON to /api/v1/auth/oauth/{provider}/exchange within 60 seconds.
-4. Exchange returns the existing {success,message,data:{access_token,expiration,user_info},errors} envelope. Store the session with the existing frontend session mechanism, then navigate to the destination. /me and sign-out work for social sessions too.
+4. The frontend exchanges through its same-origin session route. The response envelope includes `{access_token, expiration, session_id, user_info}` and sets an HttpOnly refresh cookie. `/me` and sign-out work for social sessions too.
 5. Callback validation failures return 403; provider transport/token/profile failures return 502. Provide a retry path. Exchange codes are single-use even across workers.
 
 Identity is (provider, provider_subject). Repeat login preserves the same user ID and profile, including edits. Matching email never automatically links local/social accounts. Email and phone can be null for social users; frontend types must permit that. New social users are always customers.
@@ -65,7 +76,7 @@ Both `/api/v1/auth` and `/api/v2/auth` expose these JSON endpoints:
 | POST endpoint | Request | Success data |
 | --- | --- | --- |
 | `/resend-verification` | `{email}` | `{email, expires_in:600, resend_after:60}` |
-| `/verify-email` | `{email, code}` | Existing auth response `{access_token, expiration, user_info}` |
+| `/verify-email` | `{email, code, remember_me?}` | `{access_token, expiration, session_id, user_info}` and refresh cookie |
 | `/forgot-password` | `{email}` | `{email, expires_in:600, resend_after:60}` |
 | `/reset-password` | `{email, code, new_password}` | `{password_reset:true}` |
 

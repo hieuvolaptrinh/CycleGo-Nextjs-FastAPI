@@ -1,4 +1,5 @@
-import { apiRequest, apiUrl } from "./client"
+import { apiRequest, apiUrl, authRequest } from "./client"
+import { saveAccessToken, withSessionLock } from "../auth-session"
 
 import type { AuthResponse, AuthUser } from "../types"
 
@@ -8,19 +9,25 @@ export function getCurrentUser(accessToken: string) {
   return apiRequest<AuthUser>("/auth/me", { signal: AbortSignal.timeout(10_000) }, accessToken)
 }
 
-export function signOutWithApi(accessToken: string) {
-  return apiRequest<{ signed_out: boolean }>(
-    "/auth/sign-out",
-    { method: "POST", signal: AbortSignal.timeout(10_000), keepalive: true },
-    accessToken,
-  )
+export function signOutWithApi(sessionId: string | null) {
+  return withSessionLock(() => authRequest<{ signed_out: boolean }>(
+    "end-session", { headers: sessionId ? { "X-Session-Id": sessionId } : undefined,
+      signal: AbortSignal.timeout(12_000), keepalive: true },
+  ))
 }
 
-export function signInWithApi(email: string, password: string) {
-  return apiRequest<AuthResponse>("/auth/sign-in", {
-    method: "POST",
-    body: JSON.stringify({ email, password }),
+function beginSession(action: string, body: object) {
+  return withSessionLock(async () => {
+    const result = await authRequest<AuthResponse>(action, {
+      body: JSON.stringify(body), signal: AbortSignal.timeout(12_000),
+    })
+    saveAccessToken(result)
+    return result
   })
+}
+
+export function signInWithApi(email: string, password: string, rememberMe = false) {
+  return beginSession("sign-in", { email, password, remember_me: rememberMe })
 }
 
 export function signUpWithApi(input: {
@@ -43,12 +50,8 @@ export function oauthLoginUrl(provider: OAuthProvider) {
   return apiUrl(`/auth/oauth/${provider}/login`)
 }
 
-export function exchangeOAuthCode(provider: OAuthProvider, code: string) {
-  return apiRequest<AuthResponse>(`/auth/oauth/${provider}/exchange`, {
-    method: "POST",
-    body: JSON.stringify({ code }),
-    signal: AbortSignal.timeout(15_000),
-  })
+export function exchangeOAuthCode(provider: OAuthProvider, code: string, rememberMe = false) {
+  return beginSession(`oauth/${provider}/exchange`, { code, remember_me: rememberMe })
 }
 
 export type EmailCodeDelivery = { email: string; expires_in: number; resend_after: number }
@@ -59,10 +62,8 @@ export function requestEmailCode(email: string, purpose: "verify" | "reset") {
   })
 }
 
-export function verifyEmail(email: string, code: string) {
-  return apiRequest<AuthResponse>("/auth/verify-email", {
-    method: "POST", body: JSON.stringify({ email, code }),
-  })
+export function verifyEmail(email: string, code: string, rememberMe = false) {
+  return beginSession("verify-email", { email, code, remember_me: rememberMe })
 }
 
 export function resetPassword(email: string, code: string, newPassword: string) {

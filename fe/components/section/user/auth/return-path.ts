@@ -27,7 +27,7 @@ export function safeReturnPath(value: string | null) {
 }
 
 export const oauthAttemptKey = "cyclego.oauth-attempt";
-export type OAuthAttempt = { provider: "google" | "facebook"; next: string; startedAt: number };
+export type OAuthAttempt = { provider: "google" | "facebook"; next: string; startedAt: number; rememberMe?: boolean };
 
 export function readOAuthAttempt(value: string | null, now = Date.now()): OAuthAttempt | null {
   try {
@@ -36,6 +36,7 @@ export function readOAuthAttempt(value: string | null, now = Date.now()): OAuthA
         || typeof attempt.startedAt !== "number" || !Number.isFinite(attempt.startedAt)
         || attempt.startedAt > now || now - attempt.startedAt > 10 * 60_000) return null;
     return { provider: attempt.provider, startedAt: attempt.startedAt,
+      ...(attempt.rememberMe === true ? { rememberMe: true } : {}),
       next: safeReturnPath(typeof attempt.next === "string" ? attempt.next : null) };
   } catch {
     return null;

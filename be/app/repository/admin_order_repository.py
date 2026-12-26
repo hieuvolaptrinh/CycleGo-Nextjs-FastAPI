@@ -25,6 +25,8 @@ class AdminOrderRepository:
             )
         if filters.status is not None:
             statement = statement.where(func.upper(Order.status) == filters.status)
+        if filters.customer_id is not None:
+            statement = statement.where(Order.user_id == filters.customer_id)
 
         total = (
             session.scalar(

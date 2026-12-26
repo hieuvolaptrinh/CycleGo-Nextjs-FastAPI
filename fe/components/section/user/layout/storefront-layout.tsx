@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { Bike } from "lucide-react";
 
@@ -33,7 +33,7 @@ export function StorefrontLayout({ children }: { children: ReactNode }) {
         <div id={contentId} tabIndex={-1} className="flex flex-1 scroll-mt-28 flex-col">
           {children}
         </div>
-        <AuthSuccessNotice />
+        <Suspense fallback={null}><AuthSuccessNotice /></Suspense>
         <StorefrontFooter />
       </div>
     </CartProvider>
@@ -108,7 +108,7 @@ function StorefrontFooter() {
         </div>
         <div className="flex items-center justify-between gap-3 border-t border-emerald-100 py-5 text-xs text-slate-200">
           <p>© CycleGo</p>
-          <Link href="/admin" className="hover:text-emerald-800 hover:underline">Admin demo</Link>
+          <Link href="/admin" className="hover:text-emerald-800 hover:underline">Trang quản trị</Link>
         </div>
       </div>
     </footer>

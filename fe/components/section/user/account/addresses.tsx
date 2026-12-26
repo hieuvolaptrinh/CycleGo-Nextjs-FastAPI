@@ -144,6 +144,11 @@ export function AddressEditor({ address, onSave, onCancel }: { address: Address;
       setError("Vui lòng điền đầy đủ các trường bắt buộc.");
       return;
     }
+    if (!event.currentTarget.checkValidity()) {
+      setError("Vui lòng kiểm tra số điện thoại, địa chỉ và tỉnh/thành phố.");
+      event.currentTarget.querySelector<HTMLInputElement>("input:invalid")?.focus();
+      return;
+    }
 
     setSaving(true);
     setError("");
@@ -164,7 +169,7 @@ export function AddressEditor({ address, onSave, onCancel }: { address: Address;
   }
 
   return (
-    <form className="space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 sm:p-5" onSubmit={submit}>
+    <form className="space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 sm:p-5" onSubmit={submit} noValidate>
       <h3 className="text-lg font-semibold text-emerald-950">{address.id ? "Chỉnh sửa địa chỉ" : "Địa chỉ mới"}</h3>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Tên gợi nhớ" name="label" defaultValue={address.label} placeholder="Nhà riêng, công ty…" maxLength={60} required />

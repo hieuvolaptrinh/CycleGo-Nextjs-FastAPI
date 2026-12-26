@@ -59,7 +59,7 @@ export function ProductGallery({
           <Wrench className="size-14" />
         )}
         <span className="mt-2 text-xs font-medium text-slate-400">
-          Image coming soon
+          Đang cập nhật ảnh
         </span>
       </div>
     );
@@ -79,7 +79,7 @@ export function ProductGallery({
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F6FBF8]">
                   <Image
                     src={src}
-                    alt={`${productName} — view ${index + 1}`}
+                    alt={`${productName} — ảnh ${index + 1}`}
                     fill
                     priority={index === 0}
                     sizes="(max-width: 1024px) 100vw, 55vw"
@@ -96,7 +96,7 @@ export function ProductGallery({
             <button
               type="button"
               onClick={() => api?.scrollPrev()}
-              aria-label="Previous product image"
+              aria-label="Ảnh sản phẩm trước"
               className="absolute top-1/2 left-3 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-[#D8EAE0] bg-white/90 text-slate-700 shadow-sm backdrop-blur-xs transition-all hover:border-[#047857] hover:bg-white hover:text-[#047857]"
             >
               <ChevronLeft className="size-4" />
@@ -104,7 +104,7 @@ export function ProductGallery({
             <button
               type="button"
               onClick={() => api?.scrollNext()}
-              aria-label="Next product image"
+              aria-label="Ảnh sản phẩm tiếp theo"
               className="absolute top-1/2 right-3 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-[#D8EAE0] bg-white/90 text-slate-700 shadow-sm backdrop-blur-xs transition-all hover:border-[#047857] hover:bg-white hover:text-[#047857]"
             >
               <ChevronRight className="size-4" />
@@ -122,7 +122,7 @@ export function ProductGallery({
         <div
           className="flex gap-2.5 overflow-x-auto pb-1"
           role="tablist"
-          aria-label="Product gallery thumbnails"
+          aria-label="Ảnh thu nhỏ của sản phẩm"
         >
           {images.map((src, index) => {
             const active = index === selectedIndex;
@@ -132,7 +132,7 @@ export function ProductGallery({
                 type="button"
                 role="tab"
                 aria-selected={active}
-                aria-label={`View image ${index + 1} of ${images.length}`}
+                aria-label={`Xem ảnh ${index + 1} trên ${images.length}`}
                 onClick={() => api?.scrollTo(index)}
                 className={cn(
                   "relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-xl border bg-[#F6FBF8] transition-all sm:w-24",
@@ -143,7 +143,7 @@ export function ProductGallery({
               >
                 <Image
                   src={src}
-                  alt={`${productName} thumbnail ${index + 1}`}
+                  alt={`${productName} — ảnh thu nhỏ ${index + 1}`}
                   fill
                   sizes="96px"
                   className="object-cover"

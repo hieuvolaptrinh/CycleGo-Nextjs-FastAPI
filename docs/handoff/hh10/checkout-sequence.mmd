@@ -1,0 +1,44 @@
+sequenceDiagram
+    actor Buyer as Nguoi mua
+    participant FE as Checkout FE
+    participant API as FastAPI
+    participant DB as PostgreSQL
+    participant Stripe as Stripe test
+    participant Worker as Inventory expiry
+    Buyer->>FE: Chon dia chi va cach giao
+    FE->>API: POST /api/v1/orders/quote
+    API->>DB: Doc gio, SKU, dia chi so huu, uu dai
+    API-->>FE: Tong tien + discounts + quote_fingerprint
+    Note over API,DB: Quote khong tao don, khong giu hang
+    Buyer->>FE: Xac nhan
+    FE->>API: POST /api/v1/orders (key + expected quote)
+    API->>DB: BEGIN, khoa gio va SKU, tinh lai gia
+    alt Quote thay doi
+        API->>DB: ROLLBACK
+        API-->>FE: 409 checkout_quote_changed / shipping_quote_changed
+        FE-->>Buyer: Tai quote moi, yeu cau xac nhan lai
+    else Khong du hang
+        API->>DB: ROLLBACK toan bo don va reservation
+        API-->>FE: 409 insufficient_stock + requested/available
+    else Hop le
+        API->>DB: Snapshot don, mon, uu dai, reserved tang, hold 15 phut, COMMIT
+        API-->>FE: order_code + PENDING_PAYMENT + expires_at
+        Note over FE,DB: Retry cung key va noi dung tra cung don, khong giu them
+        FE->>API: POST /api/v1/payments/stripe/checkout-session
+        API->>DB: Kiem so huu, trang thai va hold con han
+        API->>Stripe: Tao / dung lai Checkout Session bang tong da luu
+        Stripe-->>FE: Chuyen den trang Stripe
+        alt Thanh toan thanh cong, hold con han
+            Stripe->>API: POST /api/v1/payments/stripe/webhook (signed)
+            API->>DB: Kiem event, so tien, tien te, capture ton, PAID, xoa gio
+            Stripe-->>FE: Return URL
+            FE->>API: GET /api/v1/orders/{order_code}
+            API-->>FE: Trang thai backend, khong tin URL callback
+        else Huy tren Stripe / loi tao session
+            FE-->>Buyer: Bao loi, cho thu lai tren cung don khi hold con han
+            Note over FE,DB: Return cancel khong tu huy don hay giai phong hang
+        else Het 15 phut
+            Worker->>DB: Moi 30 giay: huy don het han, release reserved
+            Note over API,DB: Webhook thanh cong den muon: needs_review, khong capture / xoa gio
+        end
+    end

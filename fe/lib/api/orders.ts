@@ -47,6 +47,24 @@ export function getOrders(accessToken: string, page = 1, pageSize = 20) {
   )
 }
 
+export type CheckoutOrder = {
+  order_code: string
+  status: string
+  subtotal_minor: number
+  discount_minor: number
+  shipping_fee_minor: number
+  total_minor: number
+  expires_at: string
+}
+
+export function createCheckoutOrder(accessToken: string, checkoutKey: string, addressId: number) {
+  return apiRequest<CheckoutOrder>(
+    "/orders",
+    { method: "POST", body: JSON.stringify({ checkout_key: checkoutKey, address_id: addressId }) },
+    accessToken,
+  )
+}
+
 export function getOrder(accessToken: string, orderCode: string) {
   return apiRequest<CustomerOrderDetail>(
     `/orders/${encodeURIComponent(orderCode)}`,

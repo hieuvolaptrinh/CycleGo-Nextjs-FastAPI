@@ -3,11 +3,13 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Bike, Eye, EyeOff, LoaderCircle, MapPin, Package, ShieldCheck } from "lucide-react";
-import { oauthLoginUrl, requestEmailCode, signInWithApi, signUpWithApi, type OAuthProvider } from "@/lib/api/auth";
+import { getCurrentUser, oauthLoginUrl, requestEmailCode, signInWithApi, signUpWithApi, type OAuthProvider } from "@/lib/api/auth";
 import { ApiRequestError } from "@/lib/api/client";
-import { startSession, useShop } from "@/lib/storefront/store";
+import { safeAdminReturnPath } from "@/lib/admin-guard";
+import { getAccessToken, getSessionId, isCurrentSession, subscribeToAuthChanges } from "@/lib/auth-session";
+import { clearSession, useShop } from "@/lib/storefront/store";
 import { Field, fieldValue } from "./form-ui";
 import { safeReturnPath, oauthAttemptKey } from "./return-path";
 import { EmailCodeForm } from "./email-code-form";
@@ -16,6 +18,7 @@ import { useAuthSuccess } from "./use-auth-success";
 
 const authLink = "cursor-pointer inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-semibold text-navy-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700";
 const authInput = "h-12 rounded-md border-neutral-200 bg-neutral-0 px-3.5 text-base text-navy-900 placeholder:text-neutral-400 focus-visible:border-navy-600 focus-visible:ring-navy-200/40";
+const serverToken = () => null;
 
 export function AuthScreen({ mode }: { mode: "sign-in" | "sign-up" | "verify-email" | "forgot-password" }) {
   const isSignUp = mode === "sign-up";
@@ -69,8 +72,12 @@ export function AuthScreen({ mode }: { mode: "sign-in" | "sign-up" | "verify-ema
 
 function AuthForm({ isSignUp }: { isSignUp: boolean }) {
   const { ready } = useShop();
+  const sessionId = useSyncExternalStore(subscribeToAuthChanges, getSessionId, serverToken);
   const searchParams = useSearchParams();
   const next = safeReturnPath(searchParams.get("next"));
+  const adminTarget = next === "/admin" || /^\/admin[/?#]/.test(next);
+  const [rememberMe, setRememberMe] = useState(false);
+  const remember = rememberMe && !adminTarget;
   const reason = isSignUp ? null : searchParams.get("reason");
   const router = useRouter();
   const [error, setError] = useState("");
@@ -78,20 +85,37 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [confirmPasswordError, setConfirmPasswordError] = useState("");
   const [submitting, setIsSubmitting] = useState(false);
+  const [failedSessionCheck, setFailedSessionCheck] = useState<string | null>(null);
   const { showSuccess, redirecting } = useAuthSuccess();
   const isSubmitting = submitting || redirecting;
+  const checkingSession = !isSignUp && Boolean(sessionId) && failedSessionCheck !== sessionId && !isSubmitting;
+
+  useEffect(() => {
+    const token = getAccessToken();
+    if (!checkingSession || !token) return;
+    let active = true;
+    void getCurrentUser(token).then((user) => {
+      if (!active || !isCurrentSession(token)) return;
+      router.replace(adminTarget ? (user.role === "admin" ? safeAdminReturnPath(next) : "/account") : next);
+    }).catch((requestError) => {
+      if (!active || !isCurrentSession(token)) return;
+      if (requestError instanceof ApiRequestError && requestError.code === "SESSION_INVALID") clearSession();
+      else setFailedSessionCheck(sessionId);
+    });
+    return () => { active = false; };
+  }, [adminTarget, checkingSession, next, router, sessionId]);
 
   function socialSignIn(provider: OAuthProvider) {
     if (isSubmitting) return;
     setError("");
     try {
       const url = oauthLoginUrl(provider);
-      window.sessionStorage.setItem(oauthAttemptKey, JSON.stringify({ provider, next, startedAt: Date.now() }));
+      window.sessionStorage.setItem(oauthAttemptKey, JSON.stringify({ provider, next, rememberMe: remember, startedAt: Date.now() }));
       setIsSubmitting(true);
       window.location.assign(url);
     } catch {
       setIsSubmitting(false);
-      setError("Không thể bắt đầu đăng nhập. Hãy kiểm tra cấu hình API và cho phép lưu trữ trong trình duyệt.");
+      setError(`Chưa thể đăng nhập bằng ${provider === "google" ? "Google" : "Facebook"}. Hãy thử lại sau ít phút.`);
     }
   }
 
@@ -116,16 +140,15 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
           fullName: fieldValue(form, "full_name"), email, password,
           phoneNumber: fieldValue(form, "phone_number"),
         });
-        router.push(`/verify-email?${new URLSearchParams({ email: delivery.email || email, next, sent: "1" })}`);
+        router.push(`/verify-email?${new URLSearchParams({ email: delivery.email || email, next, sent: "1", ...(remember ? { remember: "1" } : {}) })}`);
       } else {
-        const response = await signInWithApi(email, password);
-        startSession(response);
+        await signInWithApi(email, password, remember);
         showSuccess(next);
       }
     } catch (requestError) {
       if (!isSignUp && requestError instanceof ApiRequestError && requestError.status === 403 && requestError.message === "Email is not verified") {
         // The sign-in API checks the password before exposing this state.
-        const query = new URLSearchParams({ email, next });
+        const query = new URLSearchParams({ email, next, ...(remember ? { remember: "1" } : {}) });
         try {
           const delivery = await requestEmailCode(email, "verify");
           query.set("email", delivery.email || email);
@@ -141,6 +164,8 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
       setIsSubmitting(false);
     }
   }
+
+  if (checkingSession) return <p role="status" className="mt-8 text-sm text-neutral-600">Đang kiểm tra xem bạn đã đăng nhập chưa…</p>;
 
   return (
     <>
@@ -165,8 +190,8 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
       <div className="my-6 flex items-center gap-4 text-xs text-neutral-600"><span className="h-px flex-1 bg-neutral-200" /><span>hoặc tiếp tục bằng email</span><span className="h-px flex-1 bg-neutral-200" /></div>
       <form className="space-y-5" onSubmit={submit} aria-busy={isSubmitting}>
         {reason === "password-reset" && <p role="status" className="rounded-md bg-navy-50 px-4 py-3 text-sm leading-6 text-navy-700">Đã đặt lại mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới.</p>}
-        {reason === "expired" && <p role="status" className="rounded-md border border-brand-200 bg-brand-50 px-4 py-3 text-sm leading-6 text-brand-900">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</p>}
-        {reason === "logout-unconfirmed" && <p role="status" className="rounded-md bg-navy-50 px-4 py-3 text-sm leading-6 text-navy-700">Đã đăng xuất trên trình duyệt này. Chưa xác nhận được việc thu hồi phiên trên máy chủ.</p>}
+        {reason === "expired" && <p role="status" className="rounded-md border border-brand-200 bg-brand-50 px-4 py-3 text-sm leading-6 text-brand-900">Bạn cần đăng nhập lại để tiếp tục.</p>}
+        {reason === "logout-unconfirmed" && <p role="status" className="rounded-md bg-navy-50 px-4 py-3 text-sm leading-6 text-navy-700">Bạn đã đăng xuất trong trình duyệt này. CycleGo chưa kiểm tra được việc đăng xuất đã hoàn tất hay chưa.</p>}
         {isSignUp && <Field className={authInput} label="Họ và tên" name="full_name" placeholder="Nguyễn Minh Anh" autoComplete="name" maxLength={100} required />}
         <Field className={authInput} label="Email" name="email" type="email" placeholder="ban@example.com" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={254} required />
         {isSignUp && <Field className={authInput} label="Số điện thoại" name="phone_number" type="tel" placeholder="Nhập số điện thoại của bạn" autoComplete="tel" maxLength={30} required />}
@@ -213,7 +238,13 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
           </div>
           {confirmPasswordError && <p id="confirm-password-error" role="alert" className="mt-2 text-sm leading-6 text-danger-600">{confirmPasswordError}</p>}
         </div>}
-        {!isSignUp && <Link className={authLink} href={{ pathname: "/forgot-password", query: { next } }}>Quên mật khẩu?</Link>}
+        {!isSignUp && <div className="flex flex-wrap items-center justify-between gap-3">
+          {!adminTarget && <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-navy-800">
+            <input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} disabled={isSubmitting} />
+            Ghi nhớ đăng nhập
+          </label>}
+          <Link className={authLink} href={{ pathname: "/forgot-password", query: { next } }}>Quên mật khẩu?</Link>
+        </div>}
         {error && <p role="alert" className="rounded-md border border-danger-600/20 bg-danger-50 px-4 py-3 text-sm leading-6 text-danger-600">{error}</p>}
         <button type="submit" disabled={!ready || isSubmitting} className="cursor-pointer inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand-600 px-5 py-3 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:opacity-50">
           {isSubmitting ? <><LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" /> Đang xử lý…</> : <>{isSignUp ? "Tạo tài khoản" : "Đăng nhập"}<ArrowRight aria-hidden="true" className="size-4" /></>}

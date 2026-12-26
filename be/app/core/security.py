@@ -5,6 +5,7 @@ import bcrypt
 from fastapi import Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import jwt
+from jose.exceptions import ExpiredSignatureError
 
 from app.core.config import configs
 from app.core.exceptions_handler import AppError, UnauthorizedError
@@ -17,7 +18,7 @@ def create_access_token(
 ) -> Tuple[str, str]:
     if not configs.SECRET_KEY:
         raise AppError(503, "AUTH_NOT_CONFIGURED", "Authentication is not configured")
-    if expires_delta:
+    if expires_delta is not None:
         expire = datetime.utcnow() + expires_delta
     else:
         expire = datetime.utcnow() + timedelta(
@@ -46,7 +47,7 @@ def get_password_hash(password: str) -> str:
     return bcrypt.hashpw(password_bytes, bcrypt.gensalt()).decode("utf-8")
 
 
-def decode_jwt(token: str) -> dict:
+def decode_jwt(token: str, *, raise_on_expired: bool = False) -> dict:
     if not configs.SECRET_KEY:
         return {}
     try:
@@ -54,6 +55,10 @@ def decode_jwt(token: str) -> dict:
             token, configs.SECRET_KEY, algorithms=ALGORITHM,
             options={"require_exp": True},
         )
+    except ExpiredSignatureError:
+        if raise_on_expired:
+            raise
+        return {}
     except (jwt.JWTError, ValueError, TypeError):
         return {}
 
@@ -71,18 +76,12 @@ class JWTBearer(HTTPBearer):
         if credentials:
             if not credentials.scheme == "Bearer":
                 raise UnauthorizedError(detail="Invalid authentication scheme.")
-            if not self.verify_jwt(credentials.credentials):
+            try:
+                payload = decode_jwt(credentials.credentials, raise_on_expired=True)
+            except ExpiredSignatureError:
+                raise AppError(401, "ACCESS_EXPIRED", "Access token expired") from None
+            if not payload:
                 raise UnauthorizedError(detail="Invalid token or expired token.")
             return credentials.credentials
         else:
             raise UnauthorizedError(detail="Authentication required")
-
-    def verify_jwt(self, jwt_token: str) -> bool:
-        is_token_valid: bool = False
-        try:
-            payload = decode_jwt(jwt_token)
-        except Exception as e:
-            payload = None
-        if payload:
-            is_token_valid = True
-        return is_token_valid

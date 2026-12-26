@@ -43,6 +43,9 @@ def order_admin_seed(client, mail_outbox):
             )
     finally:
         engine.dispose()
+    admin = client.post("/api/v1/auth/sign-in", json={
+        "email": "admin@example.com", "password": "test-password",
+    }).json()["data"]
 
     with db.session() as session:
         order = Order(

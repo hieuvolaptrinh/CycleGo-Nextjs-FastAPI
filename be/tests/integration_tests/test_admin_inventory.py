@@ -39,6 +39,8 @@ def _register(client, email: str, mail_outbox, *, role: str = "customer"):
         user = session.get(User, user_id)
         user.role = role
         session.commit()
+    if role == "admin":
+        payload = client.post("/api/v1/auth/sign-in", json={"email": email, "password": "test-password"}).json()["data"]
     return {
         "id": user_id,
         "headers": {"Authorization": f"Bearer {payload['access_token']}"},

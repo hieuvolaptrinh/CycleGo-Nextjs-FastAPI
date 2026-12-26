@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShoppingBag } from "lucide-react";
-import { getAccessToken } from "@/lib/auth-session";
+import { getAccessToken, isCurrentSession } from "@/lib/auth-session";
 import { ApiRequestError } from "@/lib/api/client";
 import { createCheckoutOrder, getCheckoutQuote, getOrder, type DeliveryMethod, type CheckoutQuote } from "@/lib/api/orders";
 import { persistAddress } from "@/lib/api/profile";
@@ -77,7 +77,7 @@ function CheckoutForm() {
     async function load() {
       try {
         const result = await pendingQuote;
-        if (controller.signal.aborted || getAccessToken() !== token) return;
+        if (controller.signal.aborted || !isCurrentSession(token)) return;
         const contents = (items: CheckoutQuote["items"]) => JSON.stringify(items.map((item) => ({
           variant_id: item.variant_id, quantity: item.quantity, sku: item.sku,
           product_name: item.product_name, size: item.size, color: item.color,
@@ -90,7 +90,7 @@ function CheckoutForm() {
         }
         setQuoteState({ context: quoteContext, quote: result, error: "" });
       } catch (error) {
-        if (controller.signal.aborted || getAccessToken() !== token) return;
+        if (controller.signal.aborted || !isCurrentSession(token)) return;
         if (error instanceof ApiRequestError && error.status === 401) {
           clearSession();
           return;
@@ -125,7 +125,7 @@ function CheckoutForm() {
     const token = getAccessToken();
     if (!token) throw new Error("Đăng nhập lại để lưu địa chỉ.");
     const saved = await persistAddress(newAddress, token);
-    if (getAccessToken() !== token) return;
+    if (!isCurrentSession(token)) return;
     await refreshAccount(true);
     setAddressChoice(saved.id);
     setAddingAddress(false);
@@ -152,7 +152,7 @@ function CheckoutForm() {
       attempt = prepareCheckoutAttempt(state.userId, context, crypto.randomUUID());
       if (attempt.orderCode) {
         const existing = await getOrder(token, attempt.orderCode);
-        if (!mounted.current || getAccessToken() !== token) return;
+        if (!mounted.current || !isCurrentSession(token)) return;
         if (["paid", "cancelled", "expired"].includes(checkoutPaymentState(existing))) {
           clearCheckoutAttempt(attempt.orderCode);
           attempt = prepareCheckoutAttempt(state.userId, context, crypto.randomUUID());
@@ -163,11 +163,11 @@ function CheckoutForm() {
       }
       const order = await createCheckoutOrder(token, attempt.key, Number(address.id),
         deliveryMethod, quote.shipping_fee_minor, quote.total_minor, quote.quote_fingerprint);
-      if (getAccessToken() !== token) return;
+      if (!isCurrentSession(token)) return;
       rememberCheckoutOrder(attempt, order.order_code);
       if (mounted.current) router.push(`/checkout/payment?order_code=${encodeURIComponent(order.order_code)}`);
     } catch (requestError) {
-      if (!mounted.current || getAccessToken() !== token) return;
+      if (!mounted.current || !isCurrentSession(token)) return;
       if (requestError instanceof ApiRequestError && requestError.status === 401) {
         router.push("/sign-in?next=/checkout");
         return;

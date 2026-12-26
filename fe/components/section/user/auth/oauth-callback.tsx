@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, LoaderCircle } from "lucide-react";
 import { exchangeOAuthCode } from "@/lib/api/auth";
-import { startSession } from "@/lib/storefront/store";
 import { oauthAttemptKey, readOAuthAttempt } from "./return-path";
 import { useAuthSuccess } from "./use-auth-success";
 
@@ -34,8 +33,7 @@ export function OAuthCallback() {
         if (!code || code.length > 128 || params.get("provider") !== attempt.provider) {
           throw new Error("Phản hồi đăng nhập không hợp lệ. Vui lòng bắt đầu lại.");
         }
-        const response = await exchangeOAuthCode(attempt.provider, code);
-        startSession(response);
+        await exchangeOAuthCode(attempt.provider, code, attempt.rememberMe);
         showSuccess(attempt.next);
       } catch (cause) {
         setError(cause instanceof Error && cause.name !== "ApiRequestError"

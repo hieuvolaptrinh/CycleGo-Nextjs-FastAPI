@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { getAccessToken } from "@/lib/auth-session";
+import { getAccessToken, isCurrentSession } from "@/lib/auth-session";
 import { createStripeSession } from "@/lib/api/payments";
 import { checkoutPaymentState } from "@/lib/checkout-payment-state";
 import { formatPrice } from "@/lib/storefront/catalog";
@@ -30,9 +30,9 @@ export function CheckoutPayment({ code, cancelled = false }: { code: string; can
     setPaymentError("");
     try {
       const session = await createStripeSession(token, order.order_code);
-      if (mounted.current && getAccessToken() === token) window.location.assign(session.url);
+      if (mounted.current && isCurrentSession(token)) window.location.assign(session.url);
     } catch (requestError) {
-      if (!mounted.current || getAccessToken() !== token) return;
+      if (!mounted.current || !isCurrentSession(token)) return;
       const message = requestError instanceof Error ? requestError.message : "Chưa mở được thanh toán. Hãy thử lại.";
       const messages: Record<string, string> = {
         order_reservation_expired: "Lượt giữ hàng đã hết hạn. Kiểm tra giỏ trước khi đặt đơn mới.",

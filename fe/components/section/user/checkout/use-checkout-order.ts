@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getOrder, type CustomerOrderDetail } from "@/lib/api/orders";
 import { ApiRequestError } from "@/lib/api/client";
-import { getAccessToken, subscribeToAuthChanges } from "@/lib/auth-session";
+import { getAccessToken, isCurrentSession, subscribeToAuthChanges } from "@/lib/auth-session";
 import { clearCheckoutAttempt } from "@/lib/checkout-attempt";
 import { checkoutPaymentState } from "@/lib/checkout-payment-state";
 
@@ -30,14 +30,14 @@ export function useCheckoutOrder(code: string, poll = false) {
     }
     try {
       const data = await getOrder(token, code);
-      if (request !== requests.current.version || getAccessToken() !== token) return;
+      if (request !== requests.current.version || !isCurrentSession(token)) return;
       if (checkoutPaymentState(data) !== "pending") {
         try { clearCheckoutAttempt(code); } catch { /* Order state remains available if browser storage is blocked. */ }
       }
       setState({ data, status: "ready", error: "" });
     } catch (error) {
-      if (request !== requests.current.version || getAccessToken() !== token) return;
-      const unauthenticated = error instanceof ApiRequestError && [401, 403].includes(error.status);
+      if (request !== requests.current.version || !isCurrentSession(token)) return;
+      const unauthenticated = error instanceof ApiRequestError && (error.status === 401 || error.code === "SESSION_INVALID");
       setState({ data: null, status: unauthenticated ? "unauthenticated" : "error",
         error: error instanceof Error ? error.message : "Chưa tải được đơn hàng." });
     }

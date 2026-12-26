@@ -1,9 +1,10 @@
 from typing import Literal
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from app.core.config import configs
+from app.api.session_cookie import issue_session
 from app.core.container import Container
 from app.schema.auth_schema import SignInResponse
 from app.services.oauth_service import OAuthService
@@ -14,6 +15,7 @@ Provider = Literal["google", "facebook"]
 
 class ExchangeCode(BaseModel):
     code: str = Field(min_length=1, max_length=128)
+    remember_me: bool = False
 
 
 def no_store(response):
@@ -45,8 +47,7 @@ def callback(provider: Provider, request: Request, state: str = "", code: str = 
 
 @router.post("/{provider}/exchange", response_model=SignInResponse)
 @inject
-def exchange(provider: Provider, body: ExchangeCode,
+def exchange(provider: Provider, body: ExchangeCode, request: Request, response: Response,
              service: OAuthService = Depends(Provide[Container.oauth_service])):
-    from fastapi.encoders import jsonable_encoder
-    from fastapi.responses import JSONResponse
-    return no_store(JSONResponse(jsonable_encoder(SignInResponse.model_validate(service.exchange(provider, body.code)))))
+    no_store(response)
+    return issue_session(response, request, service.exchange(provider, body.code, body.remember_me))

@@ -231,7 +231,6 @@ fe/
 ├── app/            # route theo App Router
 │   ├── (shop)/     # cửa hàng: trang chủ, danh mục, chi tiết, giỏ, checkout, đơn
 │   ├── (admin)/    # quản trị: sản phẩm, biến thể/tồn, đơn, ưu đãi, khách
-│   ├── RAG/        # trang thử chatbot (từ nhánh RAG)
 │   └── api/        # Route Handler (phiên đăng nhập, proxy Bearer)
 ├── components/     # component dùng lại
 ├── lib/            # api.ts, format.ts, session.ts, types.ts

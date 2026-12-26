@@ -93,9 +93,9 @@ Từ `be/`, dùng PostgreSQL local riêng với `DB_NAME=cyclego_test` theo
 `python -m pytest --noconftest -q tests/integration_tests/test_payment_webhook.py`.
 Các ca này ký nội dung tại chỗ và giả lập truy vấn Stripe, không cần khóa thật.
 
-## RAG Playground
+## Chatbot RAG
 
-Đặt `GEMINI_API_KEY` trong `.env` trước khi chạy FastAPI. Chạy migration trên PostgreSQL có pgvector. Mở `http://localhost:3333/RAG` để nạp văn bản hoặc JSON và hỏi đáp trên toàn bộ tài liệu đã lưu. Mỗi lần nạp tạo một tài liệu mới. Nếu đổi `RAG_EMBEDDING_MODEL`, cần tạo lại embedding cho các tài liệu cũ bằng cùng model.
+Đặt `GEMINI_API_KEY` trong `.env` trước khi chạy FastAPI. Chạy migration trên PostgreSQL có pgvector. Đăng nhập admin rồi mở `http://localhost:3333/admin/rag` để nạp văn bản hoặc JSON, xem đoạn đã tách và xóa tài liệu. Nạp lại cùng tên sẽ thay bản cũ. Nút Đồng bộ sản phẩm (`POST /api/v1/admin/rag/sync`) tạo embedding cho từng sản phẩm đang bán, bỏ qua sản phẩm không đổi và gỡ sản phẩm đã ẩn. API quản lý nằm ở `/api/v1/admin/rag/documents` và chỉ nhận admin. Khách hỏi bằng nút Tư vấn ở mọi trang cửa hàng, gọi `POST /api/v1/rag/chat`. Phản hồi có `answer`, `sources` và `products` (giá, tồn kho lấy trực tiếp từ DB theo tên hoặc SKU xuất hiện trong câu trả lời). Nếu đổi `RAG_EMBEDDING_MODEL`, cần tạo lại embedding cho các tài liệu cũ bằng cùng model.
 
 ## Kiểm tra thay đổi
 

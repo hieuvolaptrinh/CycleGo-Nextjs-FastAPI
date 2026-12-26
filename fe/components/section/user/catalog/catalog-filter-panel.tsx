@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { StoreButton } from "@/components/storefront/button";
 
-export type CatalogFields = { q: string; type: string; minPrice: string; maxPrice: string };
+export type CatalogFields = { q: string; type: string; category: string; minPrice: string; maxPrice: string };
 
 const inputClass = "mt-1 block h-11 w-full rounded-md border border-border bg-white px-3 font-normal";
 
@@ -13,6 +13,7 @@ export function CatalogFilterPanel({ fields }: { fields: CatalogFields }) {
   const router = useRouter();
   const [min, setMin] = useState(fields.minPrice);
   const [max, setMax] = useState(fields.maxPrice);
+  const [type, setType] = useState(fields.type);
   const inverted = min !== "" && max !== "" && Number(min) > Number(max);
 
   return (
@@ -33,10 +34,13 @@ export function CatalogFilterPanel({ fields }: { fields: CatalogFields }) {
         <input className={inputClass} type="search" name="q" defaultValue={fields.q} maxLength={100} placeholder="Tìm theo tên" />
       </label>
       <label>Loại sản phẩm
-        <select className={inputClass} name="type" defaultValue={fields.type}>
+        <select className={inputClass} name="type" value={type} onChange={(event) => setType(event.target.value)}>
           <option value="">Tất cả</option><option value="bike">Xe đạp</option><option value="part">Phụ kiện</option>
         </select>
       </label>
+      {fields.category && type === fields.type && (
+        <input type="hidden" name="category" value={fields.category} />
+      )}
       <label>Giá từ (₫)
         <input className={inputClass} name="minPrice" type="number" min="0" step="1" value={min} onChange={(e) => setMin(e.target.value)} />
       </label>

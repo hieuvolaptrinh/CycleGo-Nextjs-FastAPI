@@ -6,6 +6,7 @@ import { AuthSuccessNotice } from "@/components/section/user/auth/use-auth-succe
 import { CartDrawer } from "@/components/section/user/cart/cart-drawer";
 import { CartProvider } from "@/components/section/user/cart/cart-provider";
 import { StorefrontAccountMenu } from "./storefront-account-menu";
+import { ChatWidget } from "@/components/section/user/chat/chat-widget";
 
 const shopLinks = [
   { label: "Xe đạp", href: "/products?type=bike" },
@@ -35,6 +36,7 @@ export function StorefrontLayout({ children }: { children: ReactNode }) {
         </div>
         <Suspense fallback={null}><AuthSuccessNotice /></Suspense>
         <StorefrontFooter />
+        <ChatWidget />
       </div>
     </CartProvider>
   );

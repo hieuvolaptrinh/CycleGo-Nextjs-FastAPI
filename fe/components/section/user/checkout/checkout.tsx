@@ -259,7 +259,7 @@ function CheckoutForm() {
             </button>
           </article>;
         })}
-        <Link href="/cart" className={styles.link}>Sửa số lượng trong giỏ</Link>
+        <Link href="/cart" className={`${styles.link} inline-flex min-h-11 items-center`}>Sửa số lượng trong giỏ</Link>
       </section>
       <aside className={`${styles.card} flex min-w-0 flex-col gap-4 p-5`}>
         <h2 className="text-xl font-semibold">Địa chỉ nhận hàng</h2>

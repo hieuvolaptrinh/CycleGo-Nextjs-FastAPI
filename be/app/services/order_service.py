@@ -13,6 +13,7 @@ from app.core.config import configs
 from app.core.exceptions_handler import ConflictError, NotFoundError, ValidationError
 from app.model.order import Order
 from app.model.order_item import OrderItem
+from app.model.order_discount import OrderDiscount
 from app.model.product_variant import ProductVariant
 from app.model.user_address import UserAddress
 from app.repository.cart_repository import CartRepository
@@ -32,8 +33,12 @@ from app.schema.order_schema import (
     OrderStatusResponse,
     ShippingQuoteRequest,
     ShippingQuoteResponse,
+    CheckoutQuoteResponse,
+    CheckoutQuoteItem,
+    OrderDiscountInfo,
 )
 from app.services.inventory_service import InventoryService, ReservationConflict
+from app.services.checkout_pricing import CheckoutPrice, price_checkout
 
 
 PENDING_PAYMENT = "PENDING_PAYMENT"
@@ -199,6 +204,15 @@ class OrderSnapshotService:
         )
 
     @staticmethod
+    def discount_info(discounts: list[OrderDiscount]) -> list[OrderDiscountInfo]:
+        return [OrderDiscountInfo(
+            promotion_id=discount.promotion_id,
+            promotion_name=discount.promotion_name_at_purchase,
+            promotion_kind=discount.promotion_kind_at_purchase,
+            amount_minor=discount.amount_minor,
+        ) for discount in discounts]
+
+    @staticmethod
     def _order_id(order: Order) -> int:
         if order.id is None:
             raise RuntimeError("Order must be flushed before it is used")
@@ -245,6 +259,46 @@ class CheckoutOrderService:
             return ShippingQuoteResponse(**payload.model_dump(),
                                          shipping_fee_minor=self._shipping_fee(payload.delivery_method))
 
+    @staticmethod
+    def _cart_quantities(session: Session, user_id: int) -> dict[int, int]:
+        cart = CartRepository.find_active_cart(session, user_id, lock=True)
+        if cart is None or cart.id is None:
+            raise EmptyCart("cart_empty")
+        quantities = CartRepository.item_quantities(session, cart.id)
+        if not quantities:
+            raise EmptyCart("cart_empty")
+        return quantities
+
+    def _cart_price(
+        self, session: Session, user_id: int, quantities: dict[int, int]
+    ) -> tuple[CheckoutPrice, dict[int, SnapshotSource]]:
+        sources = self.snapshot_service.repository.lock_active_snapshot_sources(session, sorted(quantities))
+        missing_ids = sorted(set(quantities) - set(sources))
+        if missing_ids:
+            raise SnapshotVariantUnavailable(missing_ids)
+        return price_checkout(session, user_id, sources, quantities), sources
+
+    def quote(self, user_id: int, payload: ShippingQuoteRequest) -> CheckoutQuoteResponse:
+        with self.session_factory() as session, session.begin():
+            address = session.get(UserAddress, payload.address_id)
+            if address is None or address.user_id != user_id:
+                raise NotFoundError("address_not_found")
+            self._require_complete_address(address)
+            quantities = self._cart_quantities(session, user_id)
+            price, sources = self._cart_price(session, user_id, quantities)
+            shipping_fee = self._shipping_fee(payload.delivery_method)
+            return CheckoutQuoteResponse(
+                **payload.model_dump(), shipping_fee_minor=shipping_fee,
+                subtotal_minor=price.subtotal_minor, discount_minor=price.discount_minor,
+                total_minor=price.subtotal_minor - price.discount_minor + shipping_fee,
+                discounts=price.discounts,
+                items=[CheckoutQuoteItem(
+                    variant_id=variant_id, quantity=quantity,
+                    unit_price_minor=sources[variant_id].variant.unit_price_minor,
+                    line_subtotal_minor=sources[variant_id].variant.unit_price_minor * quantity,
+                ) for variant_id, quantity in sorted(quantities.items())],
+            )
+
     def create_order(
         self, user_id: int, payload: CheckoutOrderCreate
     ) -> CheckoutOrderResponse:
@@ -254,12 +308,7 @@ class CheckoutOrderService:
                 if address is None or address.user_id != user_id:
                     raise NotFoundError("address_not_found")
 
-                cart = CartRepository.find_active_cart(session, user_id, lock=True)
-                if cart is None or cart.id is None:
-                    raise EmptyCart("cart_empty")
-                quantities = CartRepository.item_quantities(session, cart.id)
-                if not quantities:
-                    raise EmptyCart("cart_empty")
+                quantities = self._cart_quantities(session, user_id)
 
                 existing = OrderRepository.find_by_checkout_key(session, user_id, payload.checkout_key)
                 shipping_fee = self._shipping_fee(payload.delivery_method)
@@ -269,6 +318,16 @@ class CheckoutOrderService:
                     self._require_complete_address(address)
                     if payload.expected_shipping_fee_minor != shipping_fee:
                         raise ConflictError("shipping_quote_changed")
+                if existing is not None:
+                    discounts = OrderRepository.order_discounts(session, existing.id)
+                    price = CheckoutPrice(existing.subtotal_minor, OrderSnapshotService.discount_info(discounts))
+                    discount_amount = existing.discount_minor
+                else:
+                    price, _ = self._cart_price(session, user_id, quantities)
+                    discount_amount = price.discount_minor
+                    total = price.subtotal_minor - discount_amount + shipping_fee
+                    if payload.expected_total_minor is not None and payload.expected_total_minor != total:
+                        raise ConflictError("checkout_quote_changed")
                 shipping_address = ", ".join(filter(None, [address.address_text, address.city, address.postal_code]))
                 # Preserve retries for orders saved before structured addresses were included.
                 if existing is not None and existing.shipping_address_text == address.address_text:
@@ -282,7 +341,7 @@ class CheckoutOrderService:
                         recipient_name=address.recipient_name,
                         recipient_phone=address.recipient_phone,
                         shipping_address_text=shipping_address,
-                        discount_minor=0,
+                        discount_minor=discount_amount,
                         shipping_fee_minor=shipping_fee,
                         delivery_method=payload.delivery_method,
                         items=[
@@ -293,8 +352,18 @@ class CheckoutOrderService:
                         ],
                     ),
                 )
+                if existing is None:
+                    session.add_all([OrderDiscount(
+                        order_id=snapshot.id, promotion_id=discount.promotion_id,
+                        promotion_name_at_purchase=discount.promotion_name,
+                        promotion_kind_at_purchase=discount.promotion_kind,
+                        amount_minor=discount.amount_minor,
+                    ) for discount in price.discounts])
                 expires_at = InventoryService(session).reserve(snapshot.id)
-                return CheckoutOrderResponse(**snapshot.model_dump(), expires_at=expires_at)
+                return CheckoutOrderResponse(
+                    **snapshot.model_dump(exclude={"discounts"}),
+                    discounts=price.discounts, expires_at=expires_at,
+                )
 
     def cancel_order(self, user_id: int, order_code: str) -> OrderStatusResponse:
         with self.session_factory() as session, session.begin():
@@ -415,6 +484,7 @@ class OrderReadService:
                 reservation_status = "expired"
             return CustomerOrderDetailResponse(
                 **summary.model_dump(),
+                discounts=OrderSnapshotService.discount_info(self.repository.order_discounts(session, order_id)),
                 reservation_status=reservation_status,
                 expires_at=expires_at,
                 payment_needs_review=(

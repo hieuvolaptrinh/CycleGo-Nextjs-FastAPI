@@ -4,6 +4,7 @@ import { Bike, UserRound } from "lucide-react";
 
 import { CartDrawer } from "@/components/section/user/cart/cart-drawer";
 import { CartProvider } from "@/components/section/user/cart/cart-provider";
+import { ChatWidget } from "@/components/section/user/chat/chat-widget";
 
 const shopLinks = [
   { label: "Xe đạp", href: "/products?type=bike" },
@@ -32,6 +33,7 @@ export function StorefrontLayout({ children }: { children: ReactNode }) {
           {children}
         </div>
         <StorefrontFooter />
+        <ChatWidget />
       </div>
     </CartProvider>
   );

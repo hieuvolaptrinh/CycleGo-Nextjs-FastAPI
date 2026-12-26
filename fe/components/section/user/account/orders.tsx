@@ -33,6 +33,7 @@ import {
 import { getAccessToken, subscribeToAuthChanges } from "@/lib/auth-session"
 import { formatPrice } from "@/lib/storefront/catalog"
 import { useCart } from "@/components/section/user/cart/cart-provider"
+import { clearCheckoutAttempt } from "@/lib/checkout-attempt"
 
 type LoadState<T> = {
   data: T | null
@@ -275,6 +276,7 @@ function OrderStockStatus({ order, onRefresh }: { order: CustomerOrderDetail; on
     try {
       await cancelOrder(token, order.order_code)
       if (getAccessToken() !== token) return
+      try { clearCheckoutAttempt(order.order_code) } catch { /* Cancellation already succeeded on the server. */ }
       await Promise.all([refreshCart(), onRefresh()])
     } catch (requestError) {
       if (getAccessToken() === token) setError(errorMessage(requestError))
@@ -295,6 +297,8 @@ function OrderStockStatus({ order, onRefresh }: { order: CustomerOrderDetail; on
       <Button type="button" variant="outline" disabled={pending} onClick={() => void cancel()}>
         {pending ? "Đang hủy…" : "Hủy đơn và trả lại hàng"}
       </Button>}
+    {order.status === "PENDING_PAYMENT" && order.reservation_status === "held" && !order.payment_needs_review &&
+      <Link href={`/checkout/payment?order_code=${encodeURIComponent(order.order_code)}`} className="font-semibold text-brand-700 underline">Tiếp tục thanh toán</Link>}
     <Button type="button" variant="outline" disabled={pending} onClick={() => void onRefresh()}>Cập nhật trạng thái</Button>
     {error && <p role="alert" className="text-danger-600">{error}</p>}
   </section>

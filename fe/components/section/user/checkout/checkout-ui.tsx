@@ -60,13 +60,15 @@ export function CheckoutLoading() {
   return <p className={`${styles.card} ${styles.muted} p-6 text-sm`} role="status">Loading your checkout…</p>;
 }
 
-export function CheckoutGate({ ready, signedIn, children }: { ready: boolean; signedIn: boolean; children: ReactNode }) {
+export function CheckoutGate({ ready, signedIn, children, next = "/checkout" }: {
+  ready: boolean; signedIn: boolean; children: ReactNode; next?: string;
+}) {
   if (!ready) return <CheckoutLoading />;
   if (signedIn) return children;
 
   return (
     <CheckoutMessage icon={<LockKeyhole aria-hidden="true" />} title="Sign in to continue" description="Sign in to use your saved addresses and view your orders.">
-      <Link className={styles.primary} href="/sign-in?next=/checkout">Sign in</Link>
+      <Link className={styles.primary} href={`/sign-in?next=${encodeURIComponent(next)}`}>Sign in</Link>
     </CheckoutMessage>
   );
 }

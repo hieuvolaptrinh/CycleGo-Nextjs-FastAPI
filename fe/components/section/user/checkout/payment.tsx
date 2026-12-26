@@ -1,81 +1,76 @@
 "use client";
 
-import { ArrowRight, Check, CreditCard } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { getAccessToken } from "@/lib/auth-session";
+import { createStripeSession } from "@/lib/api/payments";
+import { checkoutPaymentState } from "@/lib/checkout-payment-state";
 import { formatPrice } from "@/lib/storefront/catalog";
-import { useShop, type Order } from "@/lib/storefront/store";
-import { CheckoutGate, CheckoutMessage, OrderItems, receiptPath } from "./checkout-ui";
+import { CheckoutGate, CheckoutLoading } from "./checkout-ui";
+import { useCheckoutOrder } from "./use-checkout-order";
 import styles from "./checkout.module.css";
 
-export function CheckoutPayment() {
-  const { ready, state, payOrder } = useShop();
-  const order = state.orders.find(({ code }) => code === state.pendingOrderCode);
+export function CheckoutPayment({ code, cancelled = false }: { code: string; cancelled?: boolean }) {
+  const { data: order, status, error, refresh } = useCheckoutOrder(code);
+  const [pending, setPending] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+  const busy = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
-  return (
-    <CheckoutGate ready={ready} signedIn={Boolean(state.profile)}>
-      {!order ? (
-        <CheckoutMessage icon={<CreditCard aria-hidden="true" />} title="No order awaiting payment" description="Review your cart and shipping details to start a payment.">
-          <Link href="/checkout" className={styles.primary}>Back to checkout</Link>
-        </CheckoutMessage>
-      ) : order.paid ? (
-        <CheckoutMessage icon={<Check aria-hidden="true" />} title="Payment complete" description="You can review the order details on your receipt.">
-          <Link href={receiptPath(order.code)} className={styles.primary}>View receipt</Link>
-        </CheckoutMessage>
-      ) : <PaymentForm key={order.code} order={order} payOrder={payOrder} />}
-    </CheckoutGate>
-  );
-}
-
-function PaymentForm({ order, payOrder }: { order: Order; payOrder: ReturnType<typeof useShop>["payOrder"] }) {
-  const router = useRouter();
-  const [submitting, startTransition] = useTransition();
-  const [error, setError] = useState("");
-
-  function simulatePayment(success: boolean) {
-    if (submitting) return;
-    setError("");
-    if (!payOrder(order.code, success)) {
-      setError("We couldn’t update your payment. Try again.");
-      return;
+  async function pay() {
+    if (busy.current || !order || checkoutPaymentState(order) !== "pending") return;
+    const token = getAccessToken();
+    if (!token) { await refresh(); return; }
+    busy.current = true;
+    setPending(true);
+    setPaymentError("");
+    try {
+      const session = await createStripeSession(token, order.order_code);
+      if (mounted.current && getAccessToken() === token) window.location.assign(session.url);
+    } catch (requestError) {
+      if (!mounted.current || getAccessToken() !== token) return;
+      const message = requestError instanceof Error ? requestError.message : "Chưa mở được thanh toán. Hãy thử lại.";
+      const messages: Record<string, string> = {
+        order_reservation_expired: "Lượt giữ hàng đã hết hạn. Kiểm tra giỏ trước khi đặt đơn mới.",
+        order_not_payable: "Đơn hoặc phiên thanh toán đang được xử lý. Hãy cập nhật trạng thái đơn.",
+        stripe_checkout_failed: "Chưa kết nối được Stripe. Đơn đã được lưu; bạn có thể thử lại.",
+        stripe_test_not_configured: "Thanh toán Stripe test chưa được cấu hình. Đơn của bạn đã được lưu.",
+      };
+      setPaymentError(messages[message] ?? message);
+      await refresh();
+    } finally {
+      busy.current = false;
+      setPending(false);
     }
-    startTransition(() => router.replace(receiptPath(order.code)));
   }
 
-  return (
-    <div className="mx-auto grid max-w-4xl gap-5 md:grid-cols-2">
-      <section aria-labelledby="payment-order-heading" className={`${styles.card} p-5 sm:p-6`}>
-        <h2 id="payment-order-heading" className={`${styles.heading} text-xl font-semibold tracking-tight`}>Order summary</h2>
-        <p className={`${styles.muted} mt-1 break-words font-mono text-sm`}>{order.code}</p>
-        <div className="mt-3"><OrderItems order={order} /></div>
-        <div className="mt-1 flex items-center justify-between gap-3 border-t border-zinc-100 pt-4 text-sm font-semibold">
-          <span>Amount due</span><strong className={`${styles.heading} text-xl tabular-nums`}>{formatPrice(order.total.grandTotal)}</strong>
-        </div>
-      </section>
-
-      <section aria-labelledby="mock-payment-heading" className={`${styles.card} overflow-hidden`}>
-        <div className={`${styles.tint} flex items-center gap-3 px-5 py-4 sm:px-6`}>
-          <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-white"><CreditCard className="size-5" aria-hidden="true" /></div>
-          <div>
-            <h2 id="mock-payment-heading" className="text-lg font-semibold">Mock card payment</h2>
-            <p className="text-xs">Stripe-style simulation</p>
-          </div>
-        </div>
-        <div className="px-5 py-5 sm:px-6">
-          <p className={`${styles.muted} text-sm leading-6`}>Choose an approved or declined test payment. This demo skips card entry and uses simulated charges.</p>
-          {error && <p className={`${styles.error} mt-3 text-sm`} role="alert">{error}</p>}
-          <div className="mt-5 grid gap-2.5">
-            <button type="button" className={styles.primary} disabled={submitting} onClick={() => simulatePayment(true)}>
-              Simulate successful payment <ArrowRight className="size-4" aria-hidden="true" />
-            </button>
-            <button type="button" className={styles.secondary} disabled={submitting} onClick={() => simulatePayment(false)}>
-              Simulate failed payment
-            </button>
-          </div>
-          {submitting && <p role="status" className={`${styles.muted} mt-3 text-sm`}>Opening receipt…</p>}
-        </div>
-      </section>
-    </div>
-  );
+  if (status === "loading") return <CheckoutLoading />;
+  return <CheckoutGate ready signedIn={status !== "unauthenticated"}
+    next={`/checkout/payment?order_code=${encodeURIComponent(code)}`}>
+    <section className={`${styles.card} mx-auto max-w-2xl space-y-4 p-6`}>
+      {!order ? <>
+        <p role="alert">{error}</p>
+        <button type="button" onClick={() => void refresh()} className={styles.secondary}>Thử lại</button>
+      </> : <>
+        <h2 className="text-xl font-semibold">Đơn {order.order_code}</h2>
+        <p>Tổng phải trả: <strong>{formatPrice(order.total_minor)}</strong></p>
+        {cancelled && checkoutPaymentState(order) === "pending" &&
+          <p>Bạn đã quay lại từ Stripe. Đơn vẫn đang chờ thanh toán trong thời gian giữ hàng.</p>}
+        {checkoutPaymentState(order) === "pending" ? <>
+          {order.expires_at && <p>Giữ hàng đến {new Date(order.expires_at).toLocaleString("vi-VN")}.</p>}
+          <button type="button" disabled={pending} onClick={() => void pay()} className={styles.primary}>
+            {pending ? "Đang mở Stripe…" : "Thanh toán qua Stripe test"}
+          </button>
+        </> : <p>Đơn đã thanh toán, đã đóng hoặc cần đối soát. Xem trạng thái từ hệ thống trước khi tiếp tục.</p>}
+        <Link href={`/checkout/result/${encodeURIComponent(order.order_code)}`} className={styles.link}>Xem kết quả thanh toán</Link>
+        <Link href={`/account/orders/${encodeURIComponent(order.order_code)}`} className={styles.link}>Chi tiết và hủy đơn</Link>
+      </>}
+      {paymentError && <p role="alert" className={styles.error}>{paymentError}</p>}
+      <Link href="/cart" className={styles.link}>Quay lại giỏ hàng</Link>
+    </section>
+  </CheckoutGate>;
 }

@@ -1,204 +1,167 @@
 "use client";
 
-import { ArrowRight, LockKeyhole, MapPin, Plus, ShoppingBag, Truck, Zap } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { useForm } from "react-hook-form";
+import { ShoppingBag } from "lucide-react";
+import { getAccessToken } from "@/lib/auth-session";
+import { ApiRequestError } from "@/lib/api/client";
+import { createCheckoutOrder } from "@/lib/api/orders";
+import { readStockConflicts, type StockConflict } from "@/lib/checkout-stock";
 import { formatPrice } from "@/lib/storefront/catalog";
-import { getTotals, shippingFees, useShop, type Order } from "@/lib/storefront/store";
-import {
-  AddressDetails, CheckoutFrame, CheckoutGate, CheckoutMessage, ReviewItems, deliveryOptions,
-} from "./checkout-ui";
+import { useShop } from "@/lib/storefront/store";
+import { useCart } from "@/components/section/user/cart/cart-provider";
+import { AddressDetails, CheckoutFrame, CheckoutGate, CheckoutLoading, CheckoutMessage } from "./checkout-ui";
 import styles from "./checkout.module.css";
-
-type Delivery = Order["delivery"];
-
-const addressFields = [
-  { name: "name", label: "Full name", autoComplete: "shipping name", type: "text", maxLength: 80 },
-  { name: "phone", label: "Phone number", autoComplete: "shipping tel", type: "tel", maxLength: 32 },
-  { name: "line1", label: "Street address", autoComplete: "shipping address-line1", type: "text", maxLength: 150 },
-  { name: "city", label: "City or province", autoComplete: "shipping address-level1", type: "text", maxLength: 80 },
-  { name: "postalCode", label: "Postal code", autoComplete: "shipping postal-code", type: "text", maxLength: 10 },
-] as const;
-
-type AddressField = (typeof addressFields)[number]["name"];
-type AddressFields = Record<AddressField, string>;
-
-const validators: Record<AddressField, (value: string) => boolean | string> = {
-  name: (value) => (value.length >= 2 && /\p{L}/u.test(value)) || "Enter the recipient’s full name.",
-  phone: (value) => {
-    const digits = value.replace(/\D/g, "").length;
-    return (/^\+?[\d ().-]+$/.test(value) && digits >= 8 && digits <= 15) || "Enter a valid phone number with 8 to 15 digits.";
-  },
-  line1: (value) => value.length >= 5 || "Enter the street address, including the house or building number.",
-  city: (value) => (value.length >= 2 && /\p{L}/u.test(value)) || "Enter a city or province.",
-  postalCode: (value) => (!value || /^[a-z\d][a-z\d -]{1,8}[a-z\d]$/i.test(value)) || "Enter a valid postal code or leave this field empty.",
-};
 
 export function Checkout() {
   const shop = useShop();
+  const cart = useCart();
+
   return (
-    <CheckoutFrame step={0} title="Checkout" description="Choose where and how to send your order.">
-      {shop.state.accountError ? (
-        <div role="alert" className="p-6">
-          <p>{shop.state.accountError}</p>
-          <button type="button" className={styles.primary} onClick={() => void shop.refreshAccount()}>Try again</button>
-        </div>
-      ) : <CheckoutGate ready={shop.ready} signedIn={Boolean(shop.state.profile)}>
-        {shop.lines.length ? <CheckoutForm shop={shop} /> : (
-          <CheckoutMessage icon={<ShoppingBag aria-hidden="true" />} title="Your cart is empty" description="Add an item to your cart to check out.">
-            <Link href="/products" className={styles.primary}>Browse products</Link>
-          </CheckoutMessage>
-        )}
-      </CheckoutGate>}
+    <CheckoutFrame step={0} title="Xác nhận đơn hàng" description="Kiểm tra địa chỉ và số lượng trước khi giữ hàng.">
+      <CheckoutGate ready={shop.ready && (cart.status !== "loading" || cart.cart.id !== null)}
+        signedIn={cart.status !== "unauthenticated"}>
+        {shop.state.accountStatus === "loading" ? <CheckoutLoading /> :
+          shop.state.accountError ? (
+            <div role="alert" className={`${styles.card} space-y-3 p-6`}>
+              <p>{shop.state.accountError}</p>
+              <button onClick={() => void shop.refreshAccount()} className={styles.primary}>Thử lại</button>
+            </div>
+          ) : <CheckoutForm key={shop.state.userId} />}
+      </CheckoutGate>
     </CheckoutFrame>
   );
 }
 
-function CheckoutForm({ shop }: { shop: ReturnType<typeof useShop> }) {
+function CheckoutForm() {
+  const { state } = useShop();
+  const { cart, status, error, mutationItemId, refresh, updateQuantity, removeItem } = useCart();
   const router = useRouter();
-  const [addressChoice, setAddressChoice] = useState<string | null>(null);
-  const [delivery, setDelivery] = useState<Delivery>("standard");
+  const [addressChoice, setAddressChoice] = useState("");
+  const [conflicts, setConflicts] = useState<StockConflict[]>([]);
   const [orderError, setOrderError] = useState("");
-  const [submitting, startTransition] = useTransition();
-  const { register, handleSubmit, formState: { errors } } = useForm<AddressFields>({
-    defaultValues: { name: shop.state.profile?.name ?? "", phone: shop.state.profile?.phone ?? "", line1: "", city: "", postalCode: "" },
-  });
+  const [submitting, setSubmitting] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const busy = useRef(false);
+  const attempt = useRef<{ fingerprint: string; key: string } | null>(null);
+  const address = state.addresses.find((item) => item.id === addressChoice) ??
+    state.addresses.find((item) => item.isDefault) ?? state.addresses[0];
 
-  const addresses = shop.state.addresses;
-  const savedAddress = addresses.find((address) => address.id === addressChoice) ??
-    (addressChoice === "" ? undefined : addresses.find((address) => address.isDefault) ?? addresses[0]);
-  const completeSavedAddress = savedAddress?.city.trim() ? savedAddress : undefined;
-  const total = getTotals(shop.lines, delivery);
-  const itemCount = shop.lines.reduce((count, line) => count + line.quantity, 0);
-
-  const submit = handleSubmit((fields) => {
-    if (submitting) return;
-    setOrderError("");
-
-    let shippingAddress = completeSavedAddress;
-    if (!shippingAddress) {
-      shippingAddress = {
-        id: crypto.randomUUID(), label: "Shipping address", ...fields,
-        postalCode: fields.postalCode || undefined, isDefault: false,
-      };
-    }
-
-    const code = shop.createOrder(shippingAddress, delivery);
-    if (!code) {
-      setOrderError("We couldn’t prepare your order. Review your cart and try again.");
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy.current || editing || mutationItemId !== null || !address || !cart.items.length) return;
+    const token = getAccessToken();
+    if (!token) {
+      router.push("/sign-in?next=/checkout");
       return;
     }
-    startTransition(() => router.push("/checkout/payment"));
-  });
+    const fingerprint = JSON.stringify([token, address.id, cart.items.map((item) => [item.variant_id, item.quantity])]);
+    if (attempt.current?.fingerprint !== fingerprint) {
+      attempt.current = { fingerprint, key: crypto.randomUUID() };
+    }
+    busy.current = true;
+    setSubmitting(true);
+    setOrderError("");
+    setConflicts([]);
+    try {
+      const order = await createCheckoutOrder(token, attempt.current.key, Number(address.id));
+      if (getAccessToken() !== token) return;
+      router.push(`/account/orders/${encodeURIComponent(order.order_code)}`);
+    } catch (requestError) {
+      if (getAccessToken() !== token) return;
+      if (requestError instanceof ApiRequestError && requestError.status === 401) {
+        router.push("/sign-in?next=/checkout");
+        return;
+      }
+      const shortages = requestError instanceof ApiRequestError && requestError.status === 409
+        ? readStockConflicts(requestError.errors) : [];
+      setConflicts(shortages);
+      setOrderError(shortages.length
+        ? "Một số sản phẩm không còn đủ hàng. Hãy sửa các dòng bên dưới rồi thử lại."
+        : requestError instanceof Error ? requestError.message : "Chưa tạo được đơn. Hãy thử lại.");
+    } finally {
+      busy.current = false;
+      setSubmitting(false);
+    }
+  }
 
+  async function editItem(itemId: number, quantity: number | null) {
+    if (busy.current) return;
+    busy.current = true;
+    setEditing(true);
+    setOrderError("");
+    try {
+      if (quantity === null) await removeItem(itemId);
+      else await updateQuantity(itemId, quantity);
+      const item = cart.items.find((line) => line.id === itemId);
+      setConflicts((current) => current.filter((conflict) => conflict.variantId !== item?.variant_id));
+    } catch (requestError) {
+      setOrderError(requestError instanceof Error ? requestError.message : "Chưa cập nhật được giỏ hàng.");
+    } finally {
+      busy.current = false;
+      setEditing(false);
+    }
+  }
+
+  if (status === "error" && !cart.items.length) {
+    return <div role="alert" className={`${styles.card} space-y-3 p-6`}>
+      <p>{error}</p><button onClick={() => void refresh()} className={styles.primary}>Tải lại giỏ hàng</button>
+    </div>;
+  }
+  if (!cart.items.length) {
+    return <CheckoutMessage icon={<ShoppingBag aria-hidden="true" />} title="Giỏ hàng trống" description="Thêm sản phẩm trước khi đặt hàng.">
+      <Link href="/products" className={styles.primary}>Xem sản phẩm</Link>
+    </CheckoutMessage>;
+  }
+
+  const disabled = submitting || editing || mutationItemId !== null;
   return (
-    <form noValidate onSubmit={submit} className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,25rem)] lg:items-start lg:gap-7">
-      <div className="grid gap-5">
-        <section aria-labelledby="shipping-address-heading" className={`${styles.card} p-5 sm:p-6`}>
-          <div className="mb-5 flex items-center gap-3">
-            <span className={`${styles.tint} grid size-10 place-items-center rounded-lg`}><MapPin className="size-5" aria-hidden="true" /></span>
-            <h2 id="shipping-address-heading" className={`${styles.heading} text-xl font-semibold tracking-tight`}>Shipping address</h2>
-          </div>
-          <fieldset aria-labelledby="shipping-address-heading" className="grid gap-2.5">
-            {addresses.map((address) => (
-              <label key={address.id} className={`${styles.choice} flex items-start gap-3 p-3.5`}>
-                <input type="radio" name="address" className="mt-1.5 size-4 shrink-0" checked={address.id === completeSavedAddress?.id} onChange={() => setAddressChoice(address.id)} />
-                <span className="min-w-0 break-words">
-                  <span className="mb-1 flex flex-wrap items-center gap-2 text-sm font-semibold">
-                    {address.label}
-                    {address.isDefault && <span className={`${styles.tint} rounded px-2 py-0.5 text-xs`}>Default</span>}
-                  </span>
-                  <AddressDetails address={address} />
-                </span>
-              </label>
-            ))}
-            <label className={`${styles.choice} flex min-h-12 items-center gap-3 px-3.5 py-2.5 text-sm font-semibold`}>
-              <input type="radio" name="address" className="size-4 shrink-0" checked={!completeSavedAddress} onChange={() => setAddressChoice("")} />
-              <Plus className="size-4" aria-hidden="true" /> Enter a new address
-            </label>
-          </fieldset>
-          <fieldset hidden={Boolean(completeSavedAddress)} disabled={Boolean(completeSavedAddress)} aria-label="New address">
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              {addressFields.map((field) => {
-                const id = `checkout-${field.name}`;
-                const required = field.name !== "postalCode";
-                const error = errors[field.name]?.message;
-
-                return (
-                  <div key={field.name} className={field.name === "line1" ? "sm:col-span-2" : undefined}>
-                    <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
-                      {field.label} {required ? <span className={styles.error} aria-hidden="true">*</span> : <span className={`${styles.muted} text-xs`}>(optional)</span>}
-                    </label>
-                    <input id={id} type={field.type} autoComplete={field.autoComplete} maxLength={field.maxLength}
-                      required={required} aria-invalid={Boolean(error)}
-                      aria-describedby={error ? `${id}-error` : undefined} className={styles.field}
-                      {...register(field.name, {
-                        disabled: Boolean(completeSavedAddress),
-                        setValueAs: (value: string) => value.trim(),
-                        validate: validators[field.name],
-                      })} />
-                    {error && <p id={`${id}-error`} role="alert" className={`${styles.error} mt-1 text-xs`}>{error}</p>}
-                  </div>
-                );
-              })}
-            </div>
-          </fieldset>
-        </section>
-
-        <section aria-labelledby="delivery-heading" className={`${styles.card} p-5 sm:p-6`}>
-          <div className="mb-5 flex items-center gap-3">
-            <span className={`${styles.tint} grid size-10 place-items-center rounded-lg`}><Truck className="size-5" aria-hidden="true" /></span>
-            <h2 id="delivery-heading" className={`${styles.heading} text-xl font-semibold tracking-tight`}>Delivery method</h2>
-          </div>
-          <fieldset aria-labelledby="delivery-heading" className="grid gap-2.5">
-            {(["standard", "express"] as const).map((method) => (
-              <label key={method} className={`${styles.choice} flex items-center gap-3 p-3.5 text-sm`}>
-                <input type="radio" name="delivery" className="size-4 shrink-0" checked={method === delivery} onChange={() => setDelivery(method)} />
-                <span className="flex-1">
-                  <span className="flex items-center gap-1.5 font-semibold">
-                    {deliveryOptions[method].label}
-                    {method === "express" && <Zap className={`${styles.heading} size-3.5`} aria-hidden="true" />}
-                  </span>
-                  <span className={`${styles.muted} mt-0.5 block text-xs`}>{deliveryOptions[method].days}</span>
-                </span>
-                <span className="shrink-0 font-semibold tabular-nums">{formatPrice(shippingFees[method])}</span>
-              </label>
-            ))}
-          </fieldset>
-        </section>
-      </div>
-
-      <aside aria-labelledby="order-review-heading" className={`${styles.card} p-5 sm:p-6`}>
-        <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <h2 id="order-review-heading" className={`${styles.heading} text-xl font-semibold tracking-tight`}>Order review</h2>
-          <Link href="/cart" className={`${styles.link} inline-flex min-h-11 items-center px-2 text-sm`}>Edit cart</Link>
-        </div>
-        <p className={`${styles.muted} mt-1 text-sm`}>{itemCount} {itemCount === 1 ? "item" : "items"}</p>
-        <div className="mt-3">
-          <ReviewItems items={shop.lines.map(({ product, variant, quantity, lineTotal }) => ({
-            id: variant.id, name: product.name, size: variant.size, color: variant.color,
-            image: variant.image ?? product.image, quantity, price: lineTotal,
-          }))} />
-        </div>
-        <dl className="grid gap-2.5 border-t border-zinc-100 pt-4 text-sm tabular-nums">
-          <div className="flex justify-between gap-3"><dt className={styles.muted}>Subtotal</dt><dd>{formatPrice(total.subtotal)}</dd></div>
-          {total.discount > 0 && (
-            <div className={`${styles.heading} flex justify-between gap-3`}><dt>{total.promotion ?? "Discount"}</dt><dd>−{formatPrice(total.discount)}</dd></div>
-          )}
-          <div className="flex justify-between gap-3"><dt className={styles.muted}>Delivery</dt><dd>{formatPrice(total.shipping)}</dd></div>
-          <div className="mt-1 flex items-center justify-between gap-3 border-t border-zinc-100 pt-3 font-semibold">
-            <dt>Total</dt><dd className={`${styles.heading} text-xl`}>{formatPrice(total.grandTotal)}</dd>
-          </div>
-        </dl>
-        {orderError && <p role="alert" className={`${styles.error} mt-4 text-sm`}>{orderError}</p>}
-        <button type="submit" disabled={submitting} className={`${styles.primary} mt-5 w-full`}>
-          {submitting ? "Preparing your order…" : "Continue to payment"} <ArrowRight className="size-4" aria-hidden="true" />
+    <form onSubmit={submit} className="grid items-start gap-5 lg:grid-cols-[1fr_24rem]">
+      <section className={`${styles.card} space-y-4 p-5`} aria-label="Sản phẩm trong đơn">
+        <h2 className="text-xl font-semibold">Sản phẩm</h2>
+        {orderError && <p role="alert" className={styles.error}>{orderError}</p>}
+        {error && <p role="alert" className={styles.error}>{error}</p>}
+        {cart.items.map((item) => {
+          const conflict = conflicts.find((entry) => entry.variantId === item.variant_id &&
+            (entry.requested === null || entry.requested === item.quantity));
+          return <article key={item.id} className="space-y-2 border-b border-zinc-100 py-4">
+            <h3 className="font-semibold">{item.product_name}</h3>
+            <p>{[item.sku, item.size, item.color].filter(Boolean).join(" · ")}</p>
+            <p>{item.quantity} × {formatPrice(item.unit_price_minor)} = {formatPrice(item.line_subtotal_minor)}</p>
+            {conflict && <div role="alert" className={`${styles.error} space-y-2`}>
+              <p>{conflict.available === null ? "Phiên bản này đã ngừng bán hoặc không còn tồn tại."
+                : `Bạn chọn ${conflict.requested}, hiện còn ${conflict.available} sản phẩm có thể mua.`}</p>
+              {conflict.available !== null && conflict.available > 0 &&
+                <button type="button" disabled={disabled} className={styles.secondary}
+                  onClick={() => void editItem(item.id, conflict.available)}>
+                  Giảm còn {conflict.available}
+                </button>}
+            </div>}
+            <button type="button" disabled={disabled} onClick={() => void editItem(item.id, null)} className={styles.link}>
+              Xóa sản phẩm
+            </button>
+          </article>;
+        })}
+        <Link href="/cart" className={styles.link}>Sửa số lượng trong giỏ</Link>
+      </section>
+      <aside className={`${styles.card} space-y-4 p-5`}>
+        <h2 className="text-xl font-semibold">Địa chỉ nhận hàng</h2>
+        {address ? <>
+          <label className="block">Chọn địa chỉ
+            <select value={address.id} onChange={(event) => setAddressChoice(event.target.value)}
+              disabled={disabled} className={styles.field}>
+              {state.addresses.map((item) => <option key={item.id} value={item.id}>{item.label} — {item.line1}</option>)}
+            </select>
+          </label>
+          <AddressDetails address={address} />
+        </> : <p>Thêm địa chỉ nhận hàng để tiếp tục.</p>}
+        <Link href="/account/addresses" className={styles.link}>Thêm hoặc sửa địa chỉ</Link>
+        <p className="flex justify-between gap-3 font-semibold"><span>Tạm tính sản phẩm</span><span>{formatPrice(cart.subtotal_minor)}</span></p>
+        <p className={`${styles.muted} text-sm`}>Số tiền và thời hạn giữ hàng được hiển thị trên đơn sau khi xác nhận.</p>
+        <button type="submit" disabled={disabled || !address} className={`${styles.primary} w-full`}>
+          {submitting ? "Đang kiểm tra tồn kho…" : "Xác nhận và giữ hàng"}
         </button>
-        <p className={`${styles.muted} mt-3 flex items-center justify-center gap-1.5 text-center text-xs`}>
-          <LockKeyhole className="size-3.5" aria-hidden="true" /> Demo checkout · no real charges
-        </p>
       </aside>
     </form>
   );

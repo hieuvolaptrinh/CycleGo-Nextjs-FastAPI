@@ -7,8 +7,8 @@ import type { Address, Order } from "@/lib/storefront/store";
 import styles from "./checkout.module.css";
 
 export const deliveryOptions = {
-  standard: { label: "Standard delivery", days: "3–5 business days" },
-  express: { label: "Express delivery", days: "1–2 business days" },
+  standard: { label: "Giao thường", days: "3–5 ngày làm việc" },
+  express: { label: "Giao nhanh", days: "1–2 ngày làm việc" },
 };
 
 export const receiptPath = (code: string) => `/checkout/result/${encodeURIComponent(code)}`;
@@ -26,7 +26,7 @@ export function CheckoutFrame({ step, title, description, children }: {
       <div className="mx-auto max-w-[74rem] px-4 py-8 sm:px-8 sm:py-12">
         {step === 0 && (
           <Link href="/cart" className={`${styles.link} mb-5 inline-flex items-center gap-2 text-sm`}>
-            <ArrowLeft className="size-4" aria-hidden="true" /> Back to cart
+            <ArrowLeft className="size-4" aria-hidden="true" /> Quay lại giỏ hàng
           </Link>
         )}
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
@@ -36,8 +36,8 @@ export function CheckoutFrame({ step, title, description, children }: {
             </h1>
             {description && <p className={`${styles.muted} mt-2 text-sm sm:text-base`}>{description}</p>}
           </div>
-          <ol aria-label="Checkout progress" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-medium sm:gap-x-4">
-            {["Shipping", "Payment", "Receipt"].map((label, index) => {
+          <ol aria-label="Tiến trình đặt hàng" className="flex flex-wrap items-center gap-x-2 gap-y-2 text-xs font-medium sm:gap-x-4 sm:text-sm">
+            {["Giao hàng", "Thanh toán", "Xác nhận"].map((label, index) => {
               const stepClass = index < step ? styles.completeStep : index === step ? styles.currentStep : styles.step;
               return (
                 <li key={label} aria-current={step === index ? "step" : undefined} className="flex items-center gap-1.5 sm:gap-2">
@@ -57,7 +57,7 @@ export function CheckoutFrame({ step, title, description, children }: {
 }
 
 export function CheckoutLoading() {
-  return <p className={`${styles.card} ${styles.muted} p-6 text-sm`} role="status">Loading your checkout…</p>;
+  return <p className={`${styles.card} ${styles.muted} p-6 text-sm`} role="status">Đang tải thông tin đặt hàng…</p>;
 }
 
 export function CheckoutGate({ ready, signedIn, children, next = "/checkout" }: {
@@ -67,8 +67,8 @@ export function CheckoutGate({ ready, signedIn, children, next = "/checkout" }: 
   if (signedIn) return children;
 
   return (
-    <CheckoutMessage icon={<LockKeyhole aria-hidden="true" />} title="Sign in to continue" description="Sign in to use your saved addresses and view your orders.">
-      <Link className={styles.primary} href={`/sign-in?next=${encodeURIComponent(next)}`}>Sign in</Link>
+    <CheckoutMessage icon={<LockKeyhole aria-hidden="true" />} title="Đăng nhập để tiếp tục" description="Đăng nhập để dùng địa chỉ đã lưu và xem đơn hàng của bạn.">
+      <Link className={styles.primary} href={`/sign-in?next=${encodeURIComponent(next)}`}>Đăng nhập</Link>
     </CheckoutMessage>
   );
 }
@@ -123,7 +123,7 @@ export function ReviewItems({ items }: { items: ReviewItem[] }) {
           <div className="min-w-0 flex-1">
             <p className="break-words text-sm font-semibold">{item.name}</p>
             <p className={`${styles.muted} mt-0.5 text-xs leading-5`}>
-              {[item.size, item.color, `Qty ${item.quantity}`].filter(Boolean).join(" · ")}
+              {[item.size, item.color, `Số lượng ${item.quantity}`].filter(Boolean).join(" · ")}
             </p>
           </div>
           <p className="shrink-0 text-right text-sm font-semibold tabular-nums">{formatPrice(item.price)}</p>

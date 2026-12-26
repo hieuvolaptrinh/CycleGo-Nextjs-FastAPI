@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { CheckoutFrame, CheckoutLoading } from "@/components/section/user/checkout/checkout-ui";
 import { CheckoutResult } from "@/components/section/user/checkout/result";
 
-export const metadata: Metadata = { title: "Order receipt" };
+export const metadata: Metadata = { title: "Biên nhận đơn hàng" };
 
 async function Receipt({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
@@ -12,7 +12,7 @@ async function Receipt({ params }: { params: Promise<{ code: string }> }) {
 
 export default function CheckoutResultPage({ params }: { params: Promise<{ code: string }> }) {
   return (
-    <CheckoutFrame step={2} title="Order receipt">
+    <CheckoutFrame step={2} title="Biên nhận đơn hàng">
       <Suspense fallback={<CheckoutLoading />}>
         <Receipt params={params} />
       </Suspense>

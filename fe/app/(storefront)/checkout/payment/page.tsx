@@ -13,7 +13,7 @@ async function Payment({ searchParams }: { searchParams: Promise<{ order_code?: 
 
 export default function CheckoutPaymentPage({ searchParams }: { searchParams: Promise<{ order_code?: string; cancelled?: string }> }) {
   return (
-    <CheckoutFrame step={1} title="Payment">
+    <CheckoutFrame step={1} title="Thanh toán">
       <Suspense fallback={<CheckoutLoading />}><Payment searchParams={searchParams} /></Suspense>
     </CheckoutFrame>
   );

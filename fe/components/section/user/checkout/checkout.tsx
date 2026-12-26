@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShoppingBag } from "lucide-react";
+import { addressLabel, customerMessage } from "@/lib/storefront/display-text";
 import { getAccessToken, isCurrentSession } from "@/lib/auth-session";
 import { ApiRequestError } from "@/lib/api/client";
 import { createCheckoutOrder, getCheckoutQuote, getOrder, type DeliveryMethod, type CheckoutQuote } from "@/lib/api/orders";
@@ -95,10 +96,7 @@ function CheckoutForm() {
           clearSession();
           return;
         }
-        let message = error instanceof Error ? error.message : "Chưa tính được tổng tiền.";
-        if (message === "shipping_address_incomplete") {
-          message = "Bổ sung tỉnh/thành và thông tin nhận hàng trong địa chỉ.";
-        }
+        const message = customerMessage(error, "Chưa tính được tổng tiền. Vui lòng thử lại.");
         setQuoteState({ context: quoteContext, quote: null, error: message });
         if (error instanceof ApiRequestError && error.status === 409) {
           setConflicts(readStockConflicts(error.errors));
@@ -188,7 +186,7 @@ function CheckoutForm() {
       setConflicts(shortages);
       setOrderError(shortages.length
         ? "Một số sản phẩm không còn đủ hàng. Hãy sửa các dòng bên dưới rồi thử lại."
-        : requestError instanceof Error ? requestError.message : "Chưa tạo được đơn. Hãy thử lại.");
+        : customerMessage(requestError, "Chưa tạo được đơn. Hãy thử lại."));
     } finally {
       busy.current = false;
       setSubmitting(false);
@@ -206,7 +204,7 @@ function CheckoutForm() {
       const item = cart.items.find((line) => line.id === itemId);
       setConflicts((current) => current.filter((conflict) => conflict.variantId !== item?.variant_id));
     } catch (requestError) {
-      setOrderError(requestError instanceof Error ? requestError.message : "Chưa cập nhật được giỏ hàng.");
+      setOrderError(customerMessage(requestError, "Chưa cập nhật được giỏ hàng."));
     } finally {
       busy.current = false;
       setEditing(false);
@@ -215,7 +213,7 @@ function CheckoutForm() {
 
   if (status === "error" && !cart.items.length) {
     return <div role="alert" className={`${styles.card} space-y-3 p-6`}>
-      <p>{error}</p><button onClick={() => void refresh()} className={styles.primary}>Tải lại giỏ hàng</button>
+      <p>{customerMessage(error, "Chưa tải được giỏ hàng.")}</p><button onClick={() => void refresh()} className={styles.primary}>Tải lại giỏ hàng</button>
     </div>;
   }
   if (!cart.items.length) {
@@ -237,7 +235,7 @@ function CheckoutForm() {
       <section className={`${styles.card} space-y-4 p-5`} aria-label="Sản phẩm trong đơn">
         <h2 className="text-xl font-semibold">Sản phẩm</h2>
         {orderError && <p role="alert" className={styles.error}>{orderError}</p>}
-        {error && <p role="alert" className={styles.error}>{error}</p>}
+        {error && <p role="alert" className={styles.error}>{customerMessage(error, "Chưa cập nhật được giỏ hàng.")}</p>}
         {cart.items.map((item) => {
           const conflict = conflicts.find((entry) => entry.variantId === item.variant_id &&
             (entry.requested === null || entry.requested === item.quantity));
@@ -263,13 +261,13 @@ function CheckoutForm() {
         })}
         <Link href="/cart" className={styles.link}>Sửa số lượng trong giỏ</Link>
       </section>
-      <aside className={`${styles.card} space-y-4 p-5`}>
+      <aside className={`${styles.card} flex min-w-0 flex-col gap-4 p-5`}>
         <h2 className="text-xl font-semibold">Địa chỉ nhận hàng</h2>
         {address ? <>
           <label className="block">Chọn địa chỉ
             <select value={address.id} onChange={(event) => setAddressChoice(event.target.value)}
               disabled={disabled} className={styles.field}>
-              {state.addresses.map((item) => <option key={item.id} value={item.id}>{item.label} — {item.line1}</option>)}
+              {state.addresses.map((item) => <option key={item.id} value={item.id}>{addressLabel(item.label)} — {item.line1}</option>)}
             </select>
           </label>
           <AddressDetails address={address} />

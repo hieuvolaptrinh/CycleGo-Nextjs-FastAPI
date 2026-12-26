@@ -50,8 +50,8 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
 
     if (!ready) return;
     if (!defaultVariant || defaultVariant.stock <= 0) {
-      toast.error("Out of stock", {
-        description: `${product.name} is currently unavailable.`,
+      toast.error("Hết hàng", {
+        description: `${product.name} hiện đã hết hàng.`,
       });
       return;
     }
@@ -60,13 +60,13 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
     if (added) {
       setJustAdded(true);
       const label = formatVariantLabel(defaultVariant);
-      toast.success("Added to your bag", {
+      toast.success("Đã thêm vào giỏ", {
         description: `${product.name} (${label})`,
       });
       window.setTimeout(() => setJustAdded(false), 1600);
     } else {
-      toast.error("Unable to add item", {
-        description: "Maximum available stock for this option is already in your bag.",
+      toast.error("Chưa thể thêm vào giỏ", {
+        description: "Giỏ hàng đã có đủ số lượng còn lại của phiên bản này.",
       });
     }
   };
@@ -112,17 +112,17 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
             ) : (
               <Wrench className="size-3" />
             )}
-            {product.type === "bike" ? "Bike" : "Part"}
+            {product.type === "bike" ? "Xe đạp" : "Phụ kiện"}
           </Badge>
           {product.featured && (
             <Badge className="bg-[#047857] text-white shadow-xs">
               <Sparkles className="size-3" />
-              Featured
+              Nổi bật
             </Badge>
           )}
           {product.promotionEligible && (
             <Badge className="border border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]">
-              Promo
+              Ưu đãi
             </Badge>
           )}
         </div>
@@ -130,7 +130,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
         {isOutOfStock && (
           <div className="pointer-events-none absolute right-3 bottom-3">
             <Badge className="bg-slate-900/85 text-white backdrop-blur-xs">
-              Out of stock
+              Hết hàng
             </Badge>
           </div>
         )}
@@ -209,10 +209,10 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
                 )}
               />
               {isOutOfStock
-                ? "Sold out"
+                ? "Hết hàng"
                 : isLowStock
-                  ? `Only ${totalStock} left`
-                  : "In stock"}
+                  ? `Chỉ còn ${totalStock}`
+                  : "Còn hàng"}
             </span>
           </div>
 
@@ -220,7 +220,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
             <div>
               {max > min && (
                 <span className="block text-[11px] font-medium text-slate-400">
-                  From
+                  Từ
                 </span>
               )}
               <span className="text-lg font-bold tracking-tight text-slate-900 tabular-nums">
@@ -233,7 +233,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
                 href={`/products/${product.slug}`}
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#047857]/25 bg-[#F6FBF8] px-3 text-xs font-semibold text-[#047857] transition-colors hover:border-[#047857] hover:bg-[#047857] hover:text-white"
               >
-                Options
+                Tùy chọn
                 <ArrowUpRight className="size-3.5" />
               </Link>
             ) : (
@@ -252,12 +252,12 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
                 {justAdded ? (
                   <>
                     <Check className="size-3.5" />
-                    Added
+                    Đã thêm
                   </>
                 ) : (
                   <>
                     <ShoppingBag className="size-3.5" />
-                    {isOutOfStock ? "Sold Out" : "Add"}
+                    {isOutOfStock ? "Hết hàng" : "Thêm"}
                   </>
                 )}
               </Button>

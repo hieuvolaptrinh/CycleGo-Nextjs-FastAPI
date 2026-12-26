@@ -21,7 +21,7 @@ export function CheckoutResult({ code }: { code: string }) {
   if (status === "loading") return <CheckoutLoading />;
   return <CheckoutGate ready signedIn={status !== "unauthenticated"}
     next={`/checkout/result/${encodeURIComponent(code)}`}>
-    <section className={`${styles.card} mx-auto max-w-2xl space-y-4 p-6`}>
+    <section className={`${styles.card} mx-auto flex max-w-2xl flex-col items-start gap-4 p-6`}>
       <h2 className="break-all text-xl font-semibold">Đơn {code}</h2>
       {order ? <>
         <p role="status">{messages[checkoutPaymentState(order)]}</p>

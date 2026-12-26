@@ -1,5 +1,6 @@
 "use client";
 
+import { customerMessage } from "@/lib/storefront/display-text";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getOrder, type CustomerOrderDetail } from "@/lib/api/orders";
 import { ApiRequestError } from "@/lib/api/client";
@@ -39,7 +40,7 @@ export function useCheckoutOrder(code: string, poll = false) {
       if (request !== requests.current.version || !isCurrentSession(token)) return;
       const unauthenticated = error instanceof ApiRequestError && (error.status === 401 || error.code === "SESSION_INVALID");
       setState({ data: null, status: unauthenticated ? "unauthenticated" : "error",
-        error: error instanceof Error ? error.message : "Chưa tải được đơn hàng." });
+        error: customerMessage(error, "Chưa tải được đơn hàng.") });
     }
   }, [code]);
 

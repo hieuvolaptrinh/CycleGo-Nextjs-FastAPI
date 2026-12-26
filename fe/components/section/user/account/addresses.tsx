@@ -1,4 +1,6 @@
 "use client";
+import { addressLabel, customerMessage } from "@/lib/storefront/display-text";
+
 
 import { useState, type FormEvent } from "react";
 import { MapPin, Plus } from "lucide-react";
@@ -27,8 +29,8 @@ export function AddressesPanel() {
       await action();
       setRemoving(null);
       setMessage(success);
-    } catch {
-      setMessage("Không thể cập nhật địa chỉ. Vui lòng thử lại.");
+    } catch (error) {
+      setMessage(customerMessage(error, "Không thể cập nhật địa chỉ. Vui lòng thử lại."));
     } finally { setBusy(false); }
   }
 
@@ -82,7 +84,7 @@ export function AddressesPanel() {
                 <article className="flex h-full min-w-0 flex-col rounded-2xl border border-navy-100 bg-slate-50/60 px-4 py-5 sm:px-5">
                   <div className="mb-3 flex flex-wrap items-center gap-2">
                     <MapPin aria-hidden="true" className="size-4 shrink-0 text-emerald-800" />
-                    <h3 className="font-semibold break-words text-zinc-900">{address.label}</h3>
+                    <h3 className="font-semibold break-words text-zinc-900">{addressLabel(address.label)}</h3>
                     {address.isDefault && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">Mặc định</span>}
                   </div>
                   <AddressDetails address={address} />
@@ -97,10 +99,10 @@ export function AddressesPanel() {
                       </div>
                     ) : (
                       <div className="flex flex-wrap gap-x-4 gap-y-2">
-                        <button type="button" className={textAction} onClick={() => openEditor(address.id)} aria-label={`Chỉnh sửa ${address.label}`}>Chỉnh sửa</button>
-                        <button type="button" className={textAction} onClick={() => setRemoving(address.id)} aria-label={`Xóa ${address.label}`}>Xóa</button>
+                        <button type="button" className={textAction} onClick={() => openEditor(address.id)} aria-label={`Chỉnh sửa ${addressLabel(address.label)}`}>Chỉnh sửa</button>
+                        <button type="button" className={textAction} onClick={() => setRemoving(address.id)} aria-label={`Xóa ${addressLabel(address.label)}`}>Xóa</button>
                         {!address.isDefault && (
-                          <button type="button" className={textAction} aria-label={`Đặt ${address.label} làm địa chỉ mặc định`} disabled={busy} onClick={() => void changeAddress(() => setDefaultAddress(address.id), "Đã cập nhật địa chỉ mặc định.")}>Đặt làm mặc định</button>
+                          <button type="button" className={textAction} aria-label={`Đặt ${addressLabel(address.label)} làm địa chỉ mặc định`} disabled={busy} onClick={() => void changeAddress(() => setDefaultAddress(address.id), "Đã cập nhật địa chỉ mặc định.")}>Đặt làm mặc định</button>
                         )}
                       </div>
                     )}
@@ -163,8 +165,8 @@ export function AddressEditor({ address, onSave, onCancel }: { address: Address;
         postalCode: fieldValue(form, "postalCode") || undefined,
         isDefault: address.isDefault || form.has("isDefault"),
       });
-    } catch {
-      setError("Không thể lưu địa chỉ. Vui lòng kiểm tra thông tin và thử lại.");
+    } catch (error) {
+      setError(customerMessage(error, "Không thể lưu địa chỉ. Vui lòng kiểm tra thông tin và thử lại."));
     } finally { setSaving(false); }
   }
 

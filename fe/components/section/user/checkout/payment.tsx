@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { customerMessage } from "@/lib/storefront/display-text";
 import Link from "next/link";
 import { getAccessToken, isCurrentSession } from "@/lib/auth-session";
 import { createStripeSession } from "@/lib/api/payments";
@@ -37,10 +38,10 @@ export function CheckoutPayment({ code, cancelled = false }: { code: string; can
       const messages: Record<string, string> = {
         order_reservation_expired: "Lượt giữ hàng đã hết hạn. Kiểm tra giỏ trước khi đặt đơn mới.",
         order_not_payable: "Đơn hoặc phiên thanh toán đang được xử lý. Hãy cập nhật trạng thái đơn.",
-        stripe_checkout_failed: "Chưa kết nối được Stripe. Đơn đã được lưu; bạn có thể thử lại.",
-        stripe_test_not_configured: "Thanh toán Stripe test chưa được cấu hình. Đơn của bạn đã được lưu.",
+        stripe_checkout_failed: "Chưa kết nối được Stripe. Đơn đã được lưu. Bạn có thể thử lại.",
+        stripe_test_not_configured: "Thanh toán Stripe thử nghiệm chưa được cấu hình. Đơn của bạn đã được lưu.",
       };
-      setPaymentError(messages[message] ?? message);
+      setPaymentError(messages[message] ?? customerMessage(requestError, "Chưa mở được thanh toán. Hãy thử lại."));
       await refresh();
     } finally {
       busy.current = false;
@@ -51,7 +52,7 @@ export function CheckoutPayment({ code, cancelled = false }: { code: string; can
   if (status === "loading") return <CheckoutLoading />;
   return <CheckoutGate ready signedIn={status !== "unauthenticated"}
     next={`/checkout/payment?order_code=${encodeURIComponent(code)}`}>
-    <section className={`${styles.card} mx-auto max-w-2xl space-y-4 p-6`}>
+    <section className={`${styles.card} mx-auto flex max-w-2xl flex-col items-start gap-4 p-6`}>
       {!order ? <>
         <p role="alert">{error}</p>
         <button type="button" onClick={() => void refresh()} className={styles.secondary}>Thử lại</button>
@@ -63,7 +64,7 @@ export function CheckoutPayment({ code, cancelled = false }: { code: string; can
         {checkoutPaymentState(order) === "pending" ? <>
           {order.expires_at && <p>Giữ hàng đến {new Date(order.expires_at).toLocaleString("vi-VN")}.</p>}
           <button type="button" disabled={pending} onClick={() => void pay()} className={styles.primary}>
-            {pending ? "Đang mở Stripe…" : "Thanh toán qua Stripe test"}
+            {pending ? "Đang mở Stripe…" : "Thanh toán qua Stripe thử nghiệm"}
           </button>
         </> : <p>Đơn đã thanh toán, đã đóng hoặc cần đối soát. Xem trạng thái từ hệ thống trước khi tiếp tục.</p>}
         <Link href={`/checkout/result/${encodeURIComponent(order.order_code)}`} className={styles.link}>Xem kết quả thanh toán</Link>

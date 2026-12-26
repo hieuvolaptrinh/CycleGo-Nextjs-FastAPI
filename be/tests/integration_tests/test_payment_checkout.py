@@ -17,6 +17,8 @@ from app.core.exceptions_handler import AppError, NotFoundError
 from app.model.order import Order
 from app.model.payment import Payment
 from app.model.user import User
+from app.model.shop import Brand, Category, Product, ProductVariant, Inventory, OrderItem, InventoryReservation
+from app.services.inventory_service import InventoryService
 from app.repository.payment_repository import PaymentRepository
 from app.services.payment_service import PaymentService
 
@@ -35,11 +37,21 @@ def sessions():
     try:
         with engine.begin() as conn:
             conn.execute(CreateSchema(schema))
-            SQLModel.metadata.create_all(conn, tables=[m.__table__ for m in (User, Order, Payment)])
+            SQLModel.metadata.create_all(conn, tables=[m.__table__ for m in (
+                User, Brand, Category, Product, ProductVariant, Inventory, Order, OrderItem,
+                InventoryReservation, Payment,
+            )])
         factory = sessionmaker(engine, autoflush=False)
         with factory.begin() as db:
             db.add(User(id=1, auth_provider="google", provider_subject="buyer"))
             db.flush()
+            db.add(Category(id=1, name="Bikes", slug="bikes"))
+            db.flush()
+            db.add(Product(id=1, category_id=1, name="Bike", slug="bike", product_type="bicycle"))
+            db.flush()
+            db.add(ProductVariant(id=1, product_id=1, sku="BIKE-1", unit_price_minor=120000))
+            db.flush()
+            db.add(Inventory(variant_id=1, on_hand=2))
             db.add(Order(
                 id=1, user_id=1, order_code=CODE, checkout_key="checkout",
                 checkout_fingerprint="snapshot", status="PENDING_PAYMENT",
@@ -47,6 +59,10 @@ def sessions():
                 currency="VND", subtotal_minor=120000, discount_minor=0,
                 shipping_fee_minor=0, total_minor=120000,
             ))
+            db.flush()
+            db.add(OrderItem(order_id=1, variant_id=1, sku_at_purchase="BIKE-1",
+                             product_name_at_purchase="Bike", unit_price_minor=120000, quantity=1))
+            InventoryService(db).reserve(1)
         yield factory
     finally:
         with engine.begin() as conn:

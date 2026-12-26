@@ -1,13 +1,24 @@
 from sqlalchemy import select
+from datetime import datetime
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.model.order import Order
 from app.model.payment import Payment
 from app.model.payment_event import PaymentEvent
+from app.repository.inventory_repository import InventoryRepository
 
 
 class PaymentRepository:
+    @staticmethod
+    def live_hold_deadline(session: Session, order_id: int) -> datetime | None:
+        inventory = InventoryRepository(session)
+        holds = inventory.reservations(order_id)
+        now = inventory.database_time()
+        if not holds or any(hold.status != "held" or hold.expires_at <= now for hold in holds):
+            return None
+        return min(hold.expires_at for hold in holds)
+
     @staticmethod
     def claim_event(session: Session, event_id: str, event_type: str) -> PaymentEvent | None:
         return session.scalar(

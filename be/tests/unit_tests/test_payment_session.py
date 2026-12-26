@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
@@ -36,6 +36,7 @@ def checkout(monkeypatch):
     repo = MagicMock(spec=PaymentRepository)
     repo.lock_order.return_value = order
     repo.stripe_attempts.return_value = []
+    repo.live_hold_deadline.return_value = NOW + timedelta(minutes=15)
     service = PaymentService(repo, lambda: db)
     # Other tests instantiate Container(), which rewires the shared endpoint.
     container.wire(modules=[payment])
@@ -99,6 +100,24 @@ def test_hidden_order(checkout):
     repo.lock_order.return_value = None
     assert client.post(PATH, json=BODY).status_code == 404
     assert not sdk.mock_calls
+
+
+def test_expired_reservation_blocks_stripe(checkout):
+    client, sdk, _, repo, _ = checkout
+    repo.live_hold_deadline.return_value = None
+    response = client.post(PATH, json=BODY)
+    assert response.status_code == 409
+    assert response.json()["message"] == "order_reservation_expired"
+    assert not sdk.mock_calls
+
+
+def test_return_url_templates_use_the_order_code(checkout, monkeypatch):
+    client, sdk, _, _, _ = checkout
+    monkeypatch.setattr(configs, "STRIPE_SUCCESS_URL", "https://example.test/checkout/result/{order_code}")
+    monkeypatch.setattr(configs, "STRIPE_CANCEL_URL", "https://example.test/checkout/payment?order_code={order_code}&cancelled=1")
+    assert client.post(PATH, json=BODY).status_code == 200
+    assert sdk.create.call_args.kwargs["success_url"] == f"https://example.test/checkout/result/{CODE}"
+    assert sdk.create.call_args.kwargs["cancel_url"] == f"https://example.test/checkout/payment?order_code={CODE}&cancelled=1"
 
 
 def test_paid_attempt_blocks_before_webhook_updates_order(checkout):

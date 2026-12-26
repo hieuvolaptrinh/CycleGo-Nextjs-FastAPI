@@ -4,61 +4,59 @@ import Link from "next/link";
 const helpTopics = [
   {
     id: "bike-fit",
-    title: "Bike fit and sizing",
-    description: "Choose a bike for your terrain and check the right frame size.",
+    title: "Chọn xe và cỡ khung",
+    description: "Chọn loại xe phù hợp với đường đi và cỡ khung vừa với bạn.",
     icon: Bike,
     answers: [
       {
-        question: "Which type of bike should I choose?",
+        question: "Tôi nên chọn loại xe nào?",
         answer:
-          "Choose a road bike for paved routes, a gravel bike for mixed pavement and dirt, or a mountain bike for rougher trails. Compare the specifications on each bike’s product page before deciding.",
+          "Nếu thường đi đường nhựa, bạn có thể chọn xe đường trường. Xe gravel phù hợp khi đi cả đường nhựa lẫn đường đất. Với đường mòn gồ ghề, hãy cân nhắc xe địa hình. Bạn có thể so sánh thông số trên trang chi tiết từng xe.",
       },
       {
-        question: "How do I choose a frame size?",
+        question: "Làm sao để chọn đúng cỡ khung?",
         answer:
-          "Measure your height and inseam, then compare them with the manufacturer’s sizing guide for the bike you’re considering. Sizing can differ between brands and models.",
+          "Đo chiều cao và chiều dài chân từ mặt đất đến đáy quần, rồi đối chiếu với bảng cỡ khung của nhà sản xuất. Hãy tra đúng mẫu xe vì kích thước có thể khác nhau giữa các hãng và từng mẫu.",
       },
     ],
   },
   {
     id: "part-compatibility",
-    title: "Parts and compatibility",
-    description: "Know which measurements and standards to check before buying.",
+    title: "Linh kiện và phụ kiện",
+    description: "Kiểm tra kích thước và tiêu chuẩn tương thích trước khi mua.",
     icon: Wrench,
     answers: [
       {
-        question: "How can I tell whether a part fits my bike?",
+        question: "Làm sao để biết linh kiện có phù hợp với xe của tôi?",
         answer:
-          "Compare the part’s specifications with your bike’s model and current setup. For drivetrain parts, check the speed count and the manufacturer’s compatibility list. For wheels and tires, confirm the wheel diameter, axle standard, and frame clearance.",
+          "Đối chiếu thông số linh kiện với mẫu xe và cấu hình hiện tại. Với bộ truyền động, hãy kiểm tra số tốc độ và danh sách linh kiện tương thích của hãng. Với bánh và lốp, hãy kiểm tra đường kính bánh, chuẩn trục và khoảng hở giữa lốp với khung.",
       },
       {
-        question: "Where can I see the available options?",
+        question: "Tôi có thể xem các lựa chọn ở đâu?",
         answer:
-          "Open a product page to see its available sizes, colors, or other options. Check the selected option before adding it to your cart.",
+          "Mở trang chi tiết sản phẩm để xem kích cỡ, màu sắc và các lựa chọn khác. Kiểm tra lại phiên bản đã chọn trước khi thêm vào giỏ hàng.",
       },
     ],
   },
   {
     id: "orders",
-    title: "Cart and orders",
-    description: "Review what’s in your cart or find an order in your account.",
+    title: "Giỏ hàng và đơn hàng",
+    description: "Kiểm tra giỏ hàng hoặc tìm lại đơn đã đặt trong tài khoản.",
     icon: Package,
     answers: [
       {
-        question: "Where can I change the items in my cart?",
+        question: "Tôi có thể chỉnh sửa giỏ hàng ở đâu?",
         answer: (
           <>
-            Open <SupportLink href="/cart">your cart</SupportLink> to change quantities or remove
-            items before checkout.
+            Mở <SupportLink href="/cart">giỏ hàng</SupportLink> để đổi số lượng hoặc xóa sản phẩm trước khi đặt hàng.
           </>
         ),
       },
       {
-        question: "Where can I see my order details?",
+        question: "Tôi xem chi tiết đơn hàng ở đâu?",
         answer: (
           <>
-            Open <SupportLink href="/account/orders">your order history</SupportLink> and select
-            an order to review its details.
+            Mở <SupportLink href="/account/orders">lịch sử đơn hàng</SupportLink> rồi chọn đơn bạn muốn xem.
           </>
         ),
       },
@@ -69,22 +67,22 @@ const helpTopics = [
 export function SupportPage() {
   return (
     <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-14 sm:px-6 sm:pb-18 lg:px-8">
-      <nav aria-label="Breadcrumb" className="mb-5 flex items-center gap-2 text-sm text-zinc-600">
-        <SupportLink href="/">Home</SupportLink>
+      <nav aria-label="Đường dẫn" className="mb-5 flex items-center gap-2 text-sm text-zinc-600">
+        <SupportLink href="/">Trang chủ</SupportLink>
         <ChevronRight aria-hidden="true" className="size-3.5" />
-        <span aria-current="page">Support</span>
+        <span aria-current="page">Hỗ trợ</span>
       </nav>
 
       <div className="rounded-2xl border border-emerald-100 bg-emerald-50 px-5 py-9 sm:rounded-3xl sm:px-9 sm:py-13">
         <h1 className="text-4xl font-bold tracking-tight text-emerald-950 sm:text-6xl">
-          CycleGo support
+          Trung tâm hỗ trợ CycleGo
         </h1>
         <p className="mt-4 max-w-[54ch] leading-7 text-zinc-700 sm:text-lg">
-          Find answers about bike fit, part compatibility, carts, and orders.
+          Tìm câu trả lời về cách chọn xe, linh kiện, giỏ hàng và đơn hàng.
         </p>
       </div>
 
-      <ul aria-label="Browse help topics" className="mt-5 grid gap-3 sm:mt-6 sm:grid-cols-3 sm:gap-4">
+      <ul aria-label="Các chủ đề hỗ trợ" className="mt-5 grid gap-3 sm:mt-6 sm:grid-cols-3 sm:gap-4">
         {helpTopics.map(({ id, title, description, icon: Icon }) => (
           <li key={id}>
             <a

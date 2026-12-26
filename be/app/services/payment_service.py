@@ -147,6 +147,8 @@ class PaymentService:
         attempts = self.repository.stripe_attempts(session, order.id)
         if any(payment.status == "PAID" for payment in attempts):
             raise ConflictError("order_not_payable")
+        if self.repository.live_hold_deadline(session, order.id) is None:
+            raise ConflictError("order_reservation_expired")
         key = configs.STRIPE_SECRET_KEY
         if not (
             key.startswith(("sk_test_", "rk_test_"))
@@ -191,8 +193,8 @@ class PaymentService:
                 client_reference_id=order_code,
                 metadata=metadata,
                 payment_intent_data={"metadata": metadata},
-                success_url=configs.STRIPE_SUCCESS_URL,
-                cancel_url=configs.STRIPE_CANCEL_URL,
+                success_url=configs.STRIPE_SUCCESS_URL.replace("{order_code}", order_code),
+                cancel_url=configs.STRIPE_CANCEL_URL.replace("{order_code}", order_code),
                 expires_at=int(expires_at.timestamp()),
             )
         except stripe.StripeError as error:

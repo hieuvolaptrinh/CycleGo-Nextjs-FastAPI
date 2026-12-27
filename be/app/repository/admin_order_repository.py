@@ -4,11 +4,23 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.model.order import Order
+from app.model.order_status_history import OrderStatusHistory
 from app.model.user import User
 from app.schema.admin_order_schema import AdminOrderFilters
 
 
 class AdminOrderRepository:
+    def list_history(
+        self, session: Session, order_id: int
+    ) -> list[tuple[OrderStatusHistory, str | None]]:
+        rows = session.execute(
+            select(OrderStatusHistory, User.full_name)
+            .join(User, User.id == OrderStatusHistory.changed_by_user_id)
+            .where(OrderStatusHistory.order_id == order_id)
+            .order_by(OrderStatusHistory.changed_at, OrderStatusHistory.id)
+        )
+        return [(entry, name) for entry, name in rows]
+
     def list_orders(
         self, session: Session, filters: AdminOrderFilters
     ) -> tuple[list[tuple[Order, User]], int]:

@@ -136,6 +136,14 @@ export type AdminOrderDetail = AdminOrderSummary & {
   items: AdminOrderItemSnapshot[];
 };
 
+export type AdminOrderHistoryEntry = {
+  previous_status: AdminOrderStatus;
+  next_status: AdminOrderStatus;
+  changed_at: string;
+  changed_by_user_id: number;
+  changed_by_name: string | null;
+};
+
 export type AdminOrderStatusUpdateResponse = {
   order_code: string;
   status: string;

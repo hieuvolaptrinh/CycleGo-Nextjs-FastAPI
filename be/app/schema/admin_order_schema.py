@@ -1,5 +1,6 @@
 """Request and response contracts for VH05 admin order search and detail."""
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -65,3 +66,11 @@ class AdminOrderPage(BaseModel):
 
 class AdminOrderDetailResponse(CustomerOrderDetailResponse):
     customer: AdminOrderCustomerSummary
+
+
+class AdminOrderHistoryEntry(BaseModel):
+    previous_status: OrderLifecycleStatus
+    next_status: OrderLifecycleStatus
+    changed_at: datetime
+    changed_by_user_id: int
+    changed_by_name: str | None

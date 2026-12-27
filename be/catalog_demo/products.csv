@@ -1,0 +1,21 @@
+id,category,brand,model,slug,color,size,vnd,stock,wheel,material,brake,gears
+01,Xe địa hình,Velnori,Đỉnh Mây 29,velnori-dinh-may-29,Xanh ngọc lục bảo,M,13990000,12,29,Nhôm 6061,Đĩa thủy lực,12
+02,Xe địa hình,Velnori,Thác Lửa FS,velnori-thac-lua-fs,Cam,L,28490000,6,27.5,Nhôm 6061,Đĩa thủy lực,12
+03,Xe địa hình,Velnori,Suối Lam 27.5,velnori-suoi-lam-275,Xanh cobalt,S,8990000,15,27.5,Nhôm 6061,Đĩa thủy lực,10
+04,Xe đạp đường trường,Aeruvo,Bạch Vân Aero,aeruvo-bach-van-aero,Trắng ngọc trai,M,36490000,7,28,Carbon,Đĩa thủy lực,24
+05,Xe đạp đường trường,Aeruvo,Hồng Phong R2,aeruvo-hong-phong-r2,Đỏ thẫm,S,18990000,11,28,Nhôm 6061,Đĩa thủy lực,20
+06,Xe đạp đường trường,Aeruvo,Dạ Phong Pro,aeruvo-da-phong-pro,Đen,L,43990000,5,28,Carbon,Đĩa thủy lực,24
+07,Xe đạp Gravel,Velnori,Cát Trắng G1,velnori-cat-trang-g1,Be cát,M,16490000,9,28,Nhôm 6061,Đĩa cơ,11
+08,Xe đạp Gravel,Velnori,Rừng Thông G2,velnori-rung-thong-g2,Xanh rừng,L,22990000,8,28,Nhôm 6061,Đĩa thủy lực,12
+09,Xe đạp thành phố,Nimora,Phố Nhỏ,nimora-pho-nho,Xanh bạc hà,S,4790000,18,26,Thép,Phanh vành,7
+10,Xe đạp thành phố,Nimora,Bến Bạc,nimora-ben-bac,Xám bạc,M,7490000,14,28,Nhôm 6061,Đĩa cơ,9
+11,Linh kiện,Velnori,Lốp địa hình Ridge 29,velnori-ridge-29,Đen viền nâu,29 x 2.25,690000,34,,,,
+12,Linh kiện,Velnori,Cặp bàn đạp Flat Grip,velnori-flat-grip,Đen,9/16 inch,520000,25,,,,
+13,Linh kiện,Aeruvo,Xích xe đạp Link 11S,aeruvo-link-11s,Bạc,116 mắt,430000,46,,,,
+14,Linh kiện,Aeruvo,Líp tầng Shift,aeruvo-shift,Bạc,11–32T,1190000,20,,,,
+15,Linh kiện,Aeruvo,Đĩa phanh sáu lỗ Spin 160,aeruvo-spin-160,Bạc,160 mm,350000,36,,,,
+16,Linh kiện,Nimora,Yên thể thao Glide,nimora-glide,Đen,145 mm,590000,22,,,,
+17,Phụ kiện,Aeruvo,Mũ bảo hiểm Airflow,aeruvo-airflow,Trắng ngọc trai,M,890000,24,,,,
+18,Phụ kiện,Nimora,Đèn trước LED Beam,nimora-beam,Đen,,390000,38,,,,
+19,Phụ kiện,Nimora,Bình nước Mist 650,nimora-mist-650,Xanh băng,650 ml,149000,68,,,,
+20,Phụ kiện,Velnori,Khóa chữ U Guard,velnori-guard,Đen vàng,,490000,31,,,,

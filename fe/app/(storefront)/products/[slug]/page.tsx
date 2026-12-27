@@ -12,6 +12,7 @@ import { ProductDetailSection } from "@/components/section/user/product-detail/p
 import { ProductDetailSkeleton } from "@/components/section/user/product-detail/product-detail-skeleton";
 import { AddToCart } from "@/components/section/user/product-detail/add-to-cart";
 import { RefreshStock } from "@/components/section/user/product-detail/refresh-stock";
+import { ProductGallery } from "@/components/section/user/product-detail/product-gallery";
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
@@ -46,6 +47,7 @@ export async function generateMetadata({
 }
 
 type CatalogDetail = {
+  product_type: "bicycle" | "accessory";
   name: string;
   category: { name: string };
   image_urls: string[];
@@ -80,7 +82,7 @@ async function ProductDetailLoader({ params, searchParams }: ProductPageProps) {
   }
   const variant = product.variants.find((item) => item.id === product.selected_variant_id);
   if (!variant) notFound();
-  const image = variant.image_urls[0] ?? product.image_urls[0];
+  const images = [...new Set([...variant.image_urls, ...product.image_urls])];
   const available = product.variants.find((item) => item.available_quantity > 0);
 
   return (
@@ -89,10 +91,10 @@ async function ProductDetailLoader({ params, searchParams }: ProductPageProps) {
       <Link href="/products" className="underline">Danh mục sản phẩm</Link>
       <p className="text-fg-muted">{product.category.name}</p>
       <h1 className="text-h1">{product.name}</h1>
-      {image && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={image} alt={product.name} className="max-h-96 rounded-lg object-contain" />
-      )}
+      <div className="max-w-2xl">
+        <ProductGallery key={variant.id} productName={product.name}
+          productType={product.product_type === "bicycle" ? "bike" : "part"} images={images} />
+      </div>
       <Price amount={variant.unit_price_minor} />
       <p>{[variant.color, variant.size].filter(Boolean).join(" · ")}</p>
       <p>Mã sản phẩm: {variant.sku}</p>

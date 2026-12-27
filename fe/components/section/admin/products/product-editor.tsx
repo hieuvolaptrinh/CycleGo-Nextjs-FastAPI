@@ -9,6 +9,7 @@ import { listAdminCategories } from "@/lib/api/admin-categories";
 import { slugifyCategoryName } from "@/lib/admin-category";
 import { productDraft, productFieldErrors, productPayload, validateProduct, type ProductDraft, type ProductErrors } from "@/lib/admin-product";
 import type { AdminOption, AdminProduct } from "@/lib/types";
+import { ProductPhotos, type Photo } from "./product-photos";
 
 const sectionStyle = "grid gap-3 sm:grid-cols-2";
 type Key = keyof ProductDraft;
@@ -28,6 +29,8 @@ export function ProductEditor({ product, onClose, onSaved }: {
   onSaved: (product: AdminProduct) => void;
 }) {
   const [draft, setDraft] = useState(() => productDraft(product));
+  const [photos, setPhotos] = useState<Photo[]>(() => product?.image_urls.map((src, index) => ({ src, index })) ?? []);
+  const [active, setActive] = useState(product?.is_active ?? true);
   const [customSlug, setCustomSlug] = useState(!!product);
   const [errors, setErrors] = useState<ProductErrors>({});
   const [message, setMessage] = useState("");
@@ -84,15 +87,27 @@ export function ProductEditor({ product, onClose, onSaved }: {
       return;
     }
     const payload = productPayload(draft, product);
-    if (product && !Object.keys(payload).length) return onClose();
+    if (active !== (product?.is_active ?? true)) payload.is_active = active;
+    const changed = photos.length !== (product?.image_urls.length ?? 0) || photos.some((p, i) => p.index !== i);
+    let body: FormData | typeof payload = payload;
+    if (changed) {
+      delete payload.image_urls;
+      body = new FormData();
+      body.set("payload", JSON.stringify({ ...payload, image_order: photos.map(p => p.index ?? null) }));
+      for (const photo of photos) if (photo.file) body.append("files", photo.file);
+    }
+    if (product && !changed && !Object.keys(payload).length) return onClose();
     setSaving(true);
     try {
-      const saved = product ? await adminApi.patch<AdminProduct>("products/" + product.id, payload)
-        : await adminApi.post<AdminProduct>("products", payload);
+      const suffix = changed ? "/with-images" : "";
+      const saved = product ? await adminApi.patch<AdminProduct>("products/" + product.id + suffix, body)
+        : await adminApi.post<AdminProduct>("products" + suffix, body);
       onSaved(saved);
     } catch (cause) {
       setSaving(false);
-      setMessage(cause instanceof Error ? cause.message : "Không lưu được sản phẩm.");
+      setMessage(cause instanceof ApiRequestError && cause.status === 413
+        ? "Tệp tải lên quá lớn. Hãy giảm dung lượng hoặc chọn ít ảnh hơn."
+        : cause instanceof Error ? cause.message : "Không lưu được sản phẩm.");
       if (cause instanceof ApiRequestError) showErrors(productFieldErrors(cause.errors ?? []));
     }
   }
@@ -134,9 +149,11 @@ export function ProductEditor({ product, onClose, onSaved }: {
                 {input("gear_count", "Số tốc độ", { inputMode: "numeric" })}
               </div>
             </fieldset>}
-            <StoreField {...fieldProps("image_urls", "Ảnh sản phẩm (mỗi dòng một URL)")}>
-              <textarea {...props("image_urls")} rows={2} className={storeInputClasses + " h-auto py-2"} />
-            </StoreField>
+            <ProductPhotos photos={photos} onChange={setPhotos} error={errors.image_urls} />
+            <label className="flex items-center gap-2 font-medium">
+              <input type="checkbox" className="size-4 accent-brand-700" checked={active} onChange={event => setActive(event.target.checked)} />
+              Hiển thị sản phẩm trên cửa hàng
+            </label>
           </fieldset>
         </div>
         {message && <p role="alert" className="shrink-0 bg-danger-50 px-5 py-2 text-danger-600">{message}</p>}

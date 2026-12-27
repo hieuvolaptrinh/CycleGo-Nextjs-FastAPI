@@ -79,11 +79,12 @@ export function ProductGallery({
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F6FBF8]">
                   <Image
                     src={src}
+                    unoptimized={/^https?:/.test(src)}
                     alt={`${productName} — ảnh ${index + 1}`}
                     fill
                     priority={index === 0}
                     sizes="(max-width: 1024px) 100vw, 55vw"
-                    className="object-cover"
+                    className="object-contain"
                   />
                 </div>
               </CarouselItem>
@@ -143,10 +144,11 @@ export function ProductGallery({
               >
                 <Image
                   src={src}
+                  unoptimized={/^https?:/.test(src)}
                   alt={`${productName} — ảnh thu nhỏ ${index + 1}`}
                   fill
                   sizes="96px"
-                  className="object-cover"
+                  className="object-contain"
                 />
               </button>
             );

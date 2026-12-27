@@ -43,6 +43,7 @@ def checkout(monkeypatch):
     monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: User(id=7))
     with (
         container.payment_service.override(service),
+        patch("app.services.payment_service.OrderRepository.payment_needs_review", return_value=False),
         patch("stripe.checkout.Session") as sdk,
         TestClient(app) as client,
     ):
@@ -199,10 +200,9 @@ def test_reject_client_amount(checkout, field):
     assert not sdk.mock_calls
 
 
-@pytest.mark.parametrize("status", ["FAILED", "EXPIRED"])
-def test_retry_finished_attempt(checkout, status):
+def test_retry_expired_attempt(checkout):
     client, sdk, _, repo, _ = checkout
-    repo.stripe_attempts.return_value = [Payment(status=status, external_session_id="cs_old")]
+    repo.stripe_attempts.return_value = [Payment(status="EXPIRED", external_session_id="cs_old")]
     response = client.post(PATH, json=BODY)
     assert response.status_code == 200
     assert response.json()["data"]["session_id"] == "cs_new"
@@ -222,6 +222,13 @@ def test_reject_mismatched_open_session(checkout, field, value):
     assert response.json()["message"] == "stripe_session_mismatch"
     sdk.create.assert_not_called()
     db.add.assert_not_called()
+
+
+def test_review_blocks_retry(checkout):
+    client, sdk, _, _, _ = checkout
+    with patch("app.services.payment_service.OrderRepository.payment_needs_review", return_value=True):
+        assert client.post(PATH, json=BODY).status_code == 409
+    assert not sdk.mock_calls
 
 
 @pytest.mark.parametrize("state", ["open", "expired", "complete"])

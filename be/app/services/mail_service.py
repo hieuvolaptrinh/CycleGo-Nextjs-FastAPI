@@ -13,7 +13,6 @@ class MailService:
             raise AppError(503, "MAIL_NOT_CONFIGURED", "Email delivery is not configured")
 
     def send_code(self, email: str, code: str, purpose: str):
-        self.ensure_configured()
         action = {"verify_email": "xác thực email", "reset_password": "đặt lại mật khẩu",
                   "change_email": "xác thực email mới"}[purpose]
         message = EmailMessage()
@@ -33,6 +32,10 @@ class MailService:
             '<p>Không chia sẻ mã này. Nếu bạn không yêu cầu, hãy bỏ qua email này.</p></body></html>',
             subtype="html",
         )
+        self.send_message(message)
+
+    def send_message(self, message: EmailMessage):
+        self.ensure_configured()
         try:
             context = ssl.create_default_context()
             if configs.MAILTRAP_PORT == 465:

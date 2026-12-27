@@ -26,6 +26,7 @@ from app.services.profile_service import ProfileService
 from app.services.auth_service import AuthService
 from app.services.email_code_service import EmailCodeService
 from app.services.mail_service import MailService
+from app.services.order_email_service import OrderEmailService
 from app.repository.email_code_repository import EmailCodeRepository
 from app.services.oauth_service import OAuthService
 from app.repository.oauth_repository import OAuthRepository
@@ -156,6 +157,7 @@ class Container(containers.DeclarativeContainer):
     )
 
     mail_service = providers.Singleton(MailService)
+    order_email_service = providers.Factory(OrderEmailService, repository=order_repository, mail=mail_service)
     email_code_repository = providers.Factory(EmailCodeRepository, session_factory=db.provided.session)
     email_code_service = providers.Factory(
         EmailCodeService, repository=email_code_repository, mail_service=mail_service,

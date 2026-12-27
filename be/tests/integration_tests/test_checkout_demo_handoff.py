@@ -192,11 +192,19 @@ def test_demo_stock_taken_after_quote_rolls_back_both_items(client, demo):
         assert all(item.reserved == 0 for item in session.scalars(select(Inventory)))
 
 
-def test_demo_signed_payment_captures_once_and_clears_cart(client, demo, monkeypatch):
+@pytest.mark.parametrize("smtp_failure", [False, True])
+def test_demo_signed_payment_captures_once_and_clears_cart(client, demo, monkeypatch, smtp_failure):
     response = confirm(client, demo, preview(client, demo))
     assert response.status_code == 200
     order = response.json()["data"]
     open_stripe(client, demo, order, monkeypatch)
+    from app.services.mail_service import MailService
+    sent = []
+    def deliver(self, message):
+        if smtp_failure:
+            raise OSError("SMTP offline")
+        sent.append(message)
+    monkeypatch.setattr(MailService, "send_message", deliver)
     secret = "whsec_hh11_local_only"
     monkeypatch.setattr(configs, "STRIPE_WEBHOOK_SECRET", secret)
     body = json.dumps({
@@ -217,6 +225,18 @@ def test_demo_signed_payment_captures_once_and_clears_cart(client, demo, monkeyp
         assert response.status_code == 200, response.text
     detail = client.get(f"/api/v1/orders/{order['order_code']}", headers=demo["headers"]).json()["data"]
     assert detail["status"] == detail["payment_status"] == "PAID"
+    path = f"/api/v1/orders/{order['order_code']}"
+    retry = path + "/resend-email"
+    if smtp_failure:
+        assert not sent and detail["email_status"] == "FAILED" and detail["can_resend_email"]
+        assert client.post(retry).status_code == 401
+        smtp_failure = False
+        assert client.post(retry, headers=demo["headers"]).status_code == 202
+        detail = client.get(path, headers=demo["headers"]).json()["data"]
+    assert client.post(retry, headers=demo["headers"]).status_code == 409
+    assert detail["email_status"] == "SENT" and detail["email_sent_at"]
+    assert len(sent) == 1 and order["order_code"] in sent[0]["Subject"]
+    assert sent[0]["To"] == "hh11-buyer@example.com"
     assert detail["reservation_status"] == "captured"
     with db.session() as session:
         bike = session.get(Inventory, demo["variants"]["DEMO-X1-M-BLK"])

@@ -515,8 +515,12 @@ class OrderReadService:
             expires_at = min((hold.expires_at for hold in holds), default=None)
             if reservation_status == "held" and expires_at <= inventory.database_time():
                 reservation_status = "expired"
+            email = self.repository.confirmation(session, order_id) if order.payment_status == "PAID" else None
             return CustomerOrderDetailResponse(
                 **summary.model_dump(),
+                email_status=email.status if email else None,
+                email_sent_at=email.sent_at if email else None,
+                can_resend_email=bool(email and email.status == "FAILED" and email.recipient_email),
                 discounts=OrderSnapshotService.discount_info(self.repository.order_discounts(session, order_id)),
                 reservation_status=reservation_status,
                 expires_at=expires_at,

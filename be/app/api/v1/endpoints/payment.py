@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
 from starlette.concurrency import run_in_threadpool
 
 from app.core.container import Container
@@ -9,6 +9,7 @@ from app.core.dependencies import get_current_user
 from app.model.user import User
 from app.schema.payment_schema import CheckoutSessionCreate, CheckoutSessionResponse, WebhookResponse
 from app.services.payment_service import PaymentService
+from app.services.order_email_service import OrderEmailService
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
@@ -40,8 +41,12 @@ def create_checkout_session(
 @inject
 async def stripe_webhook(
     request: Request,
+    tasks: BackgroundTasks,
+    email: Annotated[OrderEmailService, Depends(Provide[Container.order_email_service])],
     service: Annotated[PaymentService, Depends(Provide[Container.payment_service])],
     stripe_signature: Annotated[str, Header()] = "",
 ) -> WebhookResponse:
-    await run_in_threadpool(service.handle_webhook, await request.body(), stripe_signature)
+    code = await run_in_threadpool(service.handle_webhook, await request.body(), stripe_signature)
+    if code:
+        tasks.add_task(email.deliver, code)
     return WebhookResponse()

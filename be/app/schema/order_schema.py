@@ -177,6 +177,9 @@ class CustomerOrderDetailResponse(OrderSummaryResponse):
     reservation_status: Literal["held", "captured", "released", "expired"] | None = None
     expires_at: datetime | None = None
     payment_needs_review: bool = False
+    email_status: Literal["PENDING", "SENDING", "SENT", "FAILED"] | None = None
+    email_sent_at: datetime | None = None
+    can_resend_email: bool = False
     recipient_name: str
     recipient_phone: str
     shipping_address_text: str
@@ -184,3 +187,7 @@ class CustomerOrderDetailResponse(OrderSummaryResponse):
     discount_minor: int
     shipping_fee_minor: int
     items: list[OrderSnapshotItemResponse]
+
+
+class EmailRetryResponse(BaseModel):
+    email_status: Literal["PENDING"] = "PENDING"

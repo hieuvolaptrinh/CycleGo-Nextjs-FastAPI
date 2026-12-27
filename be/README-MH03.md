@@ -98,7 +98,7 @@ if ($LASTEXITCODE) { throw "Kiem tra schema truoc khi tao don" }
 
 Kiểm tra đủ 6 ràng buộc, trạng thái viết hoa và index duy nhất theo `order_id` khi `status = 'PAID'`. Ghi lại **ID thực tế** của `DEMO-HELMET` và số kho ban đầu. Cần `available >= 1`. Nếu thiếu sản phẩm, kiểm tra dữ liệu demo trước khi tạo đơn.
 
-> **Lưu ý về migration.** Tại commit `bca8e2f`, bộ migration trong Git lên đến `e9c6a1d0b8f2` nhưng DB tạo mới vẫn thiếu `orders.payment_status`. Máy từng thử MH02 có thể có revision local `af29b136ce80` ngoài Git. Nếu thiếu cột, index hoặc xuất hiện nhiều head, dừng phần thanh toán và đối chiếu với người phụ trách DB. Không tự dùng `stamp`, xóa migration hay chạy migration thử trên deploy.
+> **Migration.** Xem mục 3 của [MH02](README-MH02.md). Chỉ dùng chuỗi migration chính thức, không tạo revision thử ngoài Git.
 
 ## 4. Kết nối Stripe và mở API
 
@@ -112,7 +112,7 @@ Nếu chưa có CLI, chạy `npm.cmd install -g @stripe/cli` rồi mở lại Po
 
 ```powershell
 stripe.cmd login
-stripe.cmd listen --events "checkout.session.completed,payment_intent.succeeded" --forward-to http://127.0.0.1:8893/api/v1/payments/stripe/webhook
+stripe.cmd listen --events "checkout.session.completed,payment_intent.succeeded,payment_intent.payment_failed,checkout.session.expired" --forward-to http://127.0.0.1:8893/api/v1/payments/stripe/webhook
 ```
 
 Chọn đúng tài khoản sandbox của MH02. Giữ A chạy và lấy khóa `whsec_…` do [stripe listen](https://docs.stripe.com/cli/listen) hiển thị. Không đưa khóa vào ảnh, Git hoặc tin nhắn.
@@ -236,7 +236,7 @@ Nếu chỉ nhận **409**, vẫn phải xem DB. Phiên Stripe đã hoàn thành
 ## 8. Bàn giao cho người deploy
 
 1. Kiểm tra schema như mục 3 bằng kết nối **đúng môi trường**. Dùng migration chính thức của nhóm. Không sao chép lệnh Docker local sang máy chủ. Kiểm tra luồng Checkout thực tế đã giữ hàng đến sau hạn phiên.
-2. Trong Stripe Sandbox, đăng ký endpoint HTTPS công khai `https://<api-domain>/api/v1/payments/stripe/webhook`, nhận `checkout.session.completed` và `payment_intent.succeeded`. Proxy phải giữ nguyên body và header `Stripe-Signature`. Không yêu cầu JWT cho đường dẫn này.
+2. Trong Stripe Sandbox, đăng ký endpoint HTTPS công khai `https://<api-domain>/api/v1/payments/stripe/webhook`, nhận `checkout.session.completed`, `payment_intent.succeeded`, `payment_intent.payment_failed` và `checkout.session.expired`. Proxy phải giữ nguyên body và header `Stripe-Signature`. Không yêu cầu JWT cho đường dẫn này.
 3. Đặt `STRIPE_SECRET_KEY` của sandbox, `STRIPE_WEBHOOK_SECRET` **của endpoint vừa đăng ký** và hai URL `STRIPE_SUCCESS_URL`, `STRIPE_CANCEL_URL` của frontend demo trong cấu hình bảo mật của backend. Khóa ký của CLI local không dùng cho endpoint deploy. Khóa API cần tạo và đọc phiên Checkout, kể cả tra phiên theo PaymentIntent.
 4. Khởi động lại backend. Tạo một đơn thử qua Checkout trên bản deploy, đối chiếu Stripe Dashboard, lịch sử đơn và kết quả mục 6. Bước này xác minh tích hợp trên deploy, tách riêng với kiểm thử local.
 

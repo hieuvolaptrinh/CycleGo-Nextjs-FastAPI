@@ -56,4 +56,5 @@ def mail_outbox(monkeypatch):
     monkeypatch.setattr(configs, "MAILTRAP_PASS", "smtp-test-password")
     monkeypatch.setattr(MailService, "send_code", lambda self, email, code, purpose:
                         outbox.append({"email": email, "code": code, "purpose": purpose}))
+    monkeypatch.setattr(MailService, "send_message", lambda self, message: None)
     return outbox

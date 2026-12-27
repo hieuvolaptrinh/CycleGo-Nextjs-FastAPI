@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.model.order import Order
 from app.model.order_item import OrderItem
+from app.model.order_email import OrderEmail
+from app.model.user import User
 from app.model.order_discount import OrderDiscount
 from app.model.order_status_history import OrderStatusHistory
 from app.model.payment import Payment
@@ -76,6 +78,20 @@ class OrderRepository:
         if lock:
             statement = statement.with_for_update().execution_options(populate_existing=True)
         return session.scalar(statement)
+
+    @staticmethod
+    def queue_confirmation(session: Session, order: Order) -> None:
+        email = session.scalar(select(User.email).where(User.id == order.user_id))
+        session.add(OrderEmail(order_id=order.id, recipient_email=email))
+
+    @staticmethod
+    def paid_order(session: Session, code: str) -> Order | None:
+        return session.scalar(select(Order).where(Order.order_code == code, Order.payment_status == "PAID"))
+
+    @staticmethod
+    def confirmation(session: Session, order_id: int, *, lock: bool = False) -> OrderEmail | None:
+        query = select(OrderEmail).where(OrderEmail.order_id == order_id)
+        return session.scalar(query.with_for_update() if lock else query)
 
     @staticmethod
     def payment_needs_review(session: Session, order_id: int) -> bool:

@@ -30,6 +30,7 @@ async function verify(width) {
   };
   const sessions = [];
   let orders = 0;
+  let resends = 0;
   let fail = true;
   let missing = false;
   const respond = (route, data, status = 200) => route.fulfill({ status,
@@ -52,6 +53,11 @@ async function verify(width) {
         }
         return respond(route, order);
       case "/orders/" + code: return missing ? respond(route, null, 404) : respond(route, order);
+      case "/orders/" + code + "/resend-email":
+        assert.equal(request.method(), "POST");
+        resends++;
+        Object.assign(order, { email_status: "SENDING", can_resend_email: false });
+        return respond(route, { email_status: "PENDING" });
       case "/payments/stripe/checkout-session":
         sessions.push([request.method(), request.headers().authorization, request.postDataJSON()]);
         if (fail) return respond(route, null, 502);
@@ -141,6 +147,17 @@ async function verify(width) {
     await heading("Đã thanh toán");
     await checkLayout();
     await shot("paid");
+    Object.assign(order, { email_status: "FAILED", can_resend_email: true });
+    await page.reload();
+    await button("Gửi lại email").waitFor();
+    await shot("email-failed");
+    await button("Gửi lại email").click();
+    await heading("Đang gửi email xác nhận");
+    Object.assign(order, { email_status: "SENT" });
+    await heading("Đã gửi email xác nhận");
+    assert.equal(resends, 1);
+    assert.equal(await button("Gửi lại email").count(), 0);
+    await shot("email-sent");
     await page.reload();
     await heading("Đã thanh toán");
     await page.goto(origin + "/checkout/result/" + code + "?payment=cancel");

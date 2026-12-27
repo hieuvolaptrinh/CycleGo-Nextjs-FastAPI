@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,12 +15,14 @@ from sqlmodel import SQLModel
 from app.core.config import configs
 from app.main import app, container
 from app.model.shop import (
-    Cart, CartItem, Inventory, InventoryReservation, Order, Payment, PaymentEvent,
+    Cart, CartItem, Inventory, InventoryReservation, Order, OrderEmail, Payment, PaymentEvent,
 )
 from app.repository.payment_repository import PaymentRepository
 from app.services.cart_service import CartService
 from app.services.inventory_service import InventoryService
 from app.services.payment_service import PaymentService
+from app.services.order_email_service import OrderEmailService
+from app.services.mail_service import MailService
 from app.services.order_service import CheckoutOrderService, OrderSnapshotService
 from app.repository.order_repository import OrderRepository
 from fastapi import HTTPException
@@ -37,7 +39,7 @@ def webhook(sessions, monkeypatch):
     monkeypatch.setattr(configs, "STRIPE_SECRET_KEY", "sk_test_fixture")
     with sessions.begin() as db:
         SQLModel.metadata.create_all(db.connection(), tables=[
-            model.__table__ for model in (Cart, CartItem, Payment, PaymentEvent)
+            model.__table__ for model in (Cart, CartItem, Payment, PaymentEvent, OrderEmail)
         ])
         order_id = make_order(db, variants=(1, 2))
         order = db.get(Order, order_id)
@@ -53,11 +55,13 @@ def webhook(sessions, monkeypatch):
         ])
         InventoryService(db).reserve(order_id)
     service = PaymentService(PaymentRepository(), sessions)
-    with container.payment_service.override(service), TestClient(app, raise_server_exceptions=False) as client:
+    delivery = OrderEmailService(OrderRepository(sessions), Mock(spec=MailService))
+    with (container.payment_service.override(service), container.order_email_service.override(delivery),
+          TestClient(app, raise_server_exceptions=False) as client):
         yield client
 
 
-def send(client, event_id="evt_1", *, intent=False, live=False, tamper=False, **changes):
+def send(client, event_id="evt_1", *, intent=False, live=False, tamper=False, kind_override=None, **changes):
     if intent:
         kind = "payment_intent.succeeded"
         obj = dict(object="payment_intent", id="pi_test", status="succeeded", amount_received=2)
@@ -67,7 +71,7 @@ def send(client, event_id="evt_1", *, intent=False, live=False, tamper=False, **
                    client_reference_id=CODE, amount_total=2, payment_status="paid")
     obj.update(currency="vnd", metadata={"order_code": CODE})
     obj.update(changes)
-    body = json.dumps(dict(id=event_id, type=kind, object="event", livemode=live,
+    body = json.dumps(dict(id=event_id, type=kind_override or kind, object="event", livemode=live,
                            data={"object": obj})).encode()
     timestamp = int(time.time())
     signature = hmac.digest(SECRET.encode(), f"{timestamp}.".encode() + body, "sha256").hex()
@@ -118,6 +122,9 @@ def test_concurrent_deliveries(webhook, sessions):
 
     with ThreadPoolExecutor(max_workers=3) as pool:
         list(pool.map(deliver, ["evt_1", "evt_1", "evt_2"]))
+    with sessions() as db:
+        email = db.scalars(select(OrderEmail)).one()
+        assert (email.status, email.attempt_count) == ("SENT", 1)
     assert sorted(assert_state(sessions, True).values()) == ["already_processed", "processed"]
     with patch("stripe.checkout.Session.list") as lookup:
         assert send(webhook, "evt_3", intent=True).status_code == 200
@@ -137,6 +144,65 @@ def test_intent_arrives_first(webhook, sessions):
     with sessions() as db:
         event = db.scalar(select(PaymentEvent).where(PaymentEvent.external_event_id == "evt_1"))
         assert event.processed_at and event.payment_id == db.scalar(select(Payment.id))
+
+
+def test_decline_retry_success_and_late_failure(webhook, sessions, monkeypatch):
+    monkeypatch.setattr(configs, "STRIPE_SUCCESS_URL", "https://example.test/success")
+    monkeypatch.setattr(configs, "STRIPE_CANCEL_URL", "https://example.test/cancel")
+    failure = dict(intent=True, kind_override="payment_intent.payment_failed",
+                   amount=2, status="requires_payment_method")
+    with patch("stripe.checkout.Session") as sdk:
+        sdk.list.return_value.data = [SimpleNamespace(id="cs_test")]
+        assert send(webhook, "evt_failed", **failure).status_code == 200
+        with sessions() as db:
+            assert db.scalar(select(Payment.status)) == "FAILED"
+            assert db.scalar(select(OrderEmail)) is None
+            assert db.scalar(select(Order.status)) == "PENDING_PAYMENT"
+            assert list(db.scalars(select(Inventory.reserved))) == [1, 1]
+        sdk.retrieve.return_value = SimpleNamespace(id="cs_test", status="open", payment_status="unpaid",
+            client_reference_id=CODE, amount_total=2, currency="vnd", url="https://checkout.stripe.com/c/test")
+        service = PaymentService(PaymentRepository(), sessions)
+        assert service.create_checkout_session(1, CODE).session_id == "cs_test"
+        sdk.create.assert_not_called()
+        assert send(webhook).status_code == 200
+        assert send(webhook).status_code == 200
+        assert send(webhook, "evt_late", **failure).status_code == 200
+    assert assert_state(sessions, True)["evt_late"] == "ignored"
+
+
+def test_only_owner_can_retry_and_only_one_request_claims_email(webhook, sessions):
+    assert send(webhook).status_code == 200
+    with sessions.begin() as db:
+        db.scalar(select(OrderEmail)).status = "FAILED"
+    mail = Mock(spec=MailService)
+    service = OrderEmailService(OrderRepository(sessions), mail)
+    with pytest.raises(HTTPException) as error:
+        service.retry(2, CODE)
+    assert error.value.status_code == 404
+    barrier = Barrier(2)
+
+    def retry():
+        barrier.wait(timeout=5)
+        try:
+            service.retry(1, CODE)
+            return 202
+        except HTTPException as error:
+            return error.status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(lambda _: retry(), range(2))) == [202, 409]
+        list(pool.map(service.deliver, [CODE, CODE]))
+    mail.send_message.assert_called_once()
+    assert_state(sessions, True)
+
+
+def test_checkout_expiry_does_not_cancel_order(webhook, sessions):
+    assert send(webhook, kind_override="checkout.session.expired", status="expired",
+                payment_status="unpaid", payment_intent=None).status_code == 200
+    with sessions() as db:
+        assert db.scalar(select(Payment.status)) == "EXPIRED"
+        assert db.scalar(select(Order.status)) == "PENDING_PAYMENT"
+        assert list(db.scalars(select(Inventory.reserved))) == [1, 1]
 
 
 def test_reconciliation(webhook, sessions):

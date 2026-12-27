@@ -11,6 +11,7 @@ from app.model.category import Category
 from app.model.inventory import Inventory
 from app.model.inventory_reservation import InventoryReservation
 from app.model.order import Order
+from app.model.order_email import OrderEmail
 from app.model.order_discount import OrderDiscount
 from app.model.order_item import OrderItem
 from app.model.order_status_history import OrderStatusHistory
@@ -38,6 +39,7 @@ __all__ = [
     "Inventory",
     "InventoryReservation",
     "Order",
+    "OrderEmail",
     "OrderDiscount",
     "OrderItem",
     "OrderStatusHistory",

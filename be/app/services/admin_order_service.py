@@ -14,6 +14,7 @@ from app.schema.admin_order_schema import (
     AdminOrderCustomerSummary,
     AdminOrderDetailResponse,
     AdminOrderFilters,
+    AdminOrderHistoryEntry,
     AdminOrderPage,
     AdminOrderSummaryResponse,
 )
@@ -95,6 +96,23 @@ class AdminOrderService:
                     for item in items
                 ],
             )
+
+    def get_history(self, order_code: str) -> list[AdminOrderHistoryEntry]:
+        with self.session_factory() as session:
+            found = self.repository.find_by_order_code(session, order_code)
+            if found is None:
+                raise NotFoundError(detail=f"Order {order_code} not found")
+            order_id = self._order_id(found[0])
+            return [
+                AdminOrderHistoryEntry(
+                    previous_status=entry.previous_status,
+                    next_status=entry.next_status,
+                    changed_at=entry.changed_at,
+                    changed_by_user_id=entry.changed_by_user_id,
+                    changed_by_name=name,
+                )
+                for entry, name in self.repository.list_history(session, order_id)
+            ]
 
     @staticmethod
     def _to_summary(

@@ -31,6 +31,7 @@ import {
 import { formatVnd } from "@/lib/format";
 import type {
   AdminOrderDetail as AdminOrderDetailData,
+  AdminOrderHistoryEntry,
   AdminOrdersPage,
   AdminOrderStatusUpdateResponse,
 } from "@/lib/types";
@@ -314,6 +315,46 @@ export function AdminOrders() {
         )}
       </section>
     </>
+  );
+}
+
+function OrderHistory({ code }: { code: string }) {
+  const [entries, setEntries] = useState<AdminOrderHistoryEntry[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    adminApi.get<AdminOrderHistoryEntry[]>(`orders/${encodeURIComponent(code)}/history`, { signal })
+      .then((result) => { if (!signal.aborted) setEntries(result); })
+      .catch(() => { if (!signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [code, attempt]);
+
+  return (
+    <section className="min-w-0 rounded-xl border border-border bg-bg p-5" aria-label="Lịch sử xử lý">
+      <h2 className="mb-3 text-h3 font-semibold text-fg">Lịch sử xử lý</h2>
+      {failed ? (
+        <p role="alert" className="text-body-sm">
+          Chưa tải được lịch sử.
+          <StoreButton variant="ghost" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>Thử lại</StoreButton>
+        </p>
+      ) : !entries ? <p role="status">Đang tải lịch sử…</p> : !entries.length ? (
+        <p className="text-body-sm text-fg-muted">Chưa có thay đổi từ quản trị viên.</p>
+      ) : (
+        <ol className="ml-1 space-y-4 border-l border-border text-body-sm">
+          {entries.map((entry) => (
+            <li key={entry.changed_at + entry.next_status} className="relative pl-4 wrap-anywhere">
+              <span className="absolute top-1.5 -left-1 size-2 rounded-full bg-brand-600" aria-hidden />
+              <p className="font-semibold">{orderStatusMeta(entry.previous_status).label} → {orderStatusMeta(entry.next_status).label}</p>
+              <p className="mt-1 text-fg-muted">{entry.changed_by_name || "Quản trị viên"} #{entry.changed_by_user_id}</p>
+              <time className="text-caption text-fg-muted" dateTime={entry.changed_at}>{formatOrderDate(entry.changed_at)}</time>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }
 
@@ -618,6 +659,8 @@ export function AdminOrderDetail({ code }: { code: string }) {
                 </p>
               )}
             </section>
+
+            <OrderHistory key={order.order_code + order.status} code={order.order_code} />
 
             <section
               aria-label="Thông tin nhận hàng và khách hàng"

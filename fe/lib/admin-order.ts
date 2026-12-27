@@ -1,4 +1,4 @@
-import type { AdminOrderStatus, AdminOrderSummary } from "./types";
+import type { AdminOrderDetail, AdminOrderStatus, AdminOrderSummary } from "./types";
 
 export type OrderStatusFilter = "" | AdminOrderStatus;
 
@@ -82,6 +82,11 @@ export function totalOrderPages(total: number, pageSize: number): number {
 }
 
 export type FulfilmentApiStatus = "processing" | "shipping" | "completed";
+
+export function reservationLabel(status: AdminOrderDetail["reservation_status"]) {
+  if (!status) return "Chưa giữ hàng";
+  return { held: "Đang giữ", captured: "Đã trừ kho", released: "Đã trả tồn", expired: "Đã hết hạn" }[status];
+}
 
 export type NextOrderTransition = {
   apiStatus: FulfilmentApiStatus;

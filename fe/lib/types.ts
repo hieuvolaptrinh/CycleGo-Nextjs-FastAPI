@@ -124,6 +124,10 @@ export type AdminOrderItemSnapshot = {
 };
 
 export type AdminOrderDetail = AdminOrderSummary & {
+  delivery_method: "standard" | "express";
+  reservation_status: "held" | "captured" | "released" | "expired" | null;
+  expires_at: string | null;
+  payment_needs_review: boolean;
   recipient_phone: string;
   shipping_address_text: string;
   subtotal_minor: number;

@@ -23,6 +23,7 @@ import {
   orderEmptyMessage,
   orderStatusMeta,
   paymentStatusMeta,
+  reservationLabel,
   totalOrderPages,
   type OrderStatusFilter,
   type OrderStatusTone,
@@ -48,6 +49,7 @@ const badgeToneClass: Record<OrderStatusTone, string> = {
 const orderDateFormat = new Intl.DateTimeFormat("vi-VN", {
   dateStyle: "medium",
   timeStyle: "short",
+  timeZone: "Asia/Ho_Chi_Minh",
 });
 
 function formatOrderDate(iso: string): string {
@@ -351,7 +353,9 @@ export function AdminOrderDetail({ code }: { code: string }) {
 
   const nextTransition = order ? nextFulfilmentTransition(order.status) : null;
   const activeStep = order ? fulfilmentStepIndex(order.status) : -1;
-  const paymentMeta = order ? paymentStatusMeta(order.payment_status) : null;
+  const paymentMeta = order?.payment_needs_review
+    ? { label: "Cần đối soát", tone: "warning" as const }
+    : order ? paymentStatusMeta(order.payment_status) : null;
 
   async function handleAdvanceStatus() {
     if (!order || !nextTransition || updating) return;
@@ -529,6 +533,26 @@ export function AdminOrderDetail({ code }: { code: string }) {
                   </span>
                 </div>
               )}
+
+              {order.payment_needs_review && (
+                <p role="alert" className="mt-3 rounded-md bg-amber-50 p-3 text-body-sm text-amber-900">
+                  Thanh toán cần đối soát. Kiểm tra giao dịch trước khi xử lý đơn.
+                </p>
+              )}
+              <dl className="mt-3 space-y-2 text-body-sm">
+                <div className="flex justify-between gap-2">
+                  <dt className="text-fg-muted">Giao hàng</dt>
+                  <dd>{order.delivery_method === "express" ? "Giao nhanh" : "Giao thường"}</dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-fg-muted">Giữ hàng</dt>
+                  <dd>{reservationLabel(order.reservation_status)}</dd>
+                </div>
+                {order.expires_at && <div className="flex flex-wrap justify-between gap-2">
+                  <dt className="text-fg-muted">Hạn giữ hàng</dt>
+                  <dd><time dateTime={order.expires_at}>{formatOrderDate(order.expires_at)}</time></dd>
+                </div>}
+              </dl>
 
               <ol className="mt-4 space-y-2 border-t border-border pt-4">
                 {FULFILMENT_STEPS.map((step, index) => {

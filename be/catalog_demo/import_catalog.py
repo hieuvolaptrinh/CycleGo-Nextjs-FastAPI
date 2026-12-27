@@ -128,23 +128,28 @@ def upload(client, bucket, items, created):
 def run(apply):
     cfg = dotenv_values(ROOT.parent / ".env.vps", interpolate=False)
     required = ("DB_USER", "DB_PASSWORD", "DB_NAME", "MINIO_BUCKET", "MINIO_ACCESS_KEY",
-                "MINIO_SECRET_KEY", "MINIO_PUBLIC_URL")
+                "MINIO_SECRET_KEY")
     missing = [k for k in required if not cfg.get(k)]
     if missing:
         raise SystemExit("Missing in be/.env.vps: " + ", ".join(missing))
-    if (cfg.get("DB_HOST"), cfg.get("DB_PORT"), cfg.get("MINIO_ENDPOINT")) != (
-            "127.0.0.1", "25432", "127.0.0.1:9100"):
-        raise SystemExit("Expected CycleGo SSH tunnel on 25432 and 9100")
-    public = cfg["MINIO_PUBLIC_URL"].rstrip("/")
+    if (cfg.get("DB_HOST") != "127.0.0.1" or cfg.get("DB_PORT") not in {"25432", "25433"}
+            or cfg.get("MINIO_ENDPOINT") != "127.0.0.1:9100"):
+        raise SystemExit("Expected CycleGo SSH tunnels on 25432 or 25433 and 9100")
+    local = dotenv_values(ROOT.parent / ".env", interpolate=False)
+    public = (cfg.get("CATALOG_PUBLIC_URL") or local.get("CATALOG_PUBLIC_URL")
+              or cfg.get("MINIO_PUBLIC_URL") or "").rstrip("/")
+    if not public and not apply:
+        print("Checking database only. No public image origin configured.")
+        public = "https://preview.invalid"
     parsed = urlsplit(public)
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.query or parsed.fragment:
-        raise SystemExit("Expected public HTTPS MinIO base URL")
+        raise SystemExit("Expected an HTTPS CATALOG_PUBLIC_URL")
     bucket = cfg["MINIO_BUCKET"]
     items = catalog(f"{public}/{bucket}")
     client = Minio(cfg["MINIO_ENDPOINT"], cfg["MINIO_ACCESS_KEY"], cfg["MINIO_SECRET_KEY"],
                    secure=cfg.get("MINIO_SECURE", "false").lower() == "true")
     engine = create_engine(URL.create("postgresql+psycopg2", username=cfg["DB_USER"],
-                           password=cfg["DB_PASSWORD"], host="127.0.0.1", port=25432,
+                           password=cfg["DB_PASSWORD"], host="127.0.0.1", port=int(cfg["DB_PORT"]),
                            database=cfg["DB_NAME"]), connect_args={"connect_timeout": 6})
     created = []
     with Session(engine) as session:

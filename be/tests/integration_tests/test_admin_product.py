@@ -1,4 +1,9 @@
+import json
+from io import BytesIO
+from unittest.mock import Mock
+
 import pytest
+from PIL import Image
 from sqlalchemy import func, select
 
 from app.core.config import configs
@@ -16,6 +21,44 @@ from app.model.user import User
 
 URL = "/api/v1/admin/products"
 BRANDS_URL = "/api/v1/admin/brands"
+
+
+def test_multipart_product_photos(client, users, catalog_refs, monkeypatch):
+    from app.api.v1.endpoints import admin_product
+
+    storage = Mock()
+    monkeypatch.setattr(admin_product, "catalog_client", lambda: storage)
+    monkeypatch.setattr(configs, "CATALOG_PUBLIC_URL", "https://shop.test/api/v1/media")
+    headers = users["admin"]["headers"]
+    buf = BytesIO()
+    Image.new("RGB", (16, 10), "orange").save(buf, "PNG")
+    file = ("files", ("photo.png", buf.getvalue(), "image/png"))
+    payload = _bike_payload(catalog_refs, image_order=[None, None])
+    del payload["image_urls"]
+    url = URL + "/with-images"
+    data = {"payload": json.dumps(payload)}
+    assert client.post(url, data=data, files=[file, file], headers=users["customer"]["headers"]).status_code == 403
+    storage.put_object.assert_not_called()
+    result = client.post(url, data=data, files=[file, file], headers=headers)
+    assert result.status_code == 200, result.text
+    product = result.json()["data"]
+    first, second = product["image_urls"]
+    assert first != second and first.startswith("https://shop.test/api/v1/media/")
+    assert storage.put_object.call_count == 2
+    assert storage.put_object.call_args.args[2].getvalue()[8:12] == b"WEBP"
+    path = f"{URL}/{product['id']}/with-images"
+    result = client.patch(path, data={"payload": '{"image_order":[1,null,0]}'}, files=[file], headers=headers)
+    images = result.json()["data"]["image_urls"]
+    assert len(images) == 3 and images[0] == second and images[-1] == first
+    assert client.get("/api/v1/products/trail-x2-pro").json()["data"]["image_urls"] == images
+    bad = ("files", ("bad.jpg", b"not an image", "image/jpeg"))
+    invalid = {"payload": '{"image_order":[null,null]}'}
+    assert client.patch(path, data=invalid, files=[file, bad], headers=headers).status_code == 422
+    storage.remove_object.assert_called_once()
+    assert client.patch(path, data={"payload": '{"image_order":[9]}'}, headers=headers).status_code == 422
+    assert client.get(f"{URL}/{product['id']}", headers=headers).json()["data"]["image_urls"] == images
+    response = client.patch(path, data={"payload": '{"image_order":[]}'}, headers=headers)
+    assert response.json()["data"]["image_urls"] == []
 
 
 @pytest.fixture

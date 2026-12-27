@@ -19,38 +19,31 @@ google-genai
 
 
 # RAG
-
 pgvector==0.5.1
 
 
 # Dependency Injection
-
 dependency-injector
 
 
 # Database
-
 sqlmodel==0.0.39
 sqlalchemy==2.0.52
 alembic==1.19.1
 email-validator>=2.0
 minio>=7.2,<8
+Pillow>=12.2,<14
 
 # PostgreSQL driver used by SQLAlchemy (`postgresql+psycopg2://...`)
 psycopg2-binary
 
 
 # Authentication
-
 python-jose[cryptography]
 bcrypt
 
 
 # Utils
-
 loguru
-
-
 pytest
-
 pydantic-settings

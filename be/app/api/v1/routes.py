@@ -10,6 +10,7 @@ from app.api.v1.endpoints.auth import router as auth_router
 from app.api.v1.endpoints.oauth import router as oauth_router
 from app.api.v1.endpoints.session import router as session_router
 from app.api.v1.endpoints.category import router as category_router
+from app.api.v1.endpoints.catalog_media import router as catalog_media_router
 from app.api.v1.endpoints.cart import router as cart_router
 from app.api.v1.endpoints.payment import router as payment_router
 from app.api.v1.endpoints.order import router as order_router
@@ -31,6 +32,7 @@ router_list = [
     session_router,
     user_router,
     category_router,
+    catalog_media_router,
     cart_router,
     payment_router,
     order_router,

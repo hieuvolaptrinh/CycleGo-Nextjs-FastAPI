@@ -71,6 +71,9 @@ class Configs(BaseSettings):
     MINIO_BUCKET: str = os.getenv("MINIO_BUCKET", "ai-invoice")
     MINIO_PUBLIC_URL: str = os.getenv("MINIO_PUBLIC_URL", "http://localhost:9100")
     MINIO_SECURE: bool = os.getenv("MINIO_SECURE", "false").lower() == "true"
+    CATALOG_MINIO_ENDPOINT: str = os.getenv("CATALOG_MINIO_ENDPOINT") or MINIO_ENDPOINT
+    CATALOG_MINIO_BUCKET: str = "cyclego-catalog"
+    CATALOG_PUBLIC_URL: str = ""
 
     # find query
     PAGE: ClassVar[int] = 1

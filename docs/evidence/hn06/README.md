@@ -1,5 +1,19 @@
 # HN06 · Kiểm thử nút thêm giỏ MC02
 
+## Kiểm tra lại ngày 26/12/2026
+
+[Ảnh và video HN06 trên Drive](https://drive.google.com/drive/folders/1dYZwEM84gHrVIzAgV6RBPc0SUxLtN2RP) · Edge 159.0.4402.78 · Cảm ứng giả lập 390 × 844 và desktop 1366 × 900. Hậu tố tên tệp chỉ chiều rộng. Bản production từ `e2e0311`, kiểm tra lại với thay đổi HN08 ở `d7a3f17`. Dùng FastAPI và PostgreSQL riêng vì API nhóm trả 0 sản phẩm.
+
+**Đạt luồng thêm và tải lại giỏ. HN-QA-05 còn chờ xác nhận quy tắc cảnh báo.**
+
+1. Đăng nhập bằng tài khoản thử có giỏ trống. Chọn Trail X1 cỡ M, giữ yêu cầu thêm giỏ 1,4 giây để thử bấm liên tiếp 3 lần. Ghi nhận đúng một POST cho variant_id 1, số lượng 1, huy hiệu giỏ hiện 1. Xem HN06-rapid.
+2. Mở Phụ kiện và thêm Mũ Trail. Huy hiệu lên 2. Tải lại trang giỏ và đối chiếu GET /cart. DEMO-X1-M-BLK và DEMO-HELMET mỗi mã một dòng, số lượng 1. Xem HN06-helmet và HN06-reload.
+3. Tăng xe lên 2 khi còn 1. Giỏ nhận 2 xe, hiển thị tồn 1, tổng cộng 3 món. Xem HN06-over. Tại bước xác nhận, hệ thống báo thiếu hàng. Bấm “Giảm còn 1”, kiểm tra lại API có đúng hai dòng ban đầu. Xem HN06-block.
+
+Giỏ chưa giữ hàng theo thiết kế hiện tại của CartService. Cần MC02 xác nhận có yêu cầu cảnh báo ngay lúc tăng số lượng hay chỉ tại Checkout. Không ghi nhận đơn vượt tồn được tạo.
+
+## Biên bản lần đầu (giữ để đối chiếu)
+
 [Minh chứng HN06 trên Google Drive](https://drive.google.com/drive/folders/145cJNg7NhVHA8i3X1pjezTQT0ag4qYJL)
 
 **Chờ kiểm lại trên web nhóm.** Main được kiểm tra tại [177e589](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/tree/177e589ddec0857a903afc8ec21e4215632122d1) đã chứa [PR #14 — Cart API](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/pull/14) và [PR #16 — Cart UI](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/pull/16). Trang chi tiết dùng dữ liệu thật hiển thị SKU nhưng thiếu nút mua (HN-QA-04). Client giỏ hiện có hàm đọc, sửa và xóa; thao tác thêm của giao diện demo dùng store riêng.

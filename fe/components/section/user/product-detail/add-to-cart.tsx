@@ -62,10 +62,10 @@ export function AddToCart({ variantId, availableQuantity }: {
       </label>
       <p className="text-sm text-fg-muted">Còn {availableQuantity} sản phẩm</p>
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={outOfStock || pending}>
+        <Button type="submit" className="min-h-11" disabled={outOfStock || pending}>
           {pending ? "Đang thêm…" : outOfStock ? "Hết hàng" : "Thêm vào giỏ"}
         </Button>
-        <Link href="/cart" className="underline">Xem giỏ hàng</Link>
+        <Link href="/cart" className="inline-flex min-h-11 items-center underline">Xem giỏ hàng</Link>
       </div>
       <p role="status" aria-live="polite">{message}</p>
     </form>

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Form
 from pydantic import AfterValidator, BaseModel, EmailStr, Field
@@ -12,11 +12,13 @@ def validate_password(value: str) -> str:
 
 
 Password = Annotated[str, Field(min_length=6, max_length=72), AfterValidator(validate_password)]
+NewPassword = Annotated[str, Field(min_length=8, max_length=72), AfterValidator(validate_password)]
 
 
 class SignIn(BaseModel):
     email: EmailStr
     password: Password
+    remember_me: bool = False
 
 
 class SignUp(BaseModel):
@@ -122,12 +124,16 @@ class EmailCodeRequest(BaseModel):
     email: EmailStr
 
 
-class VerifyEmailRequest(EmailCodeRequest):
+class EmailCodeProof(EmailCodeRequest):
     code: str = Field(pattern=r"^[0-9]{6}$")
 
 
-class ResetPasswordRequest(VerifyEmailRequest):
-    new_password: Annotated[str, Field(min_length=8, max_length=72), AfterValidator(validate_password)]
+class VerifyEmailRequest(EmailCodeProof):
+    remember_me: bool = False
+
+
+class ResetPasswordRequest(EmailCodeProof):
+    new_password: NewPassword
 
 
 class EmailCodeResponse(BaseModel):
@@ -144,11 +150,13 @@ class Payload(BaseModel):
     sid: str
     id: int
     email: str | None
+    purpose: Literal["access"]
 
 
 class UserResponse(BaseModel):
     id: int
     role: str
+    auth_provider: str
     full_name: str | None = None
     created_at: datetime | None
     updated_at: datetime | None
@@ -171,3 +179,4 @@ class SignInResponse(BaseModel):
     access_token: str
     expiration: str
     user_info: UserResponse
+    session_id: str

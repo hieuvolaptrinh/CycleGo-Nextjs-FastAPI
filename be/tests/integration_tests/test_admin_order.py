@@ -71,6 +71,8 @@ def _register(client, email: str, mail_outbox, *, role: str = "customer", full_n
         user.tax_number = "SECRET-TAX-999"
         user.mobile_number = "0999888777"
         session.commit()
+    if role == "admin":
+        payload = client.post("/api/v1/auth/sign-in", json={"email": email, "password": "test-password"}).json()["data"]
     return {
         "id": user_id,
         "email": email,
@@ -233,6 +235,53 @@ def admin_order_seed(client, mail_outbox):
 
 def _data(response):
     return response.json()["data"]
+
+
+def test_admin_customers_search_detail_spend_and_customer_order_filter(client, admin_order_seed):
+    admin = admin_order_seed["admin"]
+    alice = admin_order_seed["alice"]
+    bob = admin_order_seed["bob"]
+    base = "/api/v1/admin/customers"
+    detail = f"{base}/{alice['id']}"
+    headers = admin["headers"]
+    for path in (base, detail):
+        assert client.get(path, headers=alice["headers"]).status_code == 403
+
+    for query in ("  TRAN MINH  ", "VIP@EXAMPLE"):
+        response = client.get(base, params={"q": query}, headers=headers)
+        assert response.status_code == 200, response.text
+        assert [item["id"] for item in _data(response)["items"]] == [alice["id"]]
+
+    pages = [_data(client.get(base, params={"page": page, "page_size": 2}, headers=headers)) for page in (1, 2)]
+    assert [page["total"] for page in pages] == [3, 3]
+    assert len({row["id"] for page in pages for row in page["items"]}) == 3
+    assert client.get(f"{base}/{admin['id']}", headers=headers).status_code == 404
+    assert client.get(f"{base}/2147483647", headers=headers).status_code == 404
+
+    with db.session() as session:
+        unpaid = session.query(Order).filter_by(user_id=alice["id"]).one()
+        values = unpaid.model_dump(exclude={"id", "created_at", "completed_at"})
+        session.add(Order(**{**values, "order_code": "CUSTOMER-COMPLETED", "checkout_key": "completed-seed",
+                            "status": "COMPLETED", "completed_at": datetime.now(timezone.utc)}))
+        session.add(Order(**{**values, "user_id": bob["id"], "order_code": "OTHER-CUSTOMER-COMPLETED",
+                            "checkout_key": "other-completed-seed", "status": "COMPLETED"}))
+        empty = User(auth_provider="facebook", provider_subject="empty-customer-seed")
+        session.add(empty)
+        session.flush()
+        empty_id = empty.id
+        session.commit()
+
+    data = _data(client.get(detail, headers=headers))
+    assert data["order_count"] == 2
+    assert data["total_spent_minor"] == 8_550_000
+    assert not (_collect_keys(data) & SENSITIVE_KEYS)
+    empty_data = _data(client.get(f"{base}/{empty_id}", headers=headers))
+    assert (empty_data["order_count"], empty_data["total_spent_minor"]) == (0, 0)
+
+    params = {"customer_id": alice["id"], "status": "COMPLETED"}
+    order_page = _data(client.get(URL, params=params, headers=headers))
+    assert order_page["total"] == 1
+    assert [order["order_code"] for order in order_page["items"]] == ["CUSTOMER-COMPLETED"]
 
 
 # AC-1: Tìm theo mã đơn (`q=DEMO-`), email/tên khách, lọc trạng thái và phân trang.

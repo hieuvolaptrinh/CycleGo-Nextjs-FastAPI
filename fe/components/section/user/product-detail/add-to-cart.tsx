@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getAccessToken } from "@/lib/auth-session";
+import { getAccessToken, isCurrentSession } from "@/lib/auth-session";
 import { addCartItem } from "@/lib/api/cart";
 import { ApiRequestError } from "@/lib/api/client";
 import { clearSession } from "@/lib/storefront/store";
@@ -35,11 +35,11 @@ export function AddToCart({ variantId, availableQuantity }: {
     setMessage("");
     try {
       await addCartItem(token, variantId, quantity);
-      if (getAccessToken() !== token) return;
+      if (!isCurrentSession(token)) return;
       await refresh();
       setMessage("Đã thêm sản phẩm vào giỏ hàng.");
     } catch (error) {
-      if (getAccessToken() !== token) return;
+      if (!isCurrentSession(token)) return;
       if (error instanceof ApiRequestError && error.status === 401) {
         clearSession();
         router.push(`/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
@@ -62,10 +62,10 @@ export function AddToCart({ variantId, availableQuantity }: {
       </label>
       <p className="text-sm text-fg-muted">Còn {availableQuantity} sản phẩm</p>
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={outOfStock || pending}>
+        <Button type="submit" className="min-h-11" disabled={outOfStock || pending}>
           {pending ? "Đang thêm…" : outOfStock ? "Hết hàng" : "Thêm vào giỏ"}
         </Button>
-        <Link href="/cart" className="underline">Xem giỏ hàng</Link>
+        <Link href="/cart" className="inline-flex min-h-11 items-center underline">Xem giỏ hàng</Link>
       </div>
       <p role="status" aria-live="polite">{message}</p>
     </form>

@@ -24,6 +24,7 @@ OrderLifecycleStatus = Literal[
 class AdminOrderFilters(BaseModel):
     q: str | None = Field(default=None, max_length=100)
     status: OrderLifecycleStatus | None = None
+    customer_id: int | None = Field(default=None, ge=1, le=MAX_INT32)
     page: int = Field(default=1, ge=1, le=MAX_INT32)
     page_size: int = Field(default=20, ge=1, le=100)
 

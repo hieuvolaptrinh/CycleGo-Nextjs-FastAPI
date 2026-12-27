@@ -2,7 +2,7 @@
 
 import * as React from "react"
 
-import { getAccessToken, subscribeToAuthChanges } from "@/lib/auth-session"
+import { getAccessToken, isCurrentSession, subscribeToAuthChanges } from "@/lib/auth-session"
 import { clearSession } from "@/lib/storefront/store"
 import { ApiRequestError } from "@/lib/api/client"
 import {
@@ -34,7 +34,7 @@ function messageFrom(error: unknown) {
 function isExpiredSession(error: unknown) {
   return (
     error instanceof ApiRequestError &&
-    (error.status === 401 || error.status === 403)
+    (error.status === 401 || error.code === "SESSION_INVALID")
   )
 }
 
@@ -57,11 +57,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setError(null)
     try {
       const next = await getCart(token)
-      if (getAccessToken() !== token) return
+      if (!isCurrentSession(token)) return
       setCart(next)
       setStatus("ready")
     } catch (requestError) {
-      if (getAccessToken() !== token) return
+      if (!isCurrentSession(token)) return
       if (isExpiredSession(requestError)) {
         clearSession()
         setCart(emptyCart)
@@ -109,11 +109,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setError(null)
       try {
         const next = await updateCartItem(token, itemId, quantity)
-        if (getAccessToken() !== token) return
+        if (!isCurrentSession(token)) return
         setCart(next)
         setStatus("ready")
       } catch (requestError) {
-        if (getAccessToken() !== token) return
+        if (!isCurrentSession(token)) return
         if (isExpiredSession(requestError)) {
           clearSession()
           setCart(emptyCart)
@@ -123,7 +123,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
         throw requestError
       } finally {
-        if (getAccessToken() === token) setMutationItemId(null)
+        if (isCurrentSession(token)) setMutationItemId(null)
       }
     },
     [],
@@ -140,13 +140,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setError(null)
       try {
         await removeCartItem(token, itemId)
-        if (getAccessToken() !== token) return
+        if (!isCurrentSession(token)) return
         const next = await getCart(token)
-        if (getAccessToken() !== token) return
+        if (!isCurrentSession(token)) return
         setCart(next)
         setStatus("ready")
       } catch (requestError) {
-        if (getAccessToken() !== token) return
+        if (!isCurrentSession(token)) return
         if (isExpiredSession(requestError)) {
           clearSession()
           setCart(emptyCart)
@@ -156,7 +156,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
         throw requestError
       } finally {
-        if (getAccessToken() === token) setMutationItemId(null)
+        if (isCurrentSession(token)) setMutationItemId(null)
       }
     },
     [],

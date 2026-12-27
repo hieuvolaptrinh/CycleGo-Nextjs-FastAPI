@@ -17,6 +17,7 @@ export async function CatalogSection({ searchParams }: Pick<PageProps<"/products
   const fields = {
     q: read("q"),
     type: type === "bike" || type === "part" ? type : "",
+    category: read("category"),
     minPrice: read("minPrice"),
     maxPrice: read("maxPrice"),
   };
@@ -30,6 +31,7 @@ export async function CatalogSection({ searchParams }: Pick<PageProps<"/products
   if (!Number.isInteger(page) || page < 1 || page > 2147483647) redirect(href(1));
   const apiQuery = new URLSearchParams({ page: String(page), page_size: "12" });
   if (fields.q) apiQuery.set("q", fields.q);
+  if (fields.category) apiQuery.set("category", fields.category);
   if (fields.type) apiQuery.set("product_type", fields.type === "bike" ? "bicycle" : "accessory");
   if (fields.minPrice) apiQuery.set("min_price", fields.minPrice);
   if (fields.maxPrice) apiQuery.set("max_price", fields.maxPrice);
@@ -47,11 +49,13 @@ export async function CatalogSection({ searchParams }: Pick<PageProps<"/products
   const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
   if (data && page > pages) redirect(href(pages));
   const linkClass = storeButtonVariants({ variant: "secondary" });
+  const categoryName = fields.category ? data?.items[0]?.category.name : undefined;
+  const typeName = fields.type === "bike" ? "Xe đạp" : fields.type === "part" ? "Phụ kiện" : "Tất cả sản phẩm";
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <nav aria-label="Đường dẫn" className="mb-4 text-sm text-fg-muted"><Link href="/">Trang chủ</Link> / Sản phẩm</nav>
-      <h1 className="mb-6 text-3xl font-bold">{fields.type === "bike" ? "Xe đạp" : fields.type === "part" ? "Phụ kiện" : "Tất cả sản phẩm"}</h1>
+      <h1 className="mb-6 text-3xl font-bold">{categoryName ?? typeName}</h1>
       <div className="grid items-start gap-6 md:grid-cols-[250px_minmax(0,1fr)]">
         <CatalogFilterPanel key={href(page)} fields={fields} />
         <section aria-label="Kết quả">

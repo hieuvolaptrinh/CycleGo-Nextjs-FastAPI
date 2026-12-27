@@ -3,9 +3,9 @@ import type { Metadata } from "next"
 import { CartSection } from "@/components/section/user/cart/cart-section"
 
 export const metadata: Metadata = {
-  title: "Shopping Cart",
+  title: "Giỏ hàng",
   description:
-    "Review your CycleGo bikes and parts, see automatic promotion savings, and proceed to checkout.",
+    "Kiểm tra xe đạp, phụ kiện và ưu đãi trong giỏ trước khi xác nhận đơn hàng.",
 }
 
 export default function CartPage() {

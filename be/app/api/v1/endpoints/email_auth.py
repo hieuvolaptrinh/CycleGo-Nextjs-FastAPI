@@ -1,6 +1,7 @@
 from dependency_injector.wiring import Provide
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request, Response
 
+from app.api.session_cookie import issue_session
 from app.core.container import Container
 from app.core.middleware import inject
 from app.schema.auth_schema import (
@@ -22,11 +23,11 @@ def resend_verification(body: EmailCodeRequest,
 
 @router.post("/verify-email", response_model=SignInResponse)
 @inject
-def verify_email(body: VerifyEmailRequest,
+def verify_email(body: VerifyEmailRequest, request: Request, response: Response,
                  service: EmailCodeService = Depends(Provide[Container.email_code_service]),
                  auth: AuthService = Depends(Provide[Container.auth_service])):
     user = service.consume(str(body.email), body.code, "verify_email")
-    return auth._create_auth_response(user)
+    return issue_session(response, request, auth._create_auth_response(user, body.remember_me))
 
 
 @router.post("/forgot-password", response_model=EmailCodeResponse)

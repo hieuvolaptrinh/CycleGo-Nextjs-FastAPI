@@ -28,9 +28,7 @@ class Configs(BaseSettings):
 
     # auth
     SECRET_KEY: str = os.getenv("SECRET_KEY", "")
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = (
-        60 * 24 * 180  # 60 minutes * 24 hours * 180 days = 30 days
-    )
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=10, ge=1, le=10)
 
     # Mailtrap SMTP: STARTTLS by default, implicit TLS on port 465.
     MAILTRAP_HOST: str = os.getenv("MAIL_HOST", "sandbox.smtp.mailtrap.io")

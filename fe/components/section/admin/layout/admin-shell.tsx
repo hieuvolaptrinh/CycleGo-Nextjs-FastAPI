@@ -7,7 +7,7 @@ import { AlertTriangle, LoaderCircle } from "lucide-react";
 import { AdminAccess, AdminAccessDenied } from "../auth/admin-access";
 import { AdminFrame } from "./admin-frame";
 import { EmptyState, StoreButton, storeButtonVariants } from "@/components/storefront";
-import { getAccessToken, subscribeToAuthChanges } from "@/lib/auth-session";
+import { getSessionId, subscribeToAuthChanges } from "@/lib/auth-session";
 import { clearSession, signOut } from "@/lib/storefront/store";
 import {
   adminSignInUrl,
@@ -45,13 +45,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     async function verifySession() {
       if (!active || checking || leaving.current) return;
       const current = ++revision;
-      const token = getAccessToken();
+      const sessionId = getSessionId();
       checking = true;
       window.clearTimeout(timer);
       const result = await checkAdminAccess();
       if (!active || current !== revision || leaving.current) return;
       checking = false;
-      if (token !== getAccessToken()) {
+      if (sessionId !== getSessionId()) {
         accountChanged();
         return;
       }

@@ -16,11 +16,13 @@ export type OrderDiscount = {
 }
 
 export type CheckoutQuote = ShippingQuote & {
+  quote_fingerprint: string
   subtotal_minor: number
   discount_minor: number
   total_minor: number
   discounts: OrderDiscount[]
-  items: { variant_id: number; quantity: number; unit_price_minor: number; line_subtotal_minor: number }[]
+  items: { variant_id: number; sku: string; product_name: string; size: string | null; color: string | null;
+    quantity: number; unit_price_minor: number; line_subtotal_minor: number }[]
 }
 
 export function getCheckoutQuote(accessToken: string, addressId: number, method: DeliveryMethod, signal?: AbortSignal) {
@@ -110,12 +112,13 @@ export type CheckoutOrder = {
 export function createCheckoutOrder(
   accessToken: string, checkoutKey: string, addressId: number,
   deliveryMethod: DeliveryMethod = "standard", expectedShippingFee?: number, expectedTotal?: number,
+  expectedQuoteFingerprint?: string,
 ) {
   return apiRequest<CheckoutOrder>(
     "/orders",
     { method: "POST", body: JSON.stringify({ checkout_key: checkoutKey, address_id: addressId,
       delivery_method: deliveryMethod, expected_shipping_fee_minor: expectedShippingFee,
-      expected_total_minor: expectedTotal }) },
+      expected_total_minor: expectedTotal, expected_quote_fingerprint: expectedQuoteFingerprint }) },
     accessToken,
   )
 }

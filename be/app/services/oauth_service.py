@@ -65,13 +65,13 @@ class OAuthService:
             user_id=user.id, expires_at=datetime.utcnow() + timedelta(seconds=60)))
         return configs.OAUTH_FRONTEND_CALLBACK_URL + "#" + urlencode({"code": grant, "provider": provider})
 
-    def exchange(self, provider, code):
+    def exchange(self, provider, code, remember_me=False):
         self.settings(provider)
         ticket = self.repository.consume(code, provider, "grant")
         if ticket is None:
             raise AuthError("Invalid or expired OAuth exchange code")
         user = self.auth_service.user_repository.read_by_id(ticket.user_id)
-        return self.auth_service._create_auth_response(user)
+        return self.auth_service._create_auth_response(user, remember_me)
 
     def fetch_profile(self, provider, code):
         client_id, secret, callback = self.settings(provider)

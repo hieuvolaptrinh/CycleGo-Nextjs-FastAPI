@@ -1,6 +1,7 @@
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request, Response
 
+from app.api.session_cookie import issue_session
 from app.core.container import Container
 from app.core.dependencies import get_current_active_user
 from app.model.user import User
@@ -16,8 +17,9 @@ router = APIRouter(
 
 @router.post("/sign-in", response_model=SignInResponse)
 @inject
-def sign_in(user_info: SignIn, service: AuthService = Depends(Provide[Container.auth_service])):
-    return service.sign_in(user_info)
+def sign_in(user_info: SignIn, request: Request, response: Response,
+            service: AuthService = Depends(Provide[Container.auth_service])):
+    return issue_session(response, request, service.sign_in(user_info))
 
 
 @router.post("/sign-up", response_model=EmailCodeResponse)

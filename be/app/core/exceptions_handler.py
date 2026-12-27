@@ -12,6 +12,7 @@ def error_response(
     status_code: int,
     message: str,
     errors: list[dict[str, Any]] | None = None,
+    code: str | None = None,
 ) -> JSONResponse:
     return JSONResponse(
         status_code=status_code,
@@ -20,6 +21,7 @@ def error_response(
             "message": message,
             "data": None,
             "errors": errors,
+            **({"code": code} if code else {}),
         },
     )
 
@@ -50,10 +52,12 @@ async def validation_exception_handler(
 async def http_exception_handler(
     request: Request, exc: HTTPException
 ) -> JSONResponse:
+    code = getattr(exc, "code", None)
     return error_response(
         status_code=exc.status_code,
         message=str(exc.detail),
         errors=getattr(exc, "errors", None),
+        code=code if code in {"ACCESS_EXPIRED", "SESSION_INVALID", "REFRESH_CONFLICT"} else None,
     )
 
 

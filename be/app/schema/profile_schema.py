@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator, model_validator
 
-from app.schema.auth_schema import EmailCodeResponse, UserResponse
+from app.schema.auth_schema import EmailCodeResponse, NewPassword, Password, UserResponse
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Phone = Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=32, pattern=r"^\+?[0-9 ().-]+$")]
@@ -75,6 +75,12 @@ class AddressResponse(AddressCreate):
 
 class ProfileUpdateResponse(UserResponse):
     email_verification: EmailCodeResponse | None = None
+
+
+class PasswordChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: Password
+    new_password: NewPassword
 
 
 class PendingEmailChangeResponse(BaseModel):

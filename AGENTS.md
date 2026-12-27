@@ -1,5 +1,9 @@
 # Agent rules — CycleGo
 
+## Quy trình đã chốt với Hữu Huy
+
+Đọc [memory quy trình](docs/workflow-memory.md) trước khi tiếp tục các phase HH.
+
 ## Tương tác FocusProject (focusproject.manhhuy.io.vn)
 
 Khi được yêu cầu tương tác với https://focusproject.manhhuy.io.vn/ (đọc/ghi ticket, epic,

@@ -7,9 +7,10 @@ from app.core.dependencies import (
     get_current_user as get_authenticated_user,
 )
 from app.core.middleware import inject
-from app.core.security import JWTBearer
+from app.core.exceptions_handler import UnauthorizedError
+from app.core.security import JWTBearer, decode_jwt
 from app.schema.auth_schema import UserResponse, EmailCodeRequest, EmailCodeResponse, VerifyEmailRequest
-from app.schema.profile_schema import ProfileUpdateResponse, PendingEmailChangeResponse
+from app.schema.profile_schema import PasswordChange, ProfileUpdateResponse, PendingEmailChangeResponse
 from app.services.email_code_service import EmailCodeService
 from app.services.auth_service import to_user_response
 from app.schema.base_schema import Blank
@@ -38,6 +39,21 @@ def update_my_profile(
     service: ProfileService = Depends(Provide[Container.profile_service]),
 ):
     return service.update_profile(current_user.id, payload)
+
+
+@router.post("/me/password", status_code=204)
+@inject
+def change_my_password(
+    payload: PasswordChange,
+    current_user: User = Depends(get_authenticated_user),
+    token: str = Depends(JWTBearer()),
+    service: ProfileService = Depends(Provide[Container.profile_service]),
+) -> Response:
+    session_id = decode_jwt(token).get("sid")
+    if not session_id:
+        raise UnauthorizedError()
+    service.change_password(current_user, session_id, payload)
+    return Response(status_code=204)
 
 
 @router.get("/me/email-change", response_model=PendingEmailChangeResponse)

@@ -3,11 +3,13 @@ export type ApiEnvelope<T> = {
   message: string;
   data: T | null;
   errors: Array<{ field: string | null; message: string }> | null;
+  code?: string;
 };
 
 export type AuthUser = {
   id: number;
   role: string;
+  auth_provider?: "local" | "google" | "facebook";
   full_name: string | null;
   email: string | null;
   phone_number: string | null;
@@ -17,6 +19,7 @@ export type AuthResponse = {
   access_token: string;
   expiration: string;
   user_info: AuthUser;
+  session_id: string;
 };
 
 export type AdminOption = { id: number; name: string; slug: string };

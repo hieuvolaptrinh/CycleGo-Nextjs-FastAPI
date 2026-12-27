@@ -1,8 +1,9 @@
 from typing import Annotated
 
 from dependency_injector.wiring import Provide
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Request, Response, UploadFile
 
+from app.api.session_cookie import clear_session_cookie, issue_session
 from app.core.container import Container
 from app.core.dependencies import get_current_user, get_current_super_user
 from app.core.security import JWTBearer, decode_jwt
@@ -27,9 +28,10 @@ router = APIRouter(
 @router.post("/sign-in", response_model=SignInResponse)
 @inject
 def sign_in(
-    user_info: SignIn, service: AuthService = Depends(Provide[Container.auth_service])
+    user_info: SignIn, request: Request, response: Response,
+    service: AuthService = Depends(Provide[Container.auth_service])
 ):
-    return service.sign_in(user_info)
+    return issue_session(response, request, service.sign_in(user_info))
 
 
 @router.post("/sign-up", response_model=EmailCodeResponse, status_code=201)
@@ -64,11 +66,14 @@ def update_me(
 @router.post("/sign-out")
 @inject
 def sign_out(
+    request: Request,
+    response: Response,
     current_user: User = Depends(get_current_user),
     token: str = Depends(JWTBearer()),
     service: AuthService = Depends(Provide[Container.auth_service]),
 ):
     service.sign_out(decode_jwt(token)["sid"], current_user.id)
+    clear_session_cookie(response, request)
     return {"signed_out": True}
 
 

@@ -26,6 +26,14 @@ export function patchProfile(profile: Profile, token: string) {
   }), signal: AbortSignal.timeout(10_000) }, token);
 }
 
+export function changePassword(currentPassword: string, newPassword: string, token: string) {
+  return apiRequest<void>("/user/me/password", {
+    method: "POST",
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    signal: AbortSignal.timeout(10_000),
+  }, token);
+}
+
 export async function persistAddress(address: Address, token: string) {
   const existing = Boolean(address.id);
   return fromApi(await apiRequest<ApiAddress>(`/user/me/addresses${existing ? `/${address.id}` : ""}`, {

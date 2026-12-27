@@ -1,10 +1,13 @@
-from datetime import timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import create_engine, text
 
 from app.core.config import configs
 from app.core.security import create_access_token, decode_jwt, verify_password
+from app.core.session_policy import REFRESH_COOKIE
 
 
 @pytest.fixture(autouse=True)
@@ -106,12 +109,87 @@ def test_admin_role_is_checked_in_database(client, mail_outbox):
     engine = create_engine(configs.DATABASE_URI)
     with engine.begin() as connection:
         connection.execute(text("UPDATE users SET role='admin' WHERE id=:id"), {"id": user_id})
+    assert client.get(paths[0], headers=headers).json()["code"] == "SESSION_INVALID"
+    admin = client.post("/api/v1/auth/sign-in", json={
+        "email": "rider@example.com", "password": "test-password", "remember_me": True,
+    })
+    assert "Max-Age" not in admin.headers["set-cookie"]
+    headers = bearer(admin.json()["data"]["access_token"])
     for path in paths:
         assert client.get(path, headers=headers).status_code == 200
     with engine.begin() as connection:
         connection.execute(text("UPDATE users SET role='customer' WHERE id=:id"), {"id": user_id})
     engine.dispose()
     assert client.get(paths[0], headers=headers).status_code == 403
+
+
+def refresh(client, token, attempt=None, *, version="v1"):
+    return client.post(f"/api/{version}/auth/refresh", headers={
+        "Cookie": f"{REFRESH_COOKIE}={token}", "X-Refresh-Attempt": attempt or str(uuid4()),
+    })
+
+
+def test_refresh_rotation_retry_reuse_and_logout(client, mail_outbox):
+    assert register_verified(client, mail_outbox).status_code == 200
+    signed_in = client.post("/api/v1/auth/sign-in", json={
+        "email": "rider@example.com", "password": "test-password", "remember_me": True,
+    })
+    original = signed_in.json()["data"]
+    assert "refresh_token" not in original
+    assert "HttpOnly" in signed_in.headers["set-cookie"]
+    assert "Max-Age" in signed_in.headers["set-cookie"]
+    assert signed_in.headers["cache-control"] == "no-store"
+    initial = signed_in.cookies[REFRESH_COOKIE]
+    attempt = str(uuid4())
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        requests = [executor.submit(refresh, client, initial, attempt, version=version) for version in ("v2", "v1")]
+        first, retry = (request.result() for request in requests)
+    assert first.status_code == 200, first.text
+    successor = first.cookies[REFRESH_COOKIE]
+    assert successor != initial
+    assert first.json()["data"]["session_id"] == original["session_id"]
+    assert retry.status_code == 200
+    assert retry.cookies[REFRESH_COOKIE] == successor
+    assert refresh(client, initial).status_code == 409
+
+    engine = create_engine(configs.DATABASE_URI)
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("UPDATE used_refresh_tokens SET retry_until = :past"), {"past": datetime.utcnow() - timedelta(seconds=1)})
+    finally:
+        engine.dispose()
+    assert refresh(client, initial).status_code == 401
+    assert refresh(client, successor).status_code == 401
+    assert client.get("/api/v1/auth/me", headers=bearer(original["access_token"])).json()["code"] == "SESSION_INVALID"
+
+    new = client.post("/api/v1/auth/sign-in", json={"email": "rider@example.com", "password": "test-password"})
+    new_cookie = new.cookies[REFRESH_COOKIE]
+    response = client.post("/api/v1/auth/end-session", headers={"X-Session-Action": "logout"})
+    assert response.status_code == 200
+    assert "Max-Age=0" in response.headers["set-cookie"]
+    assert refresh(client, new_cookie).status_code == 401
+
+
+def test_refresh_does_not_extend_idle_but_activity_does(client, mail_outbox):
+    response = register_verified(client, mail_outbox)
+    token = response.cookies[REFRESH_COOKIE]
+    session_id = response.json()["data"]["session_id"]
+    engine = create_engine(configs.DATABASE_URI)
+    try:
+        soon = datetime.utcnow() + timedelta(minutes=1)
+        with engine.begin() as connection:
+            connection.execute(text("UPDATE auth_sessions SET idle_expires_at=:when WHERE id=:sid"), {"when": soon, "sid": session_id})
+        renewed = refresh(client, token)
+        assert renewed.status_code == 200
+        with engine.begin() as connection:
+            assert connection.execute(text("SELECT idle_expires_at FROM auth_sessions WHERE id=:sid"), {"sid": session_id}).scalar_one() == soon
+        assert client.post("/api/v1/auth/activity", headers=bearer(renewed.json()["data"]["access_token"])).status_code == 204
+        with engine.begin() as connection:
+            assert connection.execute(text("SELECT idle_expires_at FROM auth_sessions WHERE id=:sid"), {"sid": session_id}).scalar_one() > soon
+            connection.execute(text("UPDATE auth_sessions SET idle_expires_at=:when WHERE id=:sid"), {"when": datetime.utcnow() - timedelta(seconds=1), "sid": session_id})
+        assert refresh(client, renewed.cookies[REFRESH_COOKIE]).status_code == 401
+    finally:
+        engine.dispose()
 
 
 @pytest.mark.parametrize("password", ["short", "a" * 73, "é" * 37])

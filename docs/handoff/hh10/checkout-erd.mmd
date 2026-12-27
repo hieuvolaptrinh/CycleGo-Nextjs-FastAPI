@@ -1,0 +1,73 @@
+erDiagram
+    users ||--o{ user_addresses : owns
+    users ||--o{ carts : owns
+    carts ||--o{ cart_items : contains
+    products ||--o{ product_variants : offers
+    product_variants ||--o{ cart_items : selected
+    product_variants ||--o| inventory : tracks
+    users ||--o{ orders : places
+    orders ||--o{ order_items : snapshots
+    product_variants ||--o{ order_items : references
+    orders ||--o{ inventory_reservations : holds
+    inventory ||--o{ inventory_reservations : reserves
+    orders ||--o{ order_discounts : snapshots
+    promotions ||--o{ order_discounts : references
+    promotions ||--o{ promotion_products : applies
+    products ||--o{ promotion_products : eligible
+    vip_tiers o|--o{ promotions : requires
+    orders ||--o{ payments : attempts
+    orders {
+        int id PK
+        int user_id FK
+        string order_code UK
+        string checkout_key "unique with user_id"
+        string checkout_fingerprint
+        string status
+        string payment_status
+        string recipient_name "snapshot"
+        string recipient_phone "snapshot"
+        string shipping_address_text "snapshot, no address FK"
+        string delivery_method
+        bigint subtotal_minor
+        bigint discount_minor
+        bigint shipping_fee_minor
+        bigint total_minor
+    }
+    order_items {
+        int order_id FK
+        int variant_id FK
+        string sku_at_purchase
+        string product_name_at_purchase
+        string size_at_purchase
+        string color_at_purchase
+        bigint unit_price_minor
+        int quantity
+    }
+    inventory {
+        int variant_id PK,FK
+        int on_hand
+        int reserved
+    }
+    inventory_reservations {
+        int order_id FK
+        int variant_id FK
+        int quantity
+        datetime expires_at
+        string status
+    }
+    order_discounts {
+        int order_id FK
+        int promotion_id FK
+        string promotion_name_at_purchase
+        string promotion_kind_at_purchase
+        bigint amount_minor
+    }
+    payments {
+        int order_id FK
+        string method
+        string external_session_id
+        string external_transaction_id
+        string status
+        bigint amount_minor
+        string currency
+    }

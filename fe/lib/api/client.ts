@@ -5,15 +5,18 @@ export type { ApiEnvelope } from "../types"
 export class ApiRequestError extends Error {
   readonly status: number
   readonly errors: ApiEnvelope<unknown>["errors"]
+  private readonly apiCode?: string
 
-  constructor(message: string, status: number, errors: ApiEnvelope<unknown>["errors"] = null) {
+  constructor(message: string, status: number, errors: ApiEnvelope<unknown>["errors"] = null, apiCode?: string) {
     super(message)
     this.name = "ApiRequestError"
     this.status = status
     this.errors = errors
+    this.apiCode = apiCode
   }
 
   get code() {
+    if (this.apiCode) return this.apiCode
     if (this.status === 401) return "UNAUTHORIZED"
     if (this.status === 403) return "FORBIDDEN"
     if (this.status === 0) return "NETWORK_ERROR"
@@ -38,10 +41,36 @@ export async function apiRequest<T>(
   init: RequestInit = {},
   accessToken?: string | null,
 ): Promise<T> {
-  // Only send account credentials to the configured FastAPI origin.
-  if (!/^https?:\/\/[^/?#@]+$/i.test(apiBaseUrl)) {
-    throw new ApiRequestError("NEXT_PUBLIC_API_URL phải là địa chỉ FastAPI không kèm đường dẫn.", 0)
+  if (!accessToken || typeof window === "undefined") return request<T>(apiUrl(path), init, accessToken)
+  const { clearAccessToken, ensureAccessToken, getSessionId, SessionRefreshError, tokenSessionId } = await import("../auth-session")
+  const sid = tokenSessionId(accessToken)
+  if (!sid) return request<T>(apiUrl(path), init, accessToken)
+  const refreshToken = async (rejected?: string) => {
+    if (sid !== getSessionId()) throw new ApiRequestError("Phiên đăng nhập đã thay đổi.", 401)
+    const token = await ensureAccessToken(rejected).catch((error: unknown) => {
+      if (error instanceof SessionRefreshError) throw new ApiRequestError(error.message, error.status)
+      throw error
+    })
+    if (!token || sid !== getSessionId()) throw new ApiRequestError("Phiên đăng nhập đã hết hạn.", 401)
+    return token
   }
+  const bearer = await refreshToken()
+  try {
+    return await request<T>(apiUrl(path), init, bearer)
+  } catch (error) {
+    if (!(error instanceof ApiRequestError) || sid !== getSessionId()) throw error
+    if (error.code === "SESSION_INVALID") clearAccessToken()
+    if (error.code !== "ACCESS_EXPIRED") throw error
+    // FastAPI rejects ACCESS_EXPIRED in the authentication dependency before the handler runs.
+    return request<T>(apiUrl(path), init, await refreshToken(bearer))
+  }
+}
+
+export function authRequest<T>(action: string, init: RequestInit = {}) {
+  return request<T>(`/api/session/${action}`, { ...init, method: "POST" })
+}
+
+async function request<T>(url: string, init: RequestInit, accessToken?: string | null): Promise<T> {
   const headers = new Headers(init.headers)
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`)
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
@@ -50,7 +79,7 @@ export async function apiRequest<T>(
 
   let response: Response
   try {
-    response = await fetch(apiUrl(path), {
+    response = await fetch(url, {
       ...init,
       headers,
       cache: "no-store",
@@ -76,6 +105,7 @@ export async function apiRequest<T>(
       payload?.message || "Yêu cầu không thể hoàn thành.",
       response.ok ? 502 : response.status,
       payload?.errors ?? null,
+      payload?.code,
     )
   }
   return payload.data

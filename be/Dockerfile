@@ -6,11 +6,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY requirements.txt .
-RUN python -m pip install --no-cache-dir -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python -m pip install --disable-pip-version-check -r requirements.txt && python -m pip check
 
 COPY alembic.ini .
 COPY migrations ./migrations
 COPY app ./app
+COPY catalog_demo/products.csv ./catalog_demo/products.csv
 
 USER 10001:10001
 EXPOSE 1888

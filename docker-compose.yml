@@ -14,20 +14,37 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
 
+  minio:
+    extends:
+      file: be/database/docker-compose.yml
+      service: minio
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+
   backend:
     build:
       context: ./be
     env_file:
       - ./be/.env
     environment:
+      ENV: ${ENV:-production}
       DB_HOST: postgres
       DB_PORT: "1543"
+      MINIO_ENDPOINT: minio:9000
+      CATALOG_MINIO_ENDPOINT: minio:9000
+      CATALOG_PUBLIC_URL: ${CATALOG_PUBLIC_URL:-https://api.cyclego.vndtech.vn/api/v1/media}
+      MINIO_SECURE: "false"
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
       DB_NAME: ${DB_NAME:-ai-invoice}
       DB_USER: ${DB_USER:-root}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in be/.env}
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in be/.env}
       FORWARDED_ALLOW_IPS: "*"
     depends_on:
+      minio:
+        condition: service_started
       postgres:
         condition: service_healthy
     restart: unless-stopped
@@ -37,9 +54,16 @@ services:
         aliases:
           - cyclego-backend
     healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:1888/', timeout=3)"]
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          from urllib.request import urlopen
+          urlopen("http://127.0.0.1:1888/api/v1/categories", timeout=3).close()
+          urlopen("http://minio:9000/minio/health/ready", timeout=3).close()
       interval: 10s
-      timeout: 5s
+      timeout: 8s
       start_period: 30s
       retries: 5
 
@@ -62,6 +86,7 @@ services:
 
 volumes:
   postgres_data:
+  minio_data:
 
 networks:
   cyclego-proxy:

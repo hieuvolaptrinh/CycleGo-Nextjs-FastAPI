@@ -12,7 +12,7 @@ CAPTURED = "captured"
 RELEASED = "released"
 EXPIRED = "expired"
 PENDING_PAYMENT = "PENDING_PAYMENT"
-DEFAULT_HOLD_DURATION = timedelta(minutes=15)
+DEFAULT_HOLD_DURATION = timedelta(minutes=35)
 
 
 @dataclass(frozen=True)

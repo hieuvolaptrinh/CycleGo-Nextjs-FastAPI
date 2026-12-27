@@ -19,6 +19,7 @@ from app.services.order_service import PENDING_PAYMENT, VND
 
 # Allow time for the request to reach Stripe before its 30-minute minimum.
 SESSION_TTL = timedelta(minutes=31)
+WEBHOOK_BUFFER = timedelta(minutes=4)
 
 
 class PaymentService:
@@ -147,7 +148,8 @@ class PaymentService:
         attempts = self.repository.stripe_attempts(session, order.id)
         if any(payment.status == "PAID" for payment in attempts):
             raise ConflictError("order_not_payable")
-        if self.repository.live_hold_deadline(session, order.id) is None:
+        hold_deadline = self.repository.live_hold_deadline(session, order.id)
+        if hold_deadline is None:
             raise ConflictError("order_reservation_expired")
         key = configs.STRIPE_SECRET_KEY
         if not (
@@ -162,6 +164,9 @@ class PaymentService:
                 if payment.status != "PENDING" or not payment.external_session_id:
                     continue
                 checkout = stripe.checkout.Session.retrieve(payment.external_session_id, api_key=key)
+                # The hold may have elapsed while waiting for Stripe.
+                if OrderRepository.database_time(session) >= hold_deadline:
+                    raise ConflictError("order_reservation_expired")
                 if checkout.status == "expired":
                     payment.status = "EXPIRED"
                     continue
@@ -176,7 +181,12 @@ class PaymentService:
                     raise ConflictError("stripe_session_mismatch")
                 return self._response(checkout)
 
-            expires_at = OrderRepository.database_time(session) + SESSION_TTL
+            now = OrderRepository.database_time(session)
+            if now >= hold_deadline:
+                raise ConflictError("order_reservation_expired")
+            expires_at = now.replace(microsecond=0) + SESSION_TTL
+            if attempts and expires_at > hold_deadline:
+                raise ConflictError("order_hold_too_short")
             metadata = {"order_code": order_code}
             checkout = stripe.checkout.Session.create(
                 api_key=key,
@@ -205,6 +215,10 @@ class PaymentService:
             raise AppError(502, "STRIPE_ERROR", "stripe_checkout_failed") from None
 
         result = self._response(checkout)
+        # The first successful session and its hold extension commit together.
+        required_deadline = expires_at + WEBHOOK_BUFFER
+        if not attempts and hold_deadline < required_deadline:
+            self.repository.extend_holds(session, order.id, required_deadline)
         session.add(Payment(
             order_id=order.id,
             method="stripe",

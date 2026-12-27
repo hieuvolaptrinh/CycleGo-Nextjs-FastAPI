@@ -1,8 +1,9 @@
-from sqlalchemy import select
+from sqlalchemy import select, update
 from datetime import datetime
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.model.inventory_reservation import InventoryReservation
 from app.model.order import Order
 from app.model.payment import Payment
 from app.model.payment_event import PaymentEvent
@@ -18,6 +19,19 @@ class PaymentRepository:
         if not holds or any(hold.status != "held" or hold.expires_at <= now for hold in holds):
             return None
         return min(hold.expires_at for hold in holds)
+
+    @staticmethod
+    def extend_holds(session: Session, order_id: int, deadline: datetime) -> None:
+        # The caller owns the order lock shared with capture, release and expiry.
+        session.execute(
+            update(InventoryReservation)
+            .where(
+                InventoryReservation.order_id == order_id,
+                InventoryReservation.status == "held",
+                InventoryReservation.expires_at < deadline,
+            )
+            .values(expires_at=deadline)
+        )
 
     @staticmethod
     def claim_event(session: Session, event_id: str, event_type: str) -> PaymentEvent | None:

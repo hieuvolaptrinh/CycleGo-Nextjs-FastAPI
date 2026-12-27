@@ -36,7 +36,7 @@ def checkout(monkeypatch):
     repo = MagicMock(spec=PaymentRepository)
     repo.lock_order.return_value = order
     repo.stripe_attempts.return_value = []
-    repo.live_hold_deadline.return_value = NOW + timedelta(minutes=15)
+    repo.live_hold_deadline.return_value = NOW + timedelta(minutes=35)
     service = PaymentService(repo, lambda: db)
     # Other tests instantiate Container(), which rewires the shared endpoint.
     container.wire(modules=[payment])
@@ -102,6 +102,34 @@ def test_hidden_order(checkout):
     assert not sdk.mock_calls
 
 
+@pytest.mark.parametrize("remaining", [5, 35, 45])
+def test_first_session_only_extends_short_holds(checkout, remaining):
+    client, sdk, db, repo, _ = checkout
+    repo.live_hold_deadline.return_value = NOW + timedelta(minutes=remaining)
+    assert client.post(PATH, json=BODY).status_code == 200
+    assert sdk.create.call_args.kwargs["expires_at"] == int(NOW.timestamp()) + 31 * 60
+    if remaining < 35:
+        repo.extend_holds.assert_called_once_with(db, 1, NOW + timedelta(minutes=35))
+    else:
+        repo.extend_holds.assert_not_called()
+
+
+@pytest.mark.parametrize("remaining", [30, 31, 32])
+def test_replacement_must_fit_without_extending_hold(checkout, remaining):
+    client, sdk, _, repo, _ = checkout
+    repo.live_hold_deadline.return_value = NOW + timedelta(minutes=remaining)
+    repo.stripe_attempts.return_value = [Payment(status="EXPIRED", external_session_id="cs_old")]
+    response = client.post(PATH, json=BODY)
+    repo.extend_holds.assert_not_called()
+    if remaining < 31:
+        assert response.status_code == 409
+        assert response.json()["message"] == "order_hold_too_short"
+        sdk.create.assert_not_called()
+    else:
+        assert response.status_code == 200
+        sdk.create.assert_called_once()
+
+
 def test_expired_reservation_blocks_stripe(checkout):
     client, sdk, _, repo, _ = checkout
     repo.live_hold_deadline.return_value = None
@@ -109,6 +137,19 @@ def test_expired_reservation_blocks_stripe(checkout):
     assert response.status_code == 409
     assert response.json()["message"] == "order_reservation_expired"
     assert not sdk.mock_calls
+
+
+@pytest.mark.parametrize("stripe_status", ["open", "expired"])
+def test_hold_expires_during_stripe_lookup(checkout, stripe_status):
+    client, sdk, db, repo, _ = checkout
+    repo.stripe_attempts.return_value = [Payment(status="PENDING", external_session_id="cs_old")]
+    sdk.retrieve.return_value.status = stripe_status
+    db.scalar.return_value = repo.live_hold_deadline.return_value
+    response = client.post(PATH, json=BODY)
+    assert response.status_code == 409
+    assert response.json()["message"] == "order_reservation_expired"
+    sdk.retrieve.assert_called_once()
+    sdk.create.assert_not_called()
 
 
 def test_return_url_templates_use_the_order_code(checkout, monkeypatch):

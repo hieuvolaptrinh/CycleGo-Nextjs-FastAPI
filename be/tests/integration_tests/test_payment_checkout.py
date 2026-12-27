@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from threading import Barrier
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -19,6 +20,7 @@ from app.model.payment import Payment
 from app.model.user import User
 from app.model.shop import Brand, Category, Product, ProductVariant, Inventory, OrderItem, InventoryReservation
 from app.services.inventory_service import InventoryService
+from app.repository.order_repository import OrderRepository
 from app.repository.payment_repository import PaymentRepository
 from app.services.payment_service import PaymentService
 
@@ -83,7 +85,34 @@ def sdk(monkeypatch):
         yield mock
 
 
+def shorten_hold(sessions):
+    with sessions.begin() as db:
+        deadline = OrderRepository.database_time(db) + timedelta(minutes=5)
+        db.scalar(select(InventoryReservation)).expires_at = deadline
+        return deadline
+
+
+def test_late_first_session_and_retry_keep_one_deadline(sessions, sdk):
+    original = shorten_hold(sessions)
+    service = PaymentService(PaymentRepository(), sessions)
+    service.create_checkout_session(1, CODE)
+    with sessions() as db:
+        extended = db.scalar(select(InventoryReservation.expires_at))
+        assert extended > original
+        assert extended.timestamp() == sdk.create.call_args.kwargs["expires_at"] + 240
+
+    # Simulate a later click with only five minutes left on the original session.
+    later = extended - timedelta(minutes=5)
+    with patch.object(OrderRepository, "database_time", return_value=later):
+        assert service.create_checkout_session(1, CODE).session_id == "cs_one"
+    with sessions() as db:
+        assert db.scalar(select(InventoryReservation.expires_at)) == extended
+        assert db.scalar(select(Inventory.reserved)) == 1
+    sdk.create.assert_called_once()
+
+
 def test_concurrent_checkout(sessions, sdk):
+    shorten_hold(sessions)
     service = PaymentService(PaymentRepository(), sessions)
     barrier = Barrier(2)
 
@@ -97,6 +126,8 @@ def test_concurrent_checkout(sessions, sdk):
     sdk.create.assert_called_once()
     sdk.retrieve.assert_called_once()
     with sessions() as db:
+        deadline = db.scalar(select(InventoryReservation.expires_at))
+        assert deadline.timestamp() == sdk.create.call_args.kwargs["expires_at"] + 240
         payment = db.scalars(select(Payment)).one()
         assert (payment.external_session_id, payment.method, payment.status) == (
             "cs_one", "stripe", "PENDING"
@@ -109,20 +140,25 @@ def test_other_user_and_stripe_error_leave_no_payment(sessions, sdk):
     with pytest.raises(NotFoundError):
         service.create_checkout_session(2, CODE)
     assert not sdk.mock_calls
+    original = shorten_hold(sessions)
     sdk.create.side_effect = stripe.APIConnectionError("offline")
     with pytest.raises(AppError) as error:
         service.create_checkout_session(1, CODE)
     assert error.value.status_code == 502
     with sessions() as db:
         assert db.scalar(select(Payment)) is None
+        assert db.scalar(select(InventoryReservation.expires_at)) == original
 
 
 def test_caller_can_rollback(sessions, sdk):
+    original = shorten_hold(sessions)
     with sessions() as db:
         PaymentService(PaymentRepository(), sessions).create_checkout_session(1, CODE, session=db)
         assert db.scalar(select(Payment)) is not None
+        assert db.scalar(select(InventoryReservation.expires_at)) > original
         db.rollback()
         assert db.scalar(select(Payment)) is None
+        assert db.scalar(select(InventoryReservation.expires_at)) == original
 
 
 @pytest.mark.parametrize("model,field,value", [

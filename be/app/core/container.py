@@ -7,11 +7,13 @@ from app.rag.service import RagService
 from app.repository.category_repository import CategoryRepository
 from app.repository.admin_category_repository import AdminCategoryRepository
 from app.repository.admin_customer_repository import AdminCustomerRepository
+from app.repository.admin_dashboard_repository import AdminDashboardRepository
 from app.repository.admin_inventory_repository import AdminInventoryRepository
 from app.repository.admin_order_repository import AdminOrderRepository
 from app.repository.admin_product_repository import AdminProductRepository
 from app.services.admin_category_service import AdminCategoryService
 from app.services.admin_customer_service import AdminCustomerService
+from app.services.admin_dashboard_service import AdminDashboardService
 from app.services.admin_inventory_service import AdminInventoryService
 from app.services.admin_order_service import AdminOrderService
 from app.services.admin_product_service import AdminProductService
@@ -55,6 +57,7 @@ class Container(containers.DeclarativeContainer):
             "app.api.v1.endpoints.category",
             "app.api.v1.endpoints.admin_category",
             "app.api.v1.endpoints.admin_customer",
+            "app.api.v1.endpoints.admin_dashboard",
             "app.api.v1.endpoints.admin_inventory",
             "app.api.v1.endpoints.admin_order",
             "app.api.v1.endpoints.admin_product",
@@ -80,6 +83,12 @@ class Container(containers.DeclarativeContainer):
     admin_customer_service = providers.Factory(
         AdminCustomerService,
         repository=admin_customer_repository,
+        session_factory=db.provided.session,
+    )
+    admin_dashboard_repository = providers.Factory(AdminDashboardRepository)
+    admin_dashboard_service = providers.Factory(
+        AdminDashboardService,
+        repository=admin_dashboard_repository,
         session_factory=db.provided.session,
     )
     admin_inventory_repository = providers.Factory(AdminInventoryRepository)

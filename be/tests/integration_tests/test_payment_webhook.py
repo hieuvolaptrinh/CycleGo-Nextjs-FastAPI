@@ -150,6 +150,19 @@ def test_reconciliation(webhook, sessions):
     assert assert_state(sessions, False) == {**expected, "evt_unpaid": "ignored", "evt_live": "ignored"}
 
 
+@pytest.mark.parametrize("minutes", [16, 30])
+def test_payment_during_checkout_window(webhook, sessions, minutes):
+    # Advance the hold age without changing the clock used for Stripe signatures.
+    with sessions.begin() as db:
+        for hold in db.scalars(select(InventoryReservation)):
+            hold.expires_at -= timedelta(minutes=minutes)
+        db.flush()
+        assert InventoryService(db).expire_next() is None
+    assert send(webhook).status_code == 200
+    assert send(webhook).status_code == 200
+    assert assert_state(sessions, True) == {"evt_1": "processed"}
+
+
 def test_expired_hold(webhook, sessions):
     with sessions.begin() as db:
         for hold in db.scalars(select(InventoryReservation)):

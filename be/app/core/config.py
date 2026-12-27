@@ -7,7 +7,9 @@ from dotenv import load_dotenv
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-ENV_FILE = PROJECT_ROOT / ".env"
+# be/.env.local is a tracked template. Keep developer secrets outside be/.
+LOCAL_ENV = PROJECT_ROOT.parent / ".env.local"
+ENV_FILE = LOCAL_ENV if LOCAL_ENV.is_file() else PROJECT_ROOT / ".env"
 
 load_dotenv(ENV_FILE)
 

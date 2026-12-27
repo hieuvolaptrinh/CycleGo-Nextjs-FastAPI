@@ -32,7 +32,7 @@ Tất cả API dưới đây có prefix `/api/v1`. API khách hàng cần đăng
 
 Cùng `checkout_key` và cùng nội dung trả lại cùng đơn khi còn hợp lệ, không giữ thêm. Key trùng nhưng nội dung khác trả `checkout_key_reused`. Đơn cũ hết hạn/đóng có thể trả 409 kèm `errors` chứa `order_code`, `message=existing_order` để FE khôi phục, không âm thầm tạo đơn khác.
 
-Đơn bắt đầu `PENDING_PAYMENT` / `UNPAID`. Hold 15 phút; worker `python -m app.expire_inventory --limit 100` chạy mỗi 30 giây trong Compose để release đơn hết hạn. API từ chối mở session ngay khi deadline hết, kể cả worker chưa chạy. Trả về từ Stripe chỉ kích hoạt đọc trạng thái backend. Không xem URL success là bằng chứng thanh toán.
+Đơn bắt đầu `PENDING_PAYMENT` / `UNPAID`. Giữ hàng 35 phút, có thể gia hạn một lần khi mở phiên Stripe đầu tiên; worker `python -m app.expire_inventory --limit 100` chạy mỗi 30 giây trong Compose để release đơn hết hạn. API từ chối mở session ngay khi deadline hết, kể cả worker chưa chạy. Trả về từ Stripe chỉ kích hoạt đọc trạng thái backend. Không xem URL success là bằng chứng thanh toán.
 
 Webhook thành công hợp lệ capture tồn, chuyển `PAID` và xóa giỏ đúng một lần. Event lặp không trừ tồn lần nữa. Tiền đến sau khi hold đóng cần `payment_needs_review`; không capture hay xóa giỏ. Lỗi Stripe cho phép thử lại cùng đơn nếu còn hạn; bấm hủy trên trang Stripe chỉ quay lại, không tự hủy đơn.
 

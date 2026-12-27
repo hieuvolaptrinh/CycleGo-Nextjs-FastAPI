@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRight, Clock3, CreditCard, LockKeyhole, PackageSearch, ShieldCheck } from "lucide-react";
+import { ArrowRight, CreditCard, LockKeyhole, PackageSearch, ShieldCheck } from "lucide-react";
+import { HoldCountdown } from "../hold-countdown";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -91,6 +92,9 @@ export function PayButton({ order, label }: { order: CustomerOrderDetail; label:
       if (!isCurrentSession(token)) return;
       if (cause instanceof ApiRequestError) {
         if (cause.status === 401) return router.replace(login);
+        if (cause.status === 409 && cause.message === "order_hold_too_short") {
+          return setError("Thời gian giữ hàng còn lại không đủ để mở phiên Stripe mới. Kiểm tra đơn hàng trước khi đặt lại.");
+        }
         if (cause.status === 409 && ["order_not_payable", "order_reservation_expired"].includes(cause.message)) {
           return router.replace(receiptPath(code));
         }
@@ -152,12 +156,7 @@ export function CheckoutPayment() {
               </Link>
             </div>
             {cancelled && <p role="status">Bạn đã rời trang thanh toán. Đơn vẫn được giữ và có thể thử lại.</p>}
-            {order.expires_at && <p className="flex items-center gap-2 text-navy-700">
-              <Clock3 className="size-4 shrink-0" aria-hidden="true" />
-              <span>Giữ hàng đến <time dateTime={order.expires_at} className="font-semibold tabular-nums">
-                {new Date(order.expires_at).toLocaleString("vi-VN")}
-              </time></span>
-            </p>}
+            {order.expires_at && <HoldCountdown expiresAt={order.expires_at} />}
             <p className="flex items-start gap-2 rounded-lg bg-navy-50 px-3 py-2 text-caption leading-5 text-navy-700">
               <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               Bạn sẽ được chuyển đến Stripe để thanh toán. Chỉ sử dụng thẻ thử nghiệm.

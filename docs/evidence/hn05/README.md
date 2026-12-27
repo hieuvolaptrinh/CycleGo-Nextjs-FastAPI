@@ -1,5 +1,22 @@
 # HN05 · Chọn màu, size và mua Trail X1
 
+## Kiểm tra lại ngày 26/12/2026
+
+[Ảnh và video HN05 trên Drive](https://drive.google.com/drive/folders/1-5qEEFTaQNwERYvpAMiydazqKoEXrejs) · Edge 159.0.4402.78 · Cảm ứng giả lập 390 × 844 và desktop 1366 × 900. Hậu tố tên tệp chỉ chiều rộng. Bản production từ `e2e0311`, kiểm tra lại với thay đổi HN08 ở `d7a3f17`. Dùng FastAPI và PostgreSQL riêng vì API nhóm trả 0 sản phẩm.
+
+**HN-QA-03 và HN-QA-04 không còn tái hiện trong hai lượt kiểm tra cục bộ.** Từ trang chủ mở Xe đạp → Trail X1, đối chiếu các lựa chọn với API và nút mua.
+
+| Lựa chọn | Kết quả ở cả hai kích thước | Ảnh |
+| --- | --- | --- |
+| M đen | DEMO-X1-M-BLK, 4.500.000 ₫, còn 1, thêm được vào giỏ | HN05-M |
+| L đỏ | DEMO-X1-L-RED, 4.600.000 ₫, tồn 0, nút Hết hàng bị khóa | HN05-L |
+| M đỏ | API chỉ cung cấp hai tổ hợp trên. Không có lựa chọn M đỏ để đặt nhầm | HN05-M, HN05-L |
+| Đổi nhanh | Chọn L → M → L → M. Ảnh, giá, SKU và nút mua kết thúc ở M đen. Giỏ nhận variant_id 1 | HN05-rapid |
+
+Dữ liệu gốc không có ảnh cho từng SKU. Đã gắn riêng `trail.webp` và `gravel.webp` vào hai biến thể trong cơ sở dữ liệu thử để kiểm tra đổi nguồn ảnh và tải thành công. Chưa xác nhận độ chính xác ảnh thương mại trên API nhóm.
+
+## Biên bản lần đầu (giữ để đối chiếu)
+
 [Minh chứng HN05 trên Google Drive](https://drive.google.com/drive/folders/1HTAle1qx-CtB-NyocEXUGaJ0DmnN4T_Y)
 
 **Kết quả nghiệm thu: chờ HH04 sửa giao diện thật.** Hai biến thể hiển thị đúng dữ liệu API khi mở theo ID. Cả mobile và desktop đều thiếu bộ chọn và nút mua trên trang chi tiết của sản phẩm từ database.

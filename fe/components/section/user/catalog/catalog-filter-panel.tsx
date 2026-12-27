@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { StoreButton } from "@/components/storefront/button";
+import { catalogSearchHref } from "@/lib/storefront/catalog-search";
 
 export type CatalogFields = { q: string; type: string; category: string; minPrice: string; maxPrice: string };
 
@@ -22,12 +23,7 @@ export function CatalogFilterPanel({ fields }: { fields: CatalogFields }) {
       onSubmit={(event) => {
         event.preventDefault();
         if (inverted) return;
-        const params = new URLSearchParams();
-        for (const [key, value] of new FormData(event.currentTarget)) {
-          const trimmed = String(value).trim();
-          if (trimmed) params.set(key, trimmed);
-        }
-        router.push(params.size ? `/products?${params}` : "/products");
+        router.push(catalogSearchHref(new FormData(event.currentTarget)));
       }}>
       <h2 className="text-lg font-bold">Bộ lọc</h2>
       <label>Tên sản phẩm

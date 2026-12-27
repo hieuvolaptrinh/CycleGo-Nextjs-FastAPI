@@ -106,7 +106,7 @@ export function SupportPage() {
 
       <div className="mx-auto mt-10 max-w-3xl space-y-8 sm:mt-14">
         {helpTopics.map(({ id, title, answers }) => (
-          <section key={id} id={id} aria-labelledby={`${id}-title`} className="scroll-mt-32">
+          <section key={id} id={id} aria-labelledby={`${id}-title`} className="scroll-mt-44 md:scroll-mt-32 xl:scroll-mt-20">
             <h2 id={`${id}-title`} className="mb-3 text-2xl font-bold tracking-tight">
               {title}
             </h2>

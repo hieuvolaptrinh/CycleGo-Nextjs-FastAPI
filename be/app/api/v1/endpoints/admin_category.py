@@ -24,10 +24,11 @@ Service = Annotated[AdminCategoryService, Depends(Provide[Container.admin_catego
 def list_categories(
     admin: Admin,
     service: Service,
+    q: Annotated[str | None, Query(max_length=100)] = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 12,
 ) -> AdminCategoryPage:
-    return service.list_categories(page, page_size)
+    return service.list_categories(page, page_size, q=q)
 
 
 @router.post("", response_model=AdminCategoryResponse)

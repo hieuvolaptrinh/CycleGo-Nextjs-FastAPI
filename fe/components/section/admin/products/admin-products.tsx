@@ -3,15 +3,17 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Bike, Boxes, ChevronLeft, ChevronRight, EyeOff, Package, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Bike, Boxes, ChevronLeft, ChevronRight, EyeOff, Package, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import { StoreButton, storeButtonVariants } from "@/components/storefront/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { adminApi } from "@/lib/api";
-import { productAction, productListPath } from "@/lib/admin-product";
+import { canRestoreProduct, productAction, productListPath, productStockMetrics } from "@/lib/admin-product";
 import { formatVnd } from "@/lib/format";
 import type { AdminProduct, AdminProductsPage } from "@/lib/types";
 import { AdminHeading } from "../layout/admin-heading";
 import { ProductEditor } from "./product-editor";
+
+const countFormat = new Intl.NumberFormat("vi-VN");
 
 function price(product: AdminProduct) {
   const { min_price_minor: min, max_price_minor: max } = product;
@@ -30,6 +32,7 @@ export function AdminProducts() {
   const [target, setTarget] = useState<AdminProduct | null>(null);
   const [actionError, setActionError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [restoringId, setRestoringId] = useState<number | null>(null);
   const hide = target && productAction(target) === "hide";
 
   useEffect(() => {
@@ -80,6 +83,26 @@ export function AdminProducts() {
     }
   }
 
+  async function restoreProduct(product: AdminProduct) {
+    if (restoringId !== null) return;
+    setRestoringId(product.id);
+    setError("");
+    setNotice("");
+    try {
+      const updated = await adminApi.patch<AdminProduct>("products/" + product.id, { is_active: true });
+      setData(previous => !previous ? previous : {
+        ...previous,
+        items: previous.items.map(item => item.id === product.id ? { ...item, ...updated, is_active: true } : item),
+      });
+      setNotice("Đã mở bán lại " + product.name + ".");
+      setRequest(previous => ({ ...previous }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Không thể mở bán lại sản phẩm.");
+    } finally {
+      setRestoringId(null);
+    }
+  }
+
   const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
   return (
     <>
@@ -116,8 +139,11 @@ export function AdminProducts() {
               <thead className="sticky top-0 z-10 border-y border-border bg-bg-subtle text-caption text-fg-muted">
                 <tr>
                   <th scope="col" className="px-4 py-2">Sản phẩm</th>
-                  <th scope="col" className="hidden px-4 py-2 lg:table-cell">Danh mục</th>
+                  <th scope="col" className="hidden px-4 py-2 xl:table-cell">Danh mục</th>
                   <th scope="col" className="hidden px-4 py-2 text-right sm:table-cell">Giá bán</th>
+                  <th scope="col" className="hidden px-3 py-2 text-right md:table-cell whitespace-nowrap">Biến thể</th>
+                  <th scope="col" className="hidden px-3 py-2 text-right lg:table-cell whitespace-nowrap">Tồn kho</th>
+                  <th scope="col" className="hidden px-3 py-2 text-right md:table-cell whitespace-nowrap">Còn bán</th>
                   <th scope="col" className="hidden px-4 py-2 sm:table-cell">Trạng thái</th>
                   <th scope="col" className="px-3 py-2 text-right">Thao tác</th>
                 </tr>
@@ -125,23 +151,50 @@ export function AdminProducts() {
               <tbody className="divide-y divide-border">
                 {data.items.map(product => {
                   const action = productAction(product);
+                  const canRestore = canRestoreProduct(product);
+                  const stock = productStockMetrics(product);
                   const Icon = product.product_type === "bicycle" ? Bike : Package;
                   const label = action === "hide" ? "Ẩn bán " : "Xóa ";
+                  const availableTone =
+                    stock.available === 0
+                      ? "text-danger-600 font-medium"
+                      : stock.available <= 2
+                        ? "text-warning-600 font-medium"
+                        : "text-fg";
                   return <tr key={product.id} className="h-11 hover:bg-bg-subtle">
-                    <th scope="row" className="px-4 text-left font-medium"><div className="flex items-center gap-3">
+                    <th scope="row" className="px-4 py-2 text-left font-medium"><div className="flex items-center gap-3">
                       <span className="relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-md bg-navy-50 text-navy-700">
                         <Icon aria-hidden className="size-4" />
                         {product.image_urls[0] && !product.image_urls[0].startsWith("//") && <Image key={product.image_urls[0]} unoptimized fill alt="" src={product.image_urls[0]} className="object-cover" onError={event => { event.currentTarget.hidden = true; }} />}
                       </span>
                       <div className="max-w-64 wrap-anywhere">{product.name}<div className="text-caption font-normal text-fg-muted">{product.brand?.name || (product.product_type === "bicycle" ? "Xe đạp" : "Phụ kiện")}</div>
-                        <div className="text-caption font-normal text-fg-muted lg:hidden">{product.category.name}</div>
+                        <div className="text-caption font-normal text-fg-muted xl:hidden">{product.category.name}</div>
                         <div className="text-caption tabular-nums sm:hidden">{price(product)} · {product.is_active ? "Đang bán" : "Đã ẩn"}</div>
+                        <div className="text-caption font-normal text-fg-muted tabular-nums md:hidden">
+                          {countFormat.format(stock.variants)} biến thể · Tồn {countFormat.format(stock.onHand)} · Còn bán {countFormat.format(stock.available)}
+                        </div>
                       </div>
                     </div></th>
-                    <td className="hidden px-4 lg:table-cell">{product.category.name}</td>
+                    <td className="hidden px-4 xl:table-cell">{product.category.name}</td>
                     <td className="hidden px-4 text-right font-medium tabular-nums sm:table-cell">{price(product)}</td>
+                    <td className="hidden px-3 text-right tabular-nums text-fg-muted md:table-cell">{countFormat.format(stock.variants)}</td>
+                    <td className="hidden px-3 text-right tabular-nums text-fg-muted lg:table-cell">{countFormat.format(stock.onHand)}</td>
+                    <td className={"hidden px-3 text-right tabular-nums md:table-cell " + availableTone}>{countFormat.format(stock.available)}</td>
                     <td className="hidden px-4 sm:table-cell"><span className={"inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-caption " + (product.is_active ? "bg-success-50 text-success-600" : "bg-bg-subtle text-fg-muted")}><span className="size-1.5 rounded-full bg-current" />{product.is_active ? "Đang bán" : "Đã ẩn"}</span></td>
-                    <td className="px-2"><div className="flex justify-end">
+                    <td className="px-2"><div className="flex items-center justify-end gap-1">
+                      {canRestore && (
+                        <StoreButton
+                          variant="secondary"
+                          size="sm"
+                          loading={restoringId === product.id}
+                          disabled={restoringId !== null && restoringId !== product.id}
+                          aria-label={"Bán lại " + product.name}
+                          onClick={() => void restoreProduct(product)}
+                        >
+                          <RotateCcw aria-hidden className="size-3.5" />
+                          Bán lại
+                        </StoreButton>
+                      )}
                       <Link href={`/admin/inventory?product_id=${product.id}`} className={storeButtonVariants({ variant: "ghost", className: "size-11 px-0" })} aria-label={"Biến thể và tồn kho " + product.name} title="Biến thể & tồn kho"><Boxes aria-hidden /></Link>
                       <StoreButton variant="ghost" className="size-11 px-0" aria-label={"Sửa " + product.name} title="Sửa" onClick={() => setEditor(product)}><Pencil aria-hidden /></StoreButton>
                       {action && <StoreButton variant="ghost" className="size-11 px-0 text-danger-600" aria-label={label + product.name} title={label.trim()} onClick={() => { setActionError(""); setTarget(product); }}>{action === "hide" ? <EyeOff aria-hidden /> : <Trash2 aria-hidden />}</StoreButton>}

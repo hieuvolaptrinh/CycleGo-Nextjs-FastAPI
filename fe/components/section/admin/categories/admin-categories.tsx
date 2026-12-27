@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   AlertCircle,
   ArrowLeft,
@@ -41,7 +41,6 @@ import {
   buildCategoryCreatePayload,
   buildCategoryUpdatePayload,
   extractCategoryApiError,
-  filterAdminCategories,
   formatProductCount,
   getCategoryDeleteState,
   slugifyCategoryName,
@@ -59,7 +58,6 @@ import {
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 12;
-const SEARCH_FETCH_LIMIT = 100;
 
 type EditorMode =
   | { kind: "create" }
@@ -74,6 +72,7 @@ type LoadState =
 export function AdminCategories() {
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
   const [reloadTick, setReloadTick] = useState(0);
   const [loadState, setLoadState] = useState<LoadState>({ status: "loading" });
 
@@ -88,23 +87,32 @@ export function AdminCategories() {
   const [deleteApiError, setDeleteApiError] = useState("");
   const [deleting, setDeleting] = useState(false);
 
-  const isSearching = query.trim().length > 0;
-  const activePage = isSearching ? 1 : page;
-  const activePageSize = isSearching ? SEARCH_FETCH_LIMIT : PAGE_SIZE;
+  const isSearching = submittedQuery.length > 0;
 
   const refresh = useCallback(() => {
     setReloadTick((value) => value + 1);
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
+    const trimmed = query.trim();
+    if (trimmed === submittedQuery) return;
+    const delay = trimmed === "" ? 0 : 250;
+    const timer = window.setTimeout(() => {
+      setPage(1);
+      setSubmittedQuery(trimmed);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [query, submittedQuery]);
+
+  useEffect(() => {
+    const controller = new AbortController();
 
     async function load() {
       setLoadState({ status: "loading" });
       try {
-        const result = await listAdminCategories(activePage, activePageSize);
-        if (cancelled) return;
-        if (!isSearching && result.items.length === 0 && result.total > 0 && activePage > 1) {
+        const result = await listAdminCategories(page, PAGE_SIZE, submittedQuery, controller.signal);
+        if (controller.signal.aborted) return;
+        if (result.items.length === 0 && result.total > 0 && page > 1) {
           const lastPage = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
           setPage(lastPage);
           return;
@@ -117,7 +125,7 @@ export function AdminCategories() {
           pageSize: result.page_size,
         });
       } catch (error) {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         const { message } = extractCategoryApiError(error);
         setLoadState({ status: "error", message });
       }
@@ -125,19 +133,29 @@ export function AdminCategories() {
 
     void load();
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [activePage, activePageSize, isSearching, reloadTick]);
+  }, [page, submittedQuery, reloadTick]);
 
-  const visibleItems = useMemo(() => {
-    if (loadState.status !== "ready") return [];
-    return filterAdminCategories(loadState.items, query);
-  }, [loadState, query]);
+  const visibleItems = loadState.status === "ready" ? loadState.items : [];
 
   const totalPages =
-    loadState.status === "ready" && !isSearching
+    loadState.status === "ready"
       ? Math.max(1, Math.ceil(loadState.total / loadState.pageSize))
       : 1;
+
+  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = query.trim();
+    setPage(1);
+    setSubmittedQuery(trimmed);
+  }
+
+  function clearSearch() {
+    setQuery("");
+    setPage(1);
+    setSubmittedQuery("");
+  }
 
   function openCreateDialog() {
     setEditor({ kind: "create" });
@@ -299,38 +317,48 @@ export function AdminCategories() {
         className="min-w-0 overflow-hidden rounded-lg border border-navy-100 bg-bg"
       >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
-          <div className="relative w-full sm:max-w-sm">
-            <label htmlFor="admin-category-search" className="sr-only">
-              Tìm kiếm danh mục theo tên hoặc slug
-            </label>
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
-            />
-            <input
-              id="admin-category-search"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Tìm theo tên hoặc slug…"
-              className={cn(storeInputClasses, "pl-9 pr-10")}
-            />
-            {query ? (
-              <button
-                type="button"
-                aria-label="Xóa từ khóa tìm kiếm"
-                onClick={() => setQuery("")}
-                className="absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-sm text-fg-muted hover:bg-bg-subtle hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
-              >
-                <X aria-hidden="true" className="size-4" />
-              </button>
-            ) : null}
-          </div>
+          <form
+            role="search"
+            onSubmit={handleSearchSubmit}
+            className="flex w-full items-center gap-2 sm:max-w-md"
+          >
+            <div className="relative min-w-0 flex-1">
+              <label htmlFor="admin-category-search" className="sr-only">
+                Tìm kiếm danh mục theo tên hoặc slug
+              </label>
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
+              />
+              <input
+                id="admin-category-search"
+                type="search"
+                maxLength={100}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Tìm theo tên hoặc slug…"
+                className={cn(storeInputClasses, "pl-9 pr-10")}
+              />
+              {query ? (
+                <button
+                  type="button"
+                  aria-label="Xóa từ khóa tìm kiếm"
+                  onClick={clearSearch}
+                  className="absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-sm text-fg-muted hover:bg-bg-subtle hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                >
+                  <X aria-hidden="true" className="size-4" />
+                </button>
+              ) : null}
+            </div>
+            <StoreButton type="submit" variant="secondary" size="md">
+              Tìm
+            </StoreButton>
+          </form>
 
           {loadState.status === "ready" ? (
             <p className="text-body-sm text-fg-muted tabular-nums">
               {isSearching
-                ? `${formatProductCount(visibleItems.length)} kết quả phù hợp`
+                ? `${formatProductCount(loadState.total)} kết quả phù hợp`
                 : `Tổng ${formatProductCount(loadState.total)} danh mục`}
             </p>
           ) : null}
@@ -370,7 +398,7 @@ export function AdminCategories() {
           </div>
         ) : null}
 
-        {loadState.status === "ready" && loadState.total === 0 ? (
+        {loadState.status === "ready" && !isSearching && loadState.total === 0 ? (
           <div className="p-4 sm:p-6">
             <EmptyState
               icon={<FolderTree aria-hidden="true" className="size-8 text-fg-muted" />}
@@ -385,13 +413,13 @@ export function AdminCategories() {
           </div>
         ) : null}
 
-        {loadState.status === "ready" && loadState.total > 0 && visibleItems.length === 0 ? (
+        {loadState.status === "ready" && isSearching && visibleItems.length === 0 ? (
           <div className="p-4 sm:p-6">
             <EmptyState
               title="Không tìm thấy danh mục phù hợp"
-              description={`Không có danh mục nào khớp với từ khóa "${query.trim()}".`}
+              description={`Không có danh mục nào khớp với từ khóa "${submittedQuery}".`}
             >
-              <StoreButton variant="secondary" size="md" onClick={() => setQuery("")}>
+              <StoreButton variant="secondary" size="md" onClick={clearSearch}>
                 Xóa bộ lọc
               </StoreButton>
             </EmptyState>
@@ -491,7 +519,7 @@ export function AdminCategories() {
               </table>
             </div>
 
-            {!isSearching && totalPages > 1 ? (
+            {totalPages > 1 ? (
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
                 <p className="text-body-sm text-fg-muted tabular-nums">
                   Trang {loadState.page} / {totalPages}

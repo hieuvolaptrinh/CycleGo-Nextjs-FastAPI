@@ -1,14 +1,20 @@
 import { adminApi } from "../api";
-import type {
-  AdminCategory,
-  AdminCategoryCreatePayload,
-  AdminCategoryDeleteResponse,
-  AdminCategoryPage,
-  AdminCategoryUpdatePayload,
+import {
+  categoryListPath,
+  type AdminCategory,
+  type AdminCategoryCreatePayload,
+  type AdminCategoryDeleteResponse,
+  type AdminCategoryPage,
+  type AdminCategoryUpdatePayload,
 } from "../admin-category";
 
-export function listAdminCategories(page = 1, pageSize = 12): Promise<AdminCategoryPage> {
-  return adminApi.get<AdminCategoryPage>(`categories?page=${page}&page_size=${pageSize}`);
+export function listAdminCategories(
+  page = 1,
+  pageSize = 12,
+  query = "",
+  signal?: AbortSignal,
+): Promise<AdminCategoryPage> {
+  return adminApi.get<AdminCategoryPage>(categoryListPath(query, page, pageSize), { signal });
 }
 
 export function createAdminCategory(payload: AdminCategoryCreatePayload): Promise<AdminCategory> {

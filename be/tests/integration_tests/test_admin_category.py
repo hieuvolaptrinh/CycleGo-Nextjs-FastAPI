@@ -121,11 +121,44 @@ def test_pagination_validation_and_missing_category(client, users):
     create(client, users, "A", "a")
     page = client.get(URL+"?page=2&page_size=1", headers=users["admin"]).json()["data"]
     assert page["total"] == 2 and page["items"][0]["name"] == "B"
-    for query in ("?page=0", "?page_size=101"):
+    for query in ("?page=0", "?page_size=101", f"?q={'a' * 101}"):
         assert client.get(URL+query, headers=users["admin"]).status_code == 422
     assert client.patch(URL+"/99999", headers=users["admin"], json={"name": "X"}).status_code == 404
     assert client.delete(URL+"/99999", headers=users["admin"]).status_code == 404
     assert client.post(URL, headers=users["admin"], json={"name": " ", "slug": "a"}).status_code == 422
+
+
+def test_search_filters_by_name_or_slug_across_pages_and_escapes_wildcards(client, users):
+    create(client, users, "Alpha Bike", "alpha-bike")
+    create(client, users, "Beta Gear", "beta-gear")
+    page_two_item = create(client, users, "Zeta Helmet 100%", "zeta-helmet")
+
+    first_page = client.get(f"{URL}?page=1&page_size=2", headers=users["admin"]).json()["data"]
+    assert first_page["total"] == 3
+    assert all(item["id"] != page_two_item["id"] for item in first_page["items"])
+
+    by_name = client.get(
+        URL, headers=users["admin"], params={"q": "  ZETA  ", "page": 1, "page_size": 2},
+    ).json()["data"]
+    assert by_name["total"] == 1
+    assert [item["id"] for item in by_name["items"]] == [page_two_item["id"]]
+
+    by_slug = client.get(
+        URL, headers=users["admin"], params={"q": "BETA-GEAR"},
+    ).json()["data"]
+    assert by_slug["total"] == 1
+    assert by_slug["items"][0]["slug"] == "beta-gear"
+
+    literal_percent = client.get(
+        URL, headers=users["admin"], params={"q": "100%"},
+    ).json()["data"]
+    assert literal_percent["total"] == 1
+    assert literal_percent["items"][0]["id"] == page_two_item["id"]
+
+    blank_query = client.get(
+        URL, headers=users["admin"], params={"q": "   "},
+    ).json()["data"]
+    assert blank_query["total"] == 3
 
 
 def test_concurrent_duplicate_names_create_exactly_one_row(client, users):

@@ -3,12 +3,24 @@ import test from "node:test";
 import {
   buildCategoryCreatePayload,
   buildCategoryUpdatePayload,
+  categoryListPath,
   extractCategoryApiError,
   filterAdminCategories,
   getCategoryDeleteState,
   slugifyCategoryName,
   validateCategoryDraft,
 } from "./admin-category.ts";
+
+test("categoryListPath builds server search query params cleanly", () => {
+  assert.equal(categoryListPath("", 1, 12), "categories?page=1&page_size=12");
+  assert.equal(categoryListPath("   ", 2, 12), "categories?page=2&page_size=12");
+  const params = new URLSearchParams(categoryListPath("  Xe & phụ kiện ", 2, 12).split("?")[1]);
+  assert.deepEqual(Object.fromEntries(params), {
+    page: "2",
+    page_size: "12",
+    q: "Xe & phụ kiện",
+  });
+});
 
 test("slugifyCategoryName normalizes Vietnamese names into valid ASCII slugs", () => {
   assert.equal(slugifyCategoryName("  Xe địa hình  "), "xe-dia-hinh");

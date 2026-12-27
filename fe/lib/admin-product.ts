@@ -11,6 +11,20 @@ export function productAction(product: Pick<AdminProduct, "has_orders" | "is_act
   return product.is_active ? "hide" : null;
 }
 
+export function canRestoreProduct(product: Pick<AdminProduct, "is_active">) {
+  return !product.is_active;
+}
+
+export function productStockMetrics(
+  product: Pick<AdminProduct, "variant_count" | "total_on_hand" | "total_available">,
+) {
+  return {
+    variants: Math.max(0, product.variant_count ?? 0),
+    onHand: Math.max(0, product.total_on_hand ?? 0),
+    available: Math.max(0, product.total_available ?? 0),
+  };
+}
+
 export function productDraft(p: AdminProduct | null) {
   return {
     name: p?.name ?? "", slug: p?.slug ?? "", product_type: p?.product_type ?? "bicycle",

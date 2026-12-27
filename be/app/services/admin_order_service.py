@@ -18,6 +18,7 @@ from app.schema.admin_order_schema import (
     AdminOrderSummaryResponse,
 )
 from app.schema.order_schema import OrderSnapshotItemResponse
+from app.services.order_service import order_delivery_info
 
 
 class AdminOrderService:
@@ -74,6 +75,7 @@ class AdminOrderService:
             summary = self._to_summary(order, user, len(items), payment_status)
             return AdminOrderDetailResponse(
                 **summary.model_dump(),
+                **order_delivery_info(session, order),
                 recipient_phone=order.recipient_phone,
                 shipping_address_text=order.shipping_address_text,
                 subtotal_minor=order.subtotal_minor,

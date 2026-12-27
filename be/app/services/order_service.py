@@ -470,6 +470,26 @@ class OrderStatusService:
                 )
 
 
+def order_delivery_info(session: Session, order: Order) -> dict:
+    """Read the same delivery, reservation and review fields for both detail views."""
+    order_id = OrderSnapshotService._order_id(order)
+    inventory = InventoryRepository(session)
+    holds = inventory.reservations(order_id)
+    status = holds[0].status if holds else None
+    expires_at = min((hold.expires_at for hold in holds), default=None)
+    if status == "held" and expires_at is not None and expires_at <= inventory.database_time():
+        status = "expired"
+    return {
+        "delivery_method": order.delivery_method,
+        "reservation_status": status,
+        "expires_at": expires_at,
+        "payment_needs_review": (
+            order.payment_status not in ("PAID", "REFUNDED")
+            and OrderRepository.payment_needs_review(session, order_id)
+        ),
+    }
+
+
 class OrderReadService:
     """Return immutable order snapshots while keeping every customer scoped to their own orders."""
 
@@ -509,12 +529,7 @@ class OrderReadService:
                 order_id
             )
             summary = self._summary(order, len(items), payment_status)
-            inventory = InventoryRepository(session)
-            holds = inventory.reservations(order_id)
-            reservation_status = holds[0].status if holds else None
-            expires_at = min((hold.expires_at for hold in holds), default=None)
-            if reservation_status == "held" and expires_at <= inventory.database_time():
-                reservation_status = "expired"
+            delivery = order_delivery_info(session, order)
             email = self.repository.confirmation(session, order_id) if order.payment_status == "PAID" else None
             return CustomerOrderDetailResponse(
                 **summary.model_dump(),
@@ -522,19 +537,13 @@ class OrderReadService:
                 email_sent_at=email.sent_at if email else None,
                 can_resend_email=bool(email and email.status == "FAILED" and email.recipient_email),
                 discounts=OrderSnapshotService.discount_info(self.repository.order_discounts(session, order_id)),
-                reservation_status=reservation_status,
-                expires_at=expires_at,
-                payment_needs_review=(
-                    order.payment_status not in ("PAID", "REFUNDED")
-                    and self.repository.payment_needs_review(session, order_id)
-                ),
+                **delivery,
                 recipient_name=order.recipient_name,
                 recipient_phone=order.recipient_phone,
                 shipping_address_text=order.shipping_address_text,
                 subtotal_minor=order.subtotal_minor,
                 discount_minor=order.discount_minor,
                 shipping_fee_minor=order.shipping_fee_minor,
-                delivery_method=order.delivery_method,
                 items=[
                     OrderSnapshotItemResponse(
                         variant_id=item.variant_id,

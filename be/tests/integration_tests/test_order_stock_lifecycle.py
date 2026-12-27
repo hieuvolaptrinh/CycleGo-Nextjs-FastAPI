@@ -15,6 +15,7 @@ from app.model.order import Order
 from app.model.payment import Payment
 from app.model.payment_event import PaymentEvent
 from app.services.inventory_service import InventoryService, ReservationConflict
+from tests.integration_tests.test_admin_order import _register
 from tests.integration_tests.test_checkout_order_api import checkout, register, seed_checkout
 from tests.integration_tests.test_payment_webhook import SECRET, send
 
@@ -30,6 +31,33 @@ def pending_order(client, mail_outbox, monkeypatch):
 
 def order_path(seed):
     return f"/api/v1/orders/{seed['order']['order_code']}"
+
+
+@pytest.fixture
+def admin(client, mail_outbox):
+    return _register(client, "orders-admin@example.com", mail_outbox, role="admin", full_name="Quan Tri")
+
+
+def admin_path(seed):
+    return f"/api/v1/admin/orders/{seed['order']['order_code']}"
+
+
+def test_admin_detail_reports_delivery_and_hold(client, pending_order, admin):
+    path = admin_path(pending_order)
+    detail = client.get(path, headers=admin["headers"]).json()["data"]
+    assert detail["delivery_method"] == "standard"
+    assert detail["reservation_status"] == "held"
+    assert detail["expires_at"] == pending_order["order"]["expires_at"]
+    assert detail["payment_needs_review"] is False
+    with db.session() as session, session.begin():
+        order = session.get(Order, pending_order["order"]["id"])
+        order.delivery_method = "express"
+        session.scalar(select(InventoryReservation)).expires_at = datetime.now(timezone.utc) - timedelta(seconds=5)
+    detail = client.get(path, headers=admin["headers"]).json()["data"]
+    assert detail["delivery_method"] == "express"
+    assert detail["reservation_status"] == "expired"
+    customer = client.get(order_path(pending_order), headers=pending_order["headers"]).json()["data"]
+    assert detail["expires_at"] == customer["expires_at"]
 
 
 def test_delayed_and_duplicate_webhook_syncs_history_detail_and_stock(client, pending_order, monkeypatch):
@@ -144,7 +172,7 @@ def test_expiry_command_and_detail_report_expired_hold(client, pending_order):
     assert client.post(path + "/cancel", headers=pending_order["headers"]).status_code == 200
 
 
-def test_detail_reports_payment_review_until_paid(client, pending_order):
+def test_detail_reports_payment_review_until_paid(client, pending_order, admin):
     with db.session() as session:
         payment = Payment(
             order_id=pending_order["order"]["id"], method="stripe", status="PENDING",
@@ -159,8 +187,10 @@ def test_detail_reports_payment_review_until_paid(client, pending_order):
         session.commit()
     path = order_path(pending_order)
     assert client.get(path, headers=pending_order["headers"]).json()["data"]["payment_needs_review"] is True
+    assert client.get(admin_path(pending_order), headers=admin["headers"]).json()["data"]["payment_needs_review"] is True
     with db.session() as session:
         order = session.get(Order, pending_order["order"]["id"])
         order.payment_status = "PAID"
         session.commit()
     assert client.get(path, headers=pending_order["headers"]).json()["data"]["payment_needs_review"] is False
+    assert client.get(admin_path(pending_order), headers=admin["headers"]).json()["data"]["payment_needs_review"] is False

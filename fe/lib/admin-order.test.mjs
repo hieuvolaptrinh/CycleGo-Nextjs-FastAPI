@@ -8,6 +8,7 @@ import {
   orderEmptyMessage,
   orderStatusMeta,
   paymentStatusMeta,
+  reservationLabel,
   totalOrderPages,
 } from "./admin-order.ts";
 
@@ -101,4 +102,12 @@ test("fulfilmentStepIndex and paymentStatusMeta map lifecycle states accurately"
   assert.equal(paymentStatusMeta("PAID").label, "Đã thanh toán");
   assert.equal(paymentStatusMeta(null).label, "Chưa thanh toán");
   assert.equal(paymentStatusMeta("REFUNDED").label, "Đã hoàn tiền");
+});
+
+test("reservation labels distinguish held, settled and expired stock", () => {
+  assert.equal(reservationLabel("held"), "Đang giữ");
+  assert.equal(reservationLabel("captured"), "Đã trừ kho");
+  assert.equal(reservationLabel("released"), "Đã trả tồn");
+  assert.equal(reservationLabel("expired"), "Đã hết hạn");
+  assert.equal(reservationLabel(null), "Chưa giữ hàng");
 });

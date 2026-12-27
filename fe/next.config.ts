@@ -7,6 +7,15 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  // Older Stripe sessions return to /?payment=success or /?payment=cancel.
+  async redirects() {
+    return [{
+      source: "/",
+      has: [{ type: "query", key: "payment", value: "(success|cancel)" }],
+      destination: "/checkout/result",
+      permanent: false,
+    }];
+  },
   turbopack: {
     rules: {
       "*.css": {

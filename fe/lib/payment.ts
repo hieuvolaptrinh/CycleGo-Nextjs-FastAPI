@@ -1,0 +1,37 @@
+import type { CustomerOrderDetail } from "./api/orders";
+
+export const paymentPath = (code: string) => `/checkout/payment?code=${encodeURIComponent(code)}`;
+export const receiptPath = (code: string) => `/checkout/result/${encodeURIComponent(code)}`;
+export const stripeReturnKey = "cyclego.stripe.return";
+
+export function isOrderCode(code: string | null): code is string {
+  return !!code && /^CG-[0-9]{8}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(code);
+}
+
+export function stripeDestination(value: string) {
+  const url = new URL(value);
+  if (url.origin !== "https://checkout.stripe.com" || url.username || url.password) {
+    throw new Error("Invalid Stripe Checkout destination");
+  }
+  return url.href;
+}
+
+type PaymentOrder = Pick<CustomerOrderDetail,
+  "status" | "payment_status" | "reservation_status" | "expires_at" | "payment_needs_review">;
+
+export function paymentState(order: PaymentOrder, now: number) {
+  const payment = order.payment_status;
+  if (payment === "REFUNDED") return "refunded";
+  if (order.payment_needs_review) return "review";
+  if (payment === "PAID" || ["PAID", "PROCESSING", "SHIPPING", "COMPLETED"].includes(order.status)) return "paid";
+  if (order.status === "CANCELLED") return "cancelled";
+  if (order.status !== "PENDING_PAYMENT" || order.reservation_status === "captured") return "review";
+  if (order.reservation_status !== "held" || !order.expires_at || !(Date.parse(order.expires_at) > now)) return "expired";
+  if (payment === "FAILED" || payment === "EXPIRED") return "failed";
+  if (payment === "PENDING") return "pending";
+  return payment === null || payment === "UNPAID" ? "unpaid" : "review";
+}
+
+export function canPay(state: ReturnType<typeof paymentState>) {
+  return state === "unpaid" || state === "pending" || state === "failed";
+}

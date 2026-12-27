@@ -1,4 +1,11 @@
 import { apiRequest } from "./client"
+import type { StripeCheckoutSession } from "../types"
+
+export function createStripeSession(accessToken: string, orderCode: string) {
+  return apiRequest<StripeCheckoutSession>("/payments/stripe/checkout-session", {
+    method: "POST", body: JSON.stringify({ order_code: orderCode }), signal: AbortSignal.timeout(30_000),
+  }, accessToken)
+}
 
 export type DeliveryMethod = "standard" | "express"
 export type ShippingQuote = {
@@ -120,10 +127,10 @@ export function createCheckoutOrder(
   )
 }
 
-export function getOrder(accessToken: string, orderCode: string) {
+export function getOrder(accessToken: string, orderCode: string, signal?: AbortSignal) {
   return apiRequest<CustomerOrderDetail>(
     `/orders/${encodeURIComponent(orderCode)}`,
-    {},
+    { signal },
     accessToken,
   )
 }

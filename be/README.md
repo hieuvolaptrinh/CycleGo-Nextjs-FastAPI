@@ -72,6 +72,8 @@ PostgreSQL local dùng cổng mặc định `15432`. Nếu cổng API `8888` đ�
 
 ## MH03 · Webhook Stripe test
 
+Xem [hướng dẫn kiểm thử MH03 trên Windows và bàn giao deploy](README-MH03.md).
+
 1. Cấu hình [Checkout MH02](README-MH02.md) và đặt `STRIPE_WEBHOOK_SECRET` trong
    `be/.env` theo đúng endpoint test. Khởi động lại backend. Không ghi khóa vào Git.
 2. Chuyển tiếp `checkout.session.completed` và `payment_intent.succeeded` đến

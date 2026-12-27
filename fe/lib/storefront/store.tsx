@@ -70,12 +70,11 @@ type ShopState = {
   profile: Profile | null;
   addresses: Address[];
   orders: Order[];
-  pendingOrderCode: string | null;
   cart: Record<string, number>;
 };
 
 const storageKey = "cyclego.shop.v1";
-const defaultState: ShopState = { accountStatus: "idle", accountError: "", userId: null, profile: null, addresses: [], orders: [], pendingOrderCode: null, cart: {} };
+const defaultState: ShopState = { accountStatus: "idle", accountError: "", userId: null, profile: null, addresses: [], orders: [], cart: {} };
 const subscriptions = new Set<() => void>();
 let browserState: ShopState | undefined;
 
@@ -86,7 +85,7 @@ function getStoreSnapshot(): ShopState {
       const saved = window.localStorage.getItem(storageKey);
       const persisted = saved ? JSON.parse(saved) : {};
       browserState = { ...defaultState, cart: persisted.cart ?? {}, orders: persisted.orders ?? [],
-        pendingOrderCode: persisted.pendingOrderCode ?? null, userId: persisted.userId ?? null };
+        userId: persisted.userId ?? null };
     } catch {
       browserState = defaultState;
     }
@@ -101,8 +100,7 @@ function onStorage(event: StorageEvent) {
   browserState = undefined;
   const persisted = getStoreSnapshot();
   browserState = { ...previous, cart: persisted.cart,
-    orders: persisted.userId === previous.userId ? persisted.orders : [],
-    pendingOrderCode: persisted.userId === previous.userId ? persisted.pendingOrderCode : null };
+    orders: persisted.userId === previous.userId ? persisted.orders : [] };
   subscriptions.forEach((listener) => listener());
 }
 
@@ -114,7 +112,7 @@ function subscribe(listener: () => void) {
     window.addEventListener("focus", refreshAccountOnFocus);
     unsubscribeAuth = subscribeToAuthChanges(() => {
       if (accountSessionId && accountSessionId !== getSessionId()) {
-        update((state) => ({ ...state, profile: null, addresses: [], orders: [], pendingOrderCode: null, userId: null }));
+        update((state) => ({ ...state, profile: null, addresses: [], orders: [], userId: null }));
       }
       void refreshAccount();
     });
@@ -139,7 +137,7 @@ function update(updater: (state: ShopState) => ShopState) {
   if (previous === next) return;
   browserState = next;
   try {
-    window.localStorage.setItem(storageKey, JSON.stringify({ cart: next.cart, orders: next.orders, pendingOrderCode: next.pendingOrderCode, userId: next.userId }));
+    window.localStorage.setItem(storageKey, JSON.stringify({ cart: next.cart, orders: next.orders, userId: next.userId }));
   } catch {
     // The demo continues in memory when browser storage is unavailable.
   }
@@ -209,7 +207,7 @@ export async function refreshAccount(background = false) {
   accountSessionId = sid;
   update((state) => ({ ...state, accountStatus: token ? (background && !changed && state.profile ? "ready" : "loading") : "ready", accountError: "",
     ...(background && !changed ? {} : { profile: null, addresses: [] }),
-    ...(!token || changed ? { orders: [], pendingOrderCode: null, userId: null } : {}),
+    ...(!token || changed ? { orders: [], userId: null } : {}),
   }));
   if (!token) return;
   try {
@@ -218,7 +216,6 @@ export async function refreshAccount(background = false) {
     update((state) => ({ ...state, accountStatus: "ready", accountError: "", userId: user.id,
       profile: accountProfile(user),
       addresses, orders: state.userId === user.id ? state.orders : [],
-      pendingOrderCode: state.userId === user.id ? state.pendingOrderCode : null,
     }));
   } catch (error) {
     if (version !== accountVersion || !isCurrentSession(token)) return;
@@ -232,7 +229,7 @@ export async function refreshAccount(background = false) {
 
 export function clearSession() {
   ++accountVersion;
-  update((state) => ({ ...state, profile: null, addresses: [], orders: [], pendingOrderCode: null,
+  update((state) => ({ ...state, profile: null, addresses: [], orders: [],
     userId: null, accountStatus: "ready", accountError: "" }));
   clearAccessToken();
 }
@@ -324,85 +321,6 @@ async function removeAddress(id: string) {
   await refreshAddresses(token);
 }
 
-function createOrder(address: Address, delivery: Delivery): string | null {
-  const state = getStoreSnapshot();
-  const lines = getCartLines(state.cart);
-  if (!state.profile || !lines.length || !address.name.trim() || !address.phone.trim() || !address.line1.trim() || !address.city.trim()) return null;
-  const orderLines = lines.map(({ product, variant, quantity }) => ({
-    variantId: variant.id,
-    slug: product.slug,
-    name: product.name,
-    image: variant.image ?? product.image,
-    size: variant.size,
-    color: variant.color,
-    unitPrice: variant.price,
-    quantity,
-  }));
-  const pending = state.orders.find((order) => order.code === state.pendingOrderCode);
-  if (pending && !pending.paid && pending.delivery === delivery &&
-    pending.address.name === address.name && pending.address.phone === address.phone &&
-    pending.address.line1 === address.line1 && pending.address.city === address.city &&
-    pending.address.postalCode === address.postalCode &&
-    pending.lines.length === orderLines.length && pending.lines.every((line) =>
-      orderLines.some((next) => next.variantId === line.variantId && next.quantity === line.quantity))) {
-    return pending.code;
-  }
-  const code = "CG-" + crypto.randomUUID().slice(0, 8).toUpperCase();
-  const order: Order = {
-    code,
-    date: new Date().toISOString(),
-    lines: orderLines,
-    total: getTotals(lines, delivery),
-    address: { ...address },
-    delivery,
-    status: "pending",
-    paid: false,
-  };
-  update((previous) => ({ ...previous, orders: [order, ...previous.orders], pendingOrderCode: code }));
-  return code;
-}
-
-function payOrder(code: string, success: boolean): boolean {
-  const state = getStoreSnapshot();
-  const order = state.orders.find((entry) => entry.code === code);
-  if (!order || !state.profile) return false;
-  if (order.paid) return success;
-  update((previous) => {
-    const status = success ? "confirmed" : "failed";
-    const orders = previous.orders.map((entry): Order => entry.code === code ? { ...entry, status, paid: success } : entry);
-    const cart = { ...previous.cart };
-    if (success) {
-      for (const line of order.lines) {
-        const remaining = (cart[line.variantId] ?? 0) - line.quantity;
-        if (remaining > 0) cart[line.variantId] = remaining;
-        else delete cart[line.variantId];
-      }
-    }
-    const pendingOrderCode = success && previous.pendingOrderCode === code ? null : previous.pendingOrderCode;
-    return { ...previous, cart, orders, pendingOrderCode };
-  });
-  return true;
-}
-
-function selectPendingOrder(code: string): boolean {
-  const state = getStoreSnapshot();
-  if (!state.profile || !state.orders.some((order) => order.code === code && !order.paid)) return false;
-  update((previous) => ({ ...previous, pendingOrderCode: code }));
-  return true;
-}
-
-function advanceOrder(code: string) {
-  update((state) => ({
-    ...state,
-    orders: state.orders.map((order): Order => {
-      if (order.code !== code || !order.paid) return order;
-      if (order.status === "confirmed") return { ...order, status: "shipped" };
-      if (order.status === "shipped") return { ...order, status: "delivered" };
-      return order;
-    }),
-  }));
-}
-
 const getServerSnapshot = () => defaultState;
 const isReady = () => !["idle", "loading"].includes(getStoreSnapshot().accountStatus);
 const isServer = () => false;
@@ -414,6 +332,6 @@ export function useShop() {
   return {
     state, ready, lines, total: getTotals(lines), count: lines.reduce((sum, line) => sum + line.quantity, 0),
     addItem, setQuantity, removeItem, signOut, updateProfile, refreshAccount,
-    saveAddress, setDefaultAddress, removeAddress, createOrder, payOrder, selectPendingOrder, advanceOrder,
+    saveAddress, setDefaultAddress, removeAddress,
   };
 }

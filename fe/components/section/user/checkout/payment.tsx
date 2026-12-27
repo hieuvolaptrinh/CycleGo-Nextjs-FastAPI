@@ -1,81 +1,166 @@
 "use client";
 
-import { ArrowRight, Check, CreditCard } from "lucide-react";
+import { ArrowRight, Clock3, CreditCard, LockKeyhole, PackageSearch, ShieldCheck } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { formatPrice } from "@/lib/storefront/catalog";
-import { useShop, type Order } from "@/lib/storefront/store";
-import { CheckoutGate, CheckoutMessage, OrderItems, receiptPath } from "./checkout-ui";
-import styles from "./checkout.module.css";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ApiRequestError } from "@/lib/api";
+import { createStripeSession, type CustomerOrderDetail } from "@/lib/api/orders";
+import { getAccessToken, isCurrentSession } from "@/lib/auth-session";
+import { formatVnd } from "@/lib/format";
+import { canPay, isOrderCode, paymentPath, paymentState, receiptPath, stripeDestination, stripeReturnKey } from "@/lib/payment";
+import { useOrderDetail } from "@/lib/use-order-detail";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { CartLink, CheckoutLoading, CheckoutMessage, PaymentLayout, primary, primaryLink, textLink } from "./checkout-ui";
 
-export function CheckoutPayment() {
-  const { ready, state, payOrder } = useShop();
-  const order = state.orders.find(({ code }) => code === state.pendingOrderCode);
-
-  return (
-    <CheckoutGate ready={ready} signedIn={Boolean(state.profile)}>
-      {!order ? (
-        <CheckoutMessage icon={<CreditCard aria-hidden="true" />} title="No order awaiting payment" description="Review your cart and shipping details to start a payment.">
-          <Link href="/checkout" className={styles.primary}>Back to checkout</Link>
-        </CheckoutMessage>
-      ) : order.paid ? (
-        <CheckoutMessage icon={<Check aria-hidden="true" />} title="Payment complete" description="You can review the order details on your receipt.">
-          <Link href={receiptPath(order.code)} className={styles.primary}>View receipt</Link>
-        </CheckoutMessage>
-      ) : <PaymentForm key={order.code} order={order} payOrder={payOrder} />}
-    </CheckoutGate>
-  );
+export function MissingOrder() {
+  return <CheckoutMessage icon={<PackageSearch aria-hidden="true" />} title="Chưa xác định được đơn hàng"
+    description="Mở lịch sử đơn hàng để kiểm tra trạng thái và tiếp tục thanh toán.">
+    <Link className={primaryLink} href="/account/orders">Xem đơn hàng</Link>
+    <CartLink />
+  </CheckoutMessage>;
 }
 
-function PaymentForm({ order, payOrder }: { order: Order; payOrder: ReturnType<typeof useShop>["payOrder"] }) {
-  const router = useRouter();
-  const [submitting, startTransition] = useTransition();
-  const [error, setError] = useState("");
+export function OrderView({ code, next, children }: {
+  code: string;
+  next: string;
+  children: (order: CustomerOrderDetail, payment: ReturnType<typeof paymentState>, refresh: (background?: boolean) => Promise<void>) => ReactNode;
+}) {
+  const { data, payment, status, error, refresh } = useOrderDetail(code);
+  if (status === "loading") return <CheckoutLoading />;
+  if (status === "unauthenticated") {
+    return <CheckoutMessage icon={<LockKeyhole aria-hidden="true" />} title="Đăng nhập để xem đơn hàng"
+      description="Hãy dùng tài khoản đã đặt đơn này.">
+      <Link className={primaryLink} href={`/sign-in?next=${encodeURIComponent(next)}`}>Đăng nhập</Link>
+    </CheckoutMessage>;
+  }
+  if (!data || !payment) {
+    return <CheckoutMessage icon={<PackageSearch aria-hidden="true" />} title="Không thể tải đơn hàng"
+      description={error || "Vui lòng kiểm tra lại mã đơn."}>
+      <Button className={primary} onClick={() => void refresh()}>Thử lại</Button>
+      <Link className={textLink} href="/account/orders">Lịch sử đơn hàng</Link>
+    </CheckoutMessage>;
+  }
+  return children(data, payment, refresh);
+}
 
-  function simulatePayment(success: boolean) {
-    if (submitting) return;
-    setError("");
-    if (!payOrder(order.code, success)) {
-      setError("We couldn’t update your payment. Try again.");
+export function PayButton({ order, label }: { order: CustomerOrderDetail; label: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const lock = useRef(false);
+  const code = order.order_code;
+
+  useEffect(() => {
+    const reset = () => {
+      lock.current = false;
+      setBusy(false);
+    };
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
+
+  async function pay() {
+    if (lock.current) return;
+    if (!canPay(paymentState(order, Date.now()))) {
+      router.replace(receiptPath(code));
       return;
     }
-    startTransition(() => router.replace(receiptPath(order.code)));
+    const token = getAccessToken();
+    const login = `/sign-in?next=${encodeURIComponent(paymentPath(code))}`;
+    if (!token) {
+      router.replace(login);
+      return;
+    }
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const session = await createStripeSession(token, code);
+      if (!isCurrentSession(token)) return;
+      const destination = stripeDestination(session.url);
+      // Only remember the order in this tab. The return URL never proves payment.
+      sessionStorage.setItem(stripeReturnKey, code);
+      window.location.assign(destination);
+    } catch (cause) {
+      lock.current = false;
+      setBusy(false);
+      if (!isCurrentSession(token)) return;
+      if (cause instanceof ApiRequestError) {
+        if (cause.status === 401) return router.replace(login);
+        if (cause.status === 409 && cause.message === "order_not_payable") {
+          return router.replace(receiptPath(code));
+        }
+        if (cause.status === 404 || cause.status === 403) {
+          return setError("Không tìm thấy đơn hàng trong tài khoản này.");
+        }
+        if (cause.status === 422 || cause.message === "stripe_session_mismatch") {
+          return setError("Không thể xác nhận số tiền của đơn. Vui lòng liên hệ hỗ trợ.");
+        }
+      }
+      setError("Không thể mở Stripe. Kiểm tra kết nối và thử lại với đơn này.");
+    }
   }
 
-  return (
-    <div className="mx-auto grid max-w-4xl gap-5 md:grid-cols-2">
-      <section aria-labelledby="payment-order-heading" className={`${styles.card} p-5 sm:p-6`}>
-        <h2 id="payment-order-heading" className={`${styles.heading} text-xl font-semibold tracking-tight`}>Order summary</h2>
-        <p className={`${styles.muted} mt-1 break-words font-mono text-sm`}>{order.code}</p>
-        <div className="mt-3"><OrderItems order={order} /></div>
-        <div className="mt-1 flex items-center justify-between gap-3 border-t border-zinc-100 pt-4 text-sm font-semibold">
-          <span>Amount due</span><strong className={`${styles.heading} text-xl tabular-nums`}>{formatPrice(order.total.grandTotal)}</strong>
-        </div>
-      </section>
+  return <div className="space-y-2">
+    <Button size="lg" type="button" className={`${primary} w-full`} onClick={pay} disabled={busy} aria-busy={busy}>
+      {busy ? "Đang mở Stripe…" : label}
+      {!busy && <ArrowRight aria-hidden="true" className="size-4 shrink-0" />}
+    </Button>
+    {error && <Alert className="border-danger-600/20 bg-danger-50 text-danger-600">
+      <AlertDescription>{error}</AlertDescription>
+    </Alert>}
+  </div>;
+}
 
-      <section aria-labelledby="mock-payment-heading" className={`${styles.card} overflow-hidden`}>
-        <div className={`${styles.tint} flex items-center gap-3 px-5 py-4 sm:px-6`}>
-          <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-white"><CreditCard className="size-5" aria-hidden="true" /></div>
-          <div>
-            <h2 id="mock-payment-heading" className="text-lg font-semibold">Mock card payment</h2>
-            <p className="text-xs">Stripe-style simulation</p>
-          </div>
-        </div>
-        <div className="px-5 py-5 sm:px-6">
-          <p className={`${styles.muted} text-sm leading-6`}>Choose an approved or declined test payment. This demo skips card entry and uses simulated charges.</p>
-          {error && <p className={`${styles.error} mt-3 text-sm`} role="alert">{error}</p>}
-          <div className="mt-5 grid gap-2.5">
-            <button type="button" className={styles.primary} disabled={submitting} onClick={() => simulatePayment(true)}>
-              Simulate successful payment <ArrowRight className="size-4" aria-hidden="true" />
-            </button>
-            <button type="button" className={styles.secondary} disabled={submitting} onClick={() => simulatePayment(false)}>
-              Simulate failed payment
-            </button>
-          </div>
-          {submitting && <p role="status" className={`${styles.muted} mt-3 text-sm`}>Opening receipt…</p>}
-        </div>
-      </section>
-    </div>
-  );
+export function CheckoutPayment() {
+  const code = useSearchParams().get("code");
+  if (!isOrderCode(code)) return <MissingOrder />;
+  return <OrderView key={code} code={code} next={paymentPath(code)}>
+    {(order, state) => !canPay(state) ? (
+      <CheckoutMessage icon={<CreditCard aria-hidden="true" />}
+        title={state === "paid" ? "Đơn hàng đã thanh toán" : "Đơn hàng không thể thanh toán"}
+        description={`Xem kết quả đơn ${code} để biết chi tiết.`}>
+        <Link className={primaryLink} href={receiptPath(code)}>Xem kết quả</Link>
+        <CartLink />
+      </CheckoutMessage>
+    ) : (
+      <PaymentLayout order={order} actions={<>
+        <PayButton order={order} label={`${state === "failed" ? "Thử lại" : "Thanh toán"} · ${formatVnd(order.total_minor)}`} />
+        <CartLink />
+      </>}>
+        <Card className="border-navy-100 bg-white shadow-sm">
+          <CardHeader className="border-b border-navy-100 pb-4">
+            <CardTitle className="flex items-center gap-2 text-h3 text-navy-900">
+              <CreditCard className="size-5 text-brand-700" aria-hidden="true" />
+              <h2>Thanh toán qua Stripe</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4 text-body-sm">
+            <div className="flex flex-wrap items-center justify-between gap-x-4">
+              <div>
+                <p className="text-caption font-semibold tracking-wide text-brand-700 uppercase">Mã đơn hàng</p>
+                <p className="mt-1 text-h3 text-navy-900">{code}</p>
+              </div>
+              <Link className={textLink} href={`/account/orders/${code}`}>
+                Chi tiết đơn hàng <ArrowRight aria-hidden="true" className="size-4" />
+              </Link>
+            </div>
+            {order.expires_at && <p className="flex items-center gap-2 text-navy-700">
+              <Clock3 className="size-4 shrink-0" aria-hidden="true" />
+              <span>Giữ hàng đến <time dateTime={order.expires_at} className="font-semibold tabular-nums">
+                {new Date(order.expires_at).toLocaleString("vi-VN")}
+              </time></span>
+            </p>}
+            <p className="flex items-start gap-2 rounded-lg bg-navy-50 px-3 py-2 text-caption leading-5 text-navy-700">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              Bạn sẽ được chuyển đến Stripe để thanh toán. Chỉ sử dụng thẻ thử nghiệm.
+            </p>
+          </CardContent>
+        </Card>
+      </PaymentLayout>
+    )}
+  </OrderView>;
 }

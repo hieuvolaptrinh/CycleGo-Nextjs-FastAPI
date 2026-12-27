@@ -1,8 +1,10 @@
-"""Customer cancellation and the expiry command must preserve stock atomically."""
+"""Order cancellation and the expiry command must preserve stock atomically."""
 
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from threading import Barrier
 
 import pytest
 from sqlalchemy import select
@@ -93,6 +95,77 @@ def test_delayed_and_duplicate_webhook_syncs_history_detail_and_stock(client, pe
         assert response.status_code == 200
         check_state("PAID", "PAID", "captured", 1, 0)
         assert client.get("/api/v1/cart", headers=headers).json()["data"]["items"] == []
+
+
+def test_admin_cancel_checks_reason_and_releases_only_once(client, pending_order, admin):
+    path = admin_path(pending_order)
+    headers = admin["headers"]
+    payload = {"status": "cancelled", "reason": "  Customer requested  "}
+    assert client.get(path + "/history", headers=headers).json()["data"] == []
+    assert client.patch(path + "/status", headers=pending_order["headers"], json=payload).status_code == 403
+    assert client.get(path, headers=headers).json()["data"]["can_cancel"] is True
+    assert client.patch(path + "/status", headers=headers, json={"status": "cancelled"}).status_code == 422
+    for reason in (None, "  ", "x" * 501):
+        response = client.patch(path + "/status", headers=headers, json={**payload, "reason": reason})
+        assert response.status_code == 422
+    barrier = Barrier(2)
+
+    def cancel():
+        barrier.wait(timeout=10)
+        return client.patch(path + "/status", headers=headers, json=payload).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        attempts = [pool.submit(cancel) for _ in range(2)]
+        assert sorted(attempt.result() for attempt in attempts) == [200, 409]
+    event, = client.get(path + "/history", headers=headers).json()["data"]
+    assert (event["previous_status"], event["next_status"]) == ("PENDING_PAYMENT", "CANCELLED")
+    assert event["changed_by_user_id"] == admin["id"]
+    assert event["changed_by_name"] == "Quan Tri"
+    assert event["reason"] == "Customer requested"
+    detail = client.get(path, headers=headers).json()["data"]
+    assert detail["status"] == "CANCELLED" and detail["can_cancel"] is False
+    assert detail["reservation_status"] == "released"
+    with db.session() as session:
+        stock = session.get(Inventory, pending_order["variant_id"])
+        assert (stock.on_hand, stock.reserved) == (3, 0)
+
+
+@pytest.mark.parametrize("paid_source", ["order", "payment"])
+@pytest.mark.parametrize("payment_status", ["PAID", "REFUNDED"])
+def test_admin_cancel_rejects_settled_pending_order(client, pending_order, admin, paid_source, payment_status):
+    order = pending_order["order"]
+    with db.session() as session, session.begin():
+        if paid_source == "order":
+            session.get(Order, order["id"]).payment_status = payment_status
+        else:
+            session.add(Payment(order_id=order["id"], method="stripe", amount_minor=order["total_minor"],
+                                currency="VND", status=payment_status))
+    path = admin_path(pending_order)
+    response = client.patch(path + "/status", headers=admin["headers"],
+                            json={"status": "cancelled", "reason": "Must not cancel"})
+    assert response.status_code == 409
+    assert client.get(path, headers=admin["headers"]).json()["data"]["can_cancel"] is False
+    assert client.get(path + "/history", headers=admin["headers"]).json()["data"] == []
+    with db.session() as session:
+        assert session.get(Inventory, pending_order["variant_id"]).reserved == 2
+
+
+def test_admin_cancel_rolls_back_release_on_audit_failure(client, pending_order, admin, monkeypatch):
+    from app.repository.order_repository import OrderRepository
+    from app.core.exceptions_handler import ConflictError
+
+    def interrupt(*args, **kwargs):
+        raise ConflictError("Audit unavailable")
+
+    monkeypatch.setattr(OrderRepository, "add_status_history", interrupt)
+    path = admin_path(pending_order)
+    response = client.patch(path + "/status", headers=admin["headers"],
+                            json={"status": "cancelled", "reason": "Check rollback"})
+    assert response.status_code == 409
+    with db.session() as session:
+        assert session.get(Order, pending_order["order"]["id"]).status == "PENDING_PAYMENT"
+        assert session.get(Inventory, pending_order["variant_id"]).reserved == 2
+        assert session.scalar(select(InventoryReservation)).status == "held"
 
 
 def test_cancel_releases_once_and_preserves_cart(client, pending_order):
@@ -187,7 +260,11 @@ def test_detail_reports_payment_review_until_paid(client, pending_order, admin):
         session.commit()
     path = order_path(pending_order)
     assert client.get(path, headers=pending_order["headers"]).json()["data"]["payment_needs_review"] is True
-    assert client.get(admin_path(pending_order), headers=admin["headers"]).json()["data"]["payment_needs_review"] is True
+    detail = client.get(admin_path(pending_order), headers=admin["headers"]).json()["data"]
+    assert detail["payment_needs_review"] is True and detail["can_cancel"] is False
+    response = client.patch(admin_path(pending_order) + "/status", headers=admin["headers"],
+                            json={"status": "cancelled", "reason": "Payment is under review"})
+    assert response.status_code == 409
     with db.session() as session:
         order = session.get(Order, pending_order["order"]["id"])
         order.payment_status = "PAID"

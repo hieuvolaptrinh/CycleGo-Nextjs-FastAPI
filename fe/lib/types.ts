@@ -124,6 +124,7 @@ export type AdminOrderItemSnapshot = {
 };
 
 export type AdminOrderDetail = AdminOrderSummary & {
+  can_cancel: boolean;
   delivery_method: "standard" | "express";
   reservation_status: "held" | "captured" | "released" | "expired" | null;
   expires_at: string | null;
@@ -142,6 +143,7 @@ export type AdminOrderHistoryEntry = {
   changed_at: string;
   changed_by_user_id: number;
   changed_by_name: string | null;
+  reason: string | null;
 };
 
 export type AdminOrderStatusUpdateResponse = {

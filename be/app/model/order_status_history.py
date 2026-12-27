@@ -21,6 +21,7 @@ class OrderStatusHistory(ShopRecord, table=True):
     previous_status: str
     next_status: str
     changed_by_user_id: int = Field(foreign_key="users.id", index=True)
+    reason: str | None = Field(default=None, max_length=500)
     changed_at: datetime | None = Field(
         default=None,
         nullable=False,

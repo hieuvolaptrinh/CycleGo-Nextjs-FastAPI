@@ -138,13 +138,27 @@ class CheckoutOrderResponse(OrderSnapshotResponse):
     expires_at: datetime
 
 
-AdminOrderStatus = Literal["processing", "shipping", "completed"]
+AdminOrderStatus = Literal["processing", "shipping", "completed", "cancelled"]
 
 
 class OrderStatusUpdate(BaseModel):
-    """An admin may request only the next fulfilment status."""
+    """Only unpaid cancellations require an audit reason."""
 
     status: AdminOrderStatus
+    reason: str | None = Field(default=None, min_length=1, max_length=500)
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def strip_reason(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def check_reason(self) -> "OrderStatusUpdate":
+        if self.status == "cancelled" and not self.reason:
+            raise ValueError("A cancellation reason is required")
+        if self.status != "cancelled" and self.reason is not None:
+            raise ValueError("A reason is only allowed for cancellation")
+        return self
 
 
 class OrderStatusResponse(BaseModel):

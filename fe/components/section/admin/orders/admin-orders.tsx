@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -12,8 +12,9 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import { StoreButton, storeButtonVariants } from "@/components/storefront/button";
-import { adminApi } from "@/lib/api";
+import { adminApi, ApiRequestError } from "@/lib/api";
 import {
+  adminCancellationRequest,
   adminOrderListPath,
   FULFILMENT_STEPS,
   fulfilmentStepIndex,
@@ -350,11 +351,47 @@ function OrderHistory({ code }: { code: string }) {
               <p className="font-semibold">{orderStatusMeta(entry.previous_status).label} → {orderStatusMeta(entry.next_status).label}</p>
               <p className="mt-1 text-fg-muted">{entry.changed_by_name || "Quản trị viên"} #{entry.changed_by_user_id}</p>
               <time className="text-caption text-fg-muted" dateTime={entry.changed_at}>{formatOrderDate(entry.changed_at)}</time>
+              {entry.reason && <p className="mt-2 whitespace-pre-wrap rounded-md bg-bg-subtle p-2">{entry.reason}</p>}
             </li>
           ))}
         </ol>
       )}
     </section>
+  );
+}
+
+function CancelOrder({ code, updating, onCancel }: {
+  code: string;
+  updating: boolean;
+  onCancel: (reason: string) => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [reason, setReason] = useState("");
+  if (!confirming) return (
+    <StoreButton variant="danger" className="mt-4 w-full" disabled={updating} onClick={() => setConfirming(true)}>
+      Hủy đơn
+    </StoreButton>
+  );
+  return (
+    <form className="mt-4 space-y-3 text-body-sm" onSubmit={(event) => {
+      event.preventDefault();
+      if (reason.trim()) onCancel(reason);
+    }}>
+      <p>Hủy đơn <strong>{code}</strong> và trả lại hàng đang giữ?</p>
+      <label className="block">Lý do hủy (bắt buộc)
+        <textarea value={reason} onChange={(event) => setReason(event.target.value)} required maxLength={500}
+          rows={3} disabled={updating} className="mt-1 block w-full rounded-md border border-border p-2" />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <StoreButton type="submit" variant="danger" loading={updating} disabled={!reason.trim()}>Xác nhận hủy</StoreButton>
+        <StoreButton type="button" variant="ghost" disabled={updating} onClick={() => {
+          setConfirming(false);
+          setReason("");
+        }}>
+          Giữ đơn
+        </StoreButton>
+      </div>
+    </form>
   );
 }
 
@@ -365,6 +402,7 @@ export function AdminOrderDetail({ code }: { code: string }) {
   const [attempt, setAttempt] = useState(0);
 
   const [updating, setUpdating] = useState(false);
+  const submitting = useRef(false);
   const [updateError, setUpdateError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -398,31 +436,34 @@ export function AdminOrderDetail({ code }: { code: string }) {
     ? { label: "Cần đối soát", tone: "warning" as const }
     : order ? paymentStatusMeta(order.payment_status) : null;
 
-  async function handleAdvanceStatus() {
-    if (!order || !nextTransition || updating) return;
+  async function changeStatus(reason?: string) {
+    if (!order || submitting.current) return;
+    const payload = reason !== undefined
+      ? adminCancellationRequest(order, reason)
+      : nextTransition && { status: nextTransition.apiStatus };
+    if (!payload) return;
+    submitting.current = true;
     setUpdating(true);
     setUpdateError("");
     setNotice("");
     try {
       const updated = await adminApi.patch<AdminOrderStatusUpdateResponse>(
         `orders/${encodeURIComponent(order.order_code)}/status`,
-        { status: nextTransition.apiStatus },
-      );
-      setOrder((previous) =>
-        previous
-          ? {
-              ...previous,
-              status: updated.status,
-              completed_at: updated.completed_at,
-            }
-          : previous,
+        payload,
       );
       setNotice(`Đã chuyển trạng thái đơn sang “${orderStatusMeta(updated.status).label}”.`);
+      setAttempt((value) => value + 1);
     } catch (cause) {
+      if (cause instanceof ApiRequestError && cause.status === 409) {
+        setUpdateError("Không thể thực hiện thao tác. Kiểm tra lại trạng thái đơn và thanh toán vừa cập nhật.");
+        setAttempt((value) => value + 1);
+        return;
+      }
       setUpdateError(
         cause instanceof Error ? cause.message : "Không thể cập nhật trạng thái đơn hàng.",
       );
     } finally {
+      submitting.current = false;
       setUpdating(false);
     }
   }
@@ -644,7 +685,7 @@ export function AdminOrderDetail({ code }: { code: string }) {
                   <StoreButton
                     className="w-full"
                     loading={updating}
-                    onClick={() => void handleAdvanceStatus()}
+                    onClick={() => void changeStatus()}
                   >
                     {nextTransition.actionLabel}
                   </StoreButton>
@@ -657,6 +698,9 @@ export function AdminOrderDetail({ code }: { code: string }) {
                       ? "Đơn hàng đã hoàn tất."
                       : "Đơn hàng đã đóng, không có bước chuyển tiếp."}
                 </p>
+              )}
+              {order.can_cancel && (
+                <CancelOrder key={order.order_code} code={order.order_code} updating={updating} onCancel={changeStatus} />
               )}
             </section>
 

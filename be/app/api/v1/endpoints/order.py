@@ -163,4 +163,4 @@ def update_order_status(
     ],
     admin: Annotated[User, Depends(get_admin_user)],
 ) -> OrderStatusResponse:
-    return service.transition(order_code, payload.status, admin.id)
+    return service.transition(order_code, payload.status, admin.id, reason=payload.reason)

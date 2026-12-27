@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
   ArrowUpRight, Boxes, ChevronRight, LayoutDashboard, LogOut, MessageCircle, Package,
-  ShoppingBag, Store, TicketPercent, Users,
+  ShoppingBag, Store, Tag, TicketPercent, Users,
 } from "lucide-react";
 import type { AuthUser } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ import { AdminBrand } from "./admin-brand";
 
 const links = [
   { label: "Sản phẩm", href: "/admin/products", icon: Package },
+  { label: "Thương hiệu", href: "/admin/brands", icon: Tag },
   { label: "Kho", href: "/admin/inventory", icon: Boxes },
   { label: "Đơn hàng", href: "/admin/orders", icon: ShoppingBag },
   { label: "Ưu đãi", href: "/admin/promotions", icon: TicketPercent },
@@ -28,13 +29,13 @@ function AdminNavigation({ current }: { current?: string }) {
       <div className="mx-5 hidden border-t border-navy-600/60 pt-7 pb-3 text-caption font-medium tracking-widest text-navy-200 uppercase lg:block">
         Quản lý cửa hàng
       </div>
-      <nav aria-label="Quản trị" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t border-navy-100 bg-bg pb-[env(safe-area-inset-bottom)] lg:static lg:flex lg:flex-col lg:gap-1.5 lg:border-0 lg:bg-transparent lg:px-3 lg:pb-6">
+      <nav aria-label="Quản trị" className="fixed inset-x-0 bottom-0 z-20 flex overflow-x-auto border-t border-navy-100 bg-bg pb-[env(safe-area-inset-bottom)] lg:static lg:flex-col lg:gap-1.5 lg:overflow-visible lg:border-0 lg:bg-transparent lg:px-3 lg:pb-6">
         {links.map(({ label, href, icon: Icon }) => {
           const selected = current === href;
           return (
             <Link key={href} href={href} aria-current={selected ? "page" : undefined}
               className={cn(
-                "flex min-h-16 flex-col items-center justify-center gap-1 font-medium transition-colors lg:min-h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-md lg:px-4",
+                "flex min-h-16 min-w-[4.75rem] flex-1 shrink-0 flex-col items-center justify-center gap-1 px-2 font-medium transition-colors lg:min-h-12 lg:min-w-0 lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:rounded-md lg:px-4",
                 selected
                   ? "bg-brand-50 text-brand-900 lg:bg-navy-700 lg:text-neutral-0"
                   : "text-navy-600 hover:bg-navy-50 lg:text-navy-100 lg:hover:bg-navy-700/60",

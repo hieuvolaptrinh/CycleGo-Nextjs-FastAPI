@@ -85,3 +85,17 @@ test("network outages and malformed responses keep the current session", async (
   await assert.rejects(admin.get("products"), { status: 502 });
   assert.equal(read(), "first-session");
 });
+
+test("admin.post forwards FormData without setting a JSON content-type", async (t) => {
+  const { admin, fetch } = fixture(t, async () => Response.json({
+    success: true, message: "Created", data: { url: "https://cdn.cyclego.test/bike.png" }, errors: null,
+  }, { status: 201 }));
+  const form = new FormData();
+  form.append("file", new Blob(["abc"], { type: "image/png" }), "bike.png");
+  const result = await admin.post("uploads/images", form);
+  assert.deepEqual(result, { url: "https://cdn.cyclego.test/bike.png" });
+  const [, init] = fetch.mock.calls[0].arguments;
+  assert.equal(init.method, "POST");
+  assert.equal(init.body instanceof FormData, true);
+  assert.equal(init.headers.get("Content-Type"), null);
+});

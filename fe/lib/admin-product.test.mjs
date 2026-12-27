@@ -1,6 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canRestoreProduct, productAction, productDraft, productFieldErrors, productListPath, productPayload, productStockMetrics, validateProduct } from "./admin-product.ts";
+import {
+  canRestoreProduct,
+  formatImageUrlList,
+  MAX_IMAGE_FILE_BYTES,
+  parseImageUrlList,
+  productAction,
+  productDraft,
+  productFieldErrors,
+  productListPath,
+  productPayload,
+  productStockMetrics,
+  validateImageFile,
+  validateProduct,
+} from "./admin-product.ts";
 
 const bike = {
   id: 1, name: "Trail", slug: "trail", product_type: "bicycle", is_active: true,
@@ -72,4 +85,21 @@ test("FastAPI 422 paths map to the corresponding form controls", () => {
     { field: "slug", message: "Invalid slug" },
     { field: null, message: "Invalid request" },
   ]), { gear_count: "Invalid gear count", image_urls: "Invalid URL", slug: "Invalid slug" });
+});
+
+test("validateImageFile accepts JPG/PNG/WebP up to 5 MB and rejects invalid or oversized files", () => {
+  assert.equal(validateImageFile({ type: "image/png", size: 1024 }), null);
+  assert.equal(validateImageFile({ type: "image/jpeg", size: MAX_IMAGE_FILE_BYTES }), null);
+  assert.equal(validateImageFile({ type: "image/webp", size: 2048 }), null);
+  assert.ok(validateImageFile({ type: "application/pdf", size: 1024 }));
+  assert.ok(validateImageFile({ type: "image/png", size: 0 }));
+  assert.ok(validateImageFile({ type: "image/png", size: MAX_IMAGE_FILE_BYTES + 1 }));
+});
+
+test("parseImageUrlList and formatImageUrlList round-trip uploaded image URLs", () => {
+  assert.deepEqual(parseImageUrlList(" https://cdn.test/a.png \n\n/b.webp "), [
+    "https://cdn.test/a.png",
+    "/b.webp",
+  ]);
+  assert.equal(formatImageUrlList(["https://cdn.test/a.png", "/b.webp"]), "https://cdn.test/a.png\n/b.webp");
 });

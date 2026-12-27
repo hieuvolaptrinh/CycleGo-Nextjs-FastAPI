@@ -5,6 +5,7 @@ from app.api.v1.endpoints.admin_category import router as admin_category_router
 from app.api.v1.endpoints.admin_customer import router as admin_customer_router
 from app.api.v1.endpoints.admin_inventory import router as admin_inventory_router
 from app.api.v1.endpoints.admin_product import router as admin_product_router
+from app.api.v1.endpoints.admin_upload import router as admin_upload_router
 from app.api.v1.endpoints.email_auth import router as email_auth_router
 
 from app.api.v1.endpoints.auth import router as auth_router
@@ -27,6 +28,7 @@ router_list = [
     admin_customer_router,
     admin_inventory_router,
     admin_product_router,
+    admin_upload_router,
     auth_router,
     email_auth_router,
     oauth_router,

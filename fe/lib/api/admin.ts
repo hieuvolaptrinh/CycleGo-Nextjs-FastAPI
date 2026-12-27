@@ -43,7 +43,11 @@ export function createAdminApi(
   return {
     get: <T>(path: string, options?: RequestInit) => send<T>(path, { ...options, method: "GET" }),
     post: <T>(path: string, body?: unknown, options?: RequestInit) =>
-      send<T>(path, { ...options, method: "POST", body: JSON.stringify(body) }),
+      send<T>(path, {
+        ...options,
+        method: "POST",
+        body: body instanceof FormData ? body : JSON.stringify(body),
+      }),
     patch: <T>(path: string, body: unknown, options?: RequestInit) =>
       send<T>(path, { ...options, method: "PATCH", body: JSON.stringify(body) }),
     delete: <T = void>(path: string, options?: RequestInit) => send<T>(path, { ...options, method: "DELETE" }),

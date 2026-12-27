@@ -9,7 +9,20 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:3333` for the storefront or `http://localhost:3333/admin` for the admin demo. Authentication and the cart use FastAPI. Demo orders and admin edits use this browser's local storage. Use demo information in the forms. In PowerShell, use `npm.cmd` if the execution policy blocks `npm.ps1`.
+Open `http://localhost:3333` for the storefront or `http://localhost:3333/admin` for the admin demo. Authentication, the cart, customer orders and checkout use FastAPI. In PowerShell, use `npm.cmd` if the execution policy blocks `npm.ps1`.
+
+## Stripe test checkout (MH02–MH04)
+
+Configure the Stripe test key and webhook on the backend only. Set the two backend return URLs to match the exact origin used to open the storefront, including the port. For local development use
+
+```dotenv
+STRIPE_SUCCESS_URL=http://localhost:3333/checkout/result/{order_code}
+STRIPE_CANCEL_URL=http://localhost:3333/checkout/payment?order_code={order_code}&cancelled=1
+```
+
+Checkout opens Stripe in the same tab. The return page uses the order code in the return URL to fetch the authenticated order from FastAPI. Only the server can confirm payment. If the code is unavailable, open the order from `/account/orders`. Leaving Stripe does not cancel the order. Retry with the existing order while its stock hold is active.
+
+To check the production UI with simulated API and Stripe responses, run `npm.cmd run build` and `npm.cmd start` in `fe`. From another terminal in `fe`, run `node scripts/verify-mh-payment.mjs`. The check uses Edge and Playwright. If Playwright is installed separately, set `MH_PLAYWRIGHT_MODULE` to the absolute path to its `playwright-core/index.mjs`. Optional variables are `MH_FRONTEND_URL` for a different storefront origin and `MH_OUTPUT` for screenshots. This check does not exercise a live webhook.
 
 The storefront routes are under `app/(storefront)/`. Their page sections live in `components/section/user/`; admin page sections live in `components/section/admin/`.
 

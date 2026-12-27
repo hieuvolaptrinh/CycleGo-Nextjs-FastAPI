@@ -123,10 +123,10 @@ export function createCheckoutOrder(
   )
 }
 
-export function getOrder(accessToken: string, orderCode: string) {
+export function getOrder(accessToken: string, orderCode: string, signal?: AbortSignal) {
   return apiRequest<CustomerOrderDetail>(
     `/orders/${encodeURIComponent(orderCode)}`,
-    {},
+    { signal },
     accessToken,
   )
 }

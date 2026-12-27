@@ -4,7 +4,7 @@
 
 | Bạn cần làm gì? | Đọc phần | Cần khóa Stripe? | Cần migration MH02? |
 |---|---|---|---|
-| Chạy 37 test tự động liên quan | 1–2 | Không | Không, fixture tự tạo bảng trong schema riêng |
+| Chạy 42 test tự động liên quan | 1–2 | Không | Không, fixture tự tạo bảng trong schema riêng |
 | Thử API và thanh toán bằng thẻ test | 1, 3–6 | Có, chỉ dùng sandbox | Có, tạo từ mục 3.2 nếu DB chưa có schema tương đương |
 
 > **Không chạy pytest trên `cyclego`.** Fixture chung có thể xóa và tạo lại bảng. Chỉ dùng `cyclego_test` cho pytest. Các lệnh dưới đây dành cho PostgreSQL local, không áp dụng trên máy chủ dùng chung.
@@ -62,7 +62,7 @@ if ($env:DB_NAME -cne "cyclego_test") { throw "Sai DB test" }
   tests/integration_tests/test_order_snapshot.py
 ```
 
-**Kỳ vọng 37 passed, 0 failed, 0 skipped.** Gồm 17 test API với mock, 8 test thanh toán trên PostgreSQL, 7 test kho và 5 test đơn hàng. Nếu có ca bị bỏ qua, xem lý do sau `SKIPPED` và kiểm tra tên DB, host, quyền tạo schema. Nếu chỉ cần kiểm tra code tự động, có thể dừng ở đây.
+**Kỳ vọng 42 passed, 0 failed, 0 skipped.** Gồm 22 test API với mock, 8 test thanh toán trên PostgreSQL, 7 test kho và 5 test đơn hàng. Các test API kiểm tra cả việc thử lại sau `FAILED` hoặc `EXPIRED` và từ chối phiên đang mở nếu sai mã đơn, số tiền hoặc tiền tệ. Nếu có ca bị bỏ qua, xem lý do sau `SKIPPED` và kiểm tra tên DB, host, quyền tạo schema. Nếu chỉ cần kiểm tra code tự động, có thể dừng ở đây.
 
 ## 3. Cập nhật schema local để thử API
 
@@ -236,8 +236,8 @@ if (!$env:STRIPE_SECRET_KEY.StartsWith("sk_test_")) {
     Remove-Item Env:STRIPE_SECRET_KEY
     throw "Chỉ chấp nhận khóa Stripe test"
 }
-$env:STRIPE_SUCCESS_URL = "http://localhost:3000/?payment=success"
-$env:STRIPE_CANCEL_URL = "http://localhost:3000/?payment=cancel"
+$env:STRIPE_SUCCESS_URL = "http://localhost:3333/checkout/result/{order_code}"
+$env:STRIPE_CANCEL_URL = "http://localhost:3333/checkout/payment?order_code={order_code}&cancelled=1"
 & $py -c "import logging,uvicorn; logging.disable(logging.CRITICAL); uvicorn.run('app.main:app',host='127.0.0.1',port=8888,access_log=False)"
 ```
 

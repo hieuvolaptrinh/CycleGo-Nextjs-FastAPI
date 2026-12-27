@@ -3,21 +3,23 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShoppingBag } from "lucide-react";
-import { addressLabel, customerMessage } from "@/lib/storefront/display-text";
+import { ArrowRight, ShoppingBag } from "lucide-react";
 import { getAccessToken, isCurrentSession } from "@/lib/auth-session";
 import { ApiRequestError } from "@/lib/api/client";
 import { createCheckoutOrder, getCheckoutQuote, getOrder, type DeliveryMethod, type CheckoutQuote } from "@/lib/api/orders";
 import { persistAddress } from "@/lib/api/profile";
 import { readStockConflicts, type StockConflict } from "@/lib/checkout-stock";
+import { formatVnd as formatPrice } from "@/lib/format";
 import { prepareCheckoutAttempt, rememberCheckoutOrder, clearCheckoutAttempt, readExistingOrderCode } from "@/lib/checkout-attempt";
 import { checkoutPaymentState } from "@/lib/checkout-payment-state";
-import { formatPrice } from "@/lib/storefront/catalog";
+import { addressLabel, customerMessage } from "@/lib/storefront/display-text";
 import { clearSession, useShop, type Address } from "@/lib/storefront/store";
 import { AddressEditor } from "@/components/section/user/account/addresses";
 import { useCart } from "@/components/section/user/cart/cart-provider";
-import { AddressDetails, CheckoutFrame, CheckoutGate, CheckoutLoading, CheckoutMessage } from "./checkout-ui";
-import styles from "./checkout.module.css";
+import { AddressDetails, CheckoutFrame, CheckoutGate, CheckoutLoading, CheckoutMessage, primary, primaryLink, textLink } from "./checkout-ui";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export function Checkout() {
   const shop = useShop();
@@ -29,10 +31,10 @@ export function Checkout() {
         signedIn={cart.status !== "unauthenticated"}>
         {shop.state.accountStatus === "loading" ? <CheckoutLoading /> :
           shop.state.accountError ? (
-            <div role="alert" className={`${styles.card} space-y-3 p-6`}>
+            <Alert className="border-danger-600/20 bg-danger-50"><AlertDescription className="space-y-3">
               <p>{shop.state.accountError}</p>
-              <button onClick={() => void shop.refreshAccount()} className={styles.primary}>Thử lại</button>
-            </div>
+              <Button onClick={() => void shop.refreshAccount()} className={primary}>Thử lại</Button>
+            </AlertDescription></Alert>
           ) : <CheckoutForm key={shop.state.userId} />}
       </CheckoutGate>
     </CheckoutFrame>
@@ -212,90 +214,99 @@ function CheckoutForm() {
   }
 
   if (status === "error" && !cart.items.length) {
-    return <div role="alert" className={`${styles.card} space-y-3 p-6`}>
-      <p>{customerMessage(error, "Chưa tải được giỏ hàng.")}</p><button onClick={() => void refresh()} className={styles.primary}>Tải lại giỏ hàng</button>
-    </div>;
+    return <Alert className="border-danger-600/20 bg-danger-50"><AlertDescription className="space-y-3">
+      <p>{customerMessage(error, "Chưa cập nhật được giỏ hàng.")}</p><Button onClick={() => void refresh()} className={primary}>Tải lại giỏ hàng</Button>
+    </AlertDescription></Alert>;
   }
   if (!cart.items.length) {
     return <CheckoutMessage icon={<ShoppingBag aria-hidden="true" />} title="Giỏ hàng trống" description="Thêm sản phẩm trước khi đặt hàng.">
-      <Link href="/products" className={styles.primary}>Xem sản phẩm</Link>
+      <Link href="/products" className={primaryLink}>Xem sản phẩm</Link>
     </CheckoutMessage>;
   }
 
   const disabled = submitting || editing || mutationItemId !== null || status !== "ready";
   return (
     <>
-    {addingAddress && <section className={`${styles.card} mb-5 p-5`} aria-label="Địa chỉ mới">
-      <h2 className="mb-4 text-xl font-semibold">Nhập địa chỉ mới</h2>
+    {addingAddress && <Card className="mb-5 border-navy-100 bg-white px-5 shadow-sm" aria-label="Địa chỉ mới">
+      <h2 className="text-h3 text-navy-900">Nhập địa chỉ mới</h2>
       <AddressEditor address={{ id: "", label: "Nhận hàng", name: state.profile?.name ?? "",
         phone: state.profile?.phone ?? "", line1: "", city: "", isDefault: false }}
         onSave={saveAddress} onCancel={() => setAddingAddress(false)} />
-    </section>}
-    <form onSubmit={submit} className="grid items-start gap-5 lg:grid-cols-[1fr_24rem]">
-      <section className={`${styles.card} space-y-4 p-5`} aria-label="Sản phẩm trong đơn">
-        <h2 className="text-xl font-semibold">Sản phẩm</h2>
-        {orderError && <p role="alert" className={styles.error}>{orderError}</p>}
-        {error && <p role="alert" className={styles.error}>{customerMessage(error, "Chưa cập nhật được giỏ hàng.")}</p>}
-        {cart.items.map((item) => {
-          const conflict = conflicts.find((entry) => entry.variantId === item.variant_id &&
-            (entry.requested === null || entry.requested === item.quantity));
-          const quotedItem = quote?.items.find((entry) => entry.variant_id === item.variant_id);
-          return <article key={item.id} className="space-y-2 border-b border-zinc-100 py-4">
-            <h3 className="font-semibold">{quotedItem?.product_name ?? item.product_name}</h3>
-            <p>{quotedItem ? [quotedItem.sku, quotedItem.size, quotedItem.color].filter(Boolean).join(" · ")
-              : [item.sku, item.size, item.color].filter(Boolean).join(" · ")}</p>
-            <p>{item.quantity} × {formatPrice(quotedItem?.unit_price_minor ?? item.unit_price_minor)} = {formatPrice(quotedItem?.line_subtotal_minor ?? item.line_subtotal_minor)}</p>
-            {conflict && <div role="alert" className={`${styles.error} space-y-2`}>
-              <p>{conflict.available === null ? "Phiên bản này đã ngừng bán hoặc không còn tồn tại."
-                : `Bạn chọn ${conflict.requested}, hiện còn ${conflict.available} sản phẩm có thể mua.`}</p>
-              {conflict.available !== null && conflict.available > 0 &&
-                <button type="button" disabled={disabled} className={styles.secondary}
-                  onClick={() => void editItem(item.id, conflict.available)}>
-                  Giảm còn {conflict.available}
-                </button>}
-            </div>}
-            <button type="button" disabled={disabled} onClick={() => void editItem(item.id, null)} className={styles.link}>
-              Xóa sản phẩm
-            </button>
-          </article>;
-        })}
-        <Link href="/cart" className={`${styles.link} inline-flex min-h-11 items-center`}>Sửa số lượng trong giỏ</Link>
-      </section>
-      <aside className={`${styles.card} flex min-w-0 flex-col gap-4 p-5`}>
-        <h2 className="text-xl font-semibold">Địa chỉ nhận hàng</h2>
-        {address ? <>
-          <label className="block">Chọn địa chỉ
-            <select value={address.id} onChange={(event) => setAddressChoice(event.target.value)}
-              disabled={disabled} className={styles.field}>
-              {state.addresses.map((item) => <option key={item.id} value={item.id}>{addressLabel(item.label)} — {item.line1}</option>)}
-            </select>
-          </label>
-          <AddressDetails address={address} />
-        </> : <p>Thêm địa chỉ nhận hàng để tiếp tục.</p>}
-        <Link href="/account/addresses" className={styles.link}>Thêm hoặc sửa địa chỉ</Link>
-        <button type="button" disabled={disabled || addingAddress} className={styles.secondary}
-          onClick={() => setAddingAddress(true)}>Nhập địa chỉ mới</button>
-        <fieldset className="space-y-2" disabled={disabled || addingAddress}>
-          <legend className="font-semibold">Phương thức giao hàng</legend>
-          <label className="flex items-center gap-2"><input type="radio" name="delivery_method"
-            checked={deliveryMethod === "standard"} onChange={() => setDeliveryMethod("standard")} />Giao thường</label>
-          <label className="flex items-center gap-2"><input type="radio" name="delivery_method"
-            checked={deliveryMethod === "express"} onChange={() => setDeliveryMethod("express")} />Giao nhanh</label>
-        </fieldset>
-        <p className="flex justify-between gap-3 font-semibold"><span>Tiền hàng trước ưu đãi</span><span>{formatPrice(quote?.subtotal_minor ?? cart.subtotal_minor)}</span></p>
-        {quote ? <>
-          {quote.discounts.map((discount) => <p key={discount.promotion_id} className="flex justify-between gap-3 text-brand-700">
-            <span>{discount.promotion_name}</span><span>−{formatPrice(discount.amount_minor)}</span>
-          </p>)}
-          {!quote.discounts.length && <p className={`${styles.muted} text-sm`}>Chưa có ưu đãi phù hợp với giỏ hàng hiện tại.</p>}
-          <p className="flex justify-between gap-3"><span>Phí giao hàng</span><span>{formatPrice(quote.shipping_fee_minor)}</span></p>
-          <p className="flex justify-between gap-3 font-semibold"><span>Tổng phải trả</span><span>{formatPrice(quote.total_minor)}</span></p>
-        </> : address && <p role="status">{quoteError || "Đang tính tổng tiền…"}</p>}
-        {quoteError && <button type="button" className={styles.secondary} onClick={() => setQuoteAttempt((current) => current + 1)}>Tính lại tổng tiền</button>}
-        <button type="submit" disabled={disabled || addingAddress || !address || !quote} className={`${styles.primary} w-full`}>
-          {submitting ? "Đang kiểm tra tồn kho…" : "Xác nhận và giữ hàng"}
-        </button>
-      </aside>
+    </Card>}
+    <form onSubmit={submit} className="grid items-start gap-6 lg:grid-cols-12">
+      <Card className="min-w-0 border-navy-100 bg-white shadow-sm lg:col-span-8" aria-label="Sản phẩm trong đơn">
+        <CardHeader className="border-b border-navy-100 pb-4">
+          <CardTitle className="text-h3 text-navy-900">Sản phẩm trong đơn</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4 wrap-anywhere text-body-sm text-fg-muted">
+          {orderError && <p role="alert" className="text-danger-600">{orderError}</p>}
+          {error && <p role="alert" className="text-danger-600">{customerMessage(error, "Chưa cập nhật được giỏ hàng.")}</p>}
+          {cart.items.map((item) => {
+            const conflict = conflicts.find((entry) => entry.variantId === item.variant_id &&
+              (entry.requested === null || entry.requested === item.quantity));
+            const quotedItem = quote?.items.find((entry) => entry.variant_id === item.variant_id);
+            return <article key={item.id} className="space-y-2 border-b border-navy-100 pb-4">
+              <h3 className="text-h3 text-navy-900">{item.product_name}</h3>
+              <p>{[item.sku, item.size, item.color].filter(Boolean).join(" · ")}</p>
+              <p>{item.quantity} × {formatPrice(quotedItem?.unit_price_minor ?? item.unit_price_minor)} = {formatPrice(quotedItem?.line_subtotal_minor ?? item.line_subtotal_minor)}</p>
+              {conflict && <div role="alert" className="space-y-2 text-danger-600">
+                <p>{conflict.available === null ? "Phiên bản này đã ngừng bán hoặc không còn tồn tại."
+                  : `Bạn chọn ${conflict.requested}, hiện còn ${conflict.available} sản phẩm có thể mua.`}</p>
+                {conflict.available !== null && conflict.available > 0 &&
+                  <Button type="button" disabled={disabled} variant="outline" className="min-h-11 border-navy-200 text-navy-700"
+                    onClick={() => void editItem(item.id, conflict.available)}>
+                    Giảm còn {conflict.available}
+                  </Button>}
+              </div>}
+              <Button type="button" disabled={disabled} onClick={() => void editItem(item.id, null)} variant="link" className="min-h-11 px-0 text-brand-700">
+                Xóa sản phẩm
+              </Button>
+            </article>;
+          })}
+          <Link href="/cart" className={textLink}>Sửa số lượng trong giỏ</Link>
+        </CardContent>
+      </Card>
+      <Card className="min-w-0 border-navy-100 bg-white shadow-sm lg:col-span-4">
+        <CardHeader className="border-b border-navy-100 pb-4">
+          <CardTitle className="text-h3 text-navy-900">Địa chỉ nhận hàng</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4 wrap-anywhere text-body-sm text-navy-900">
+          {address ? <>
+            <label className="block">Chọn địa chỉ
+              <select value={address.id} onChange={(event) => setAddressChoice(event.target.value)}
+                disabled={disabled} className="mt-2 block min-h-11 w-full rounded-lg border border-navy-200 bg-white px-3 focus-visible:outline-brand-600">
+                {state.addresses.map((item) => <option key={item.id} value={item.id}>{addressLabel(item.label)} — {item.line1}</option>)}
+              </select>
+            </label>
+            <AddressDetails address={address} />
+          </> : <p>Thêm địa chỉ nhận hàng để tiếp tục.</p>}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Link href="/account/addresses" className={textLink}>Quản lý địa chỉ</Link>
+            <Button type="button" disabled={disabled || addingAddress} variant="outline" className="min-h-11 border-navy-200 text-navy-700"
+              onClick={() => setAddingAddress(true)}>Nhập địa chỉ mới</Button>
+          </div>
+          <fieldset className="space-y-2" disabled={disabled || addingAddress}>
+            <legend className="font-semibold">Phương thức giao hàng</legend>
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-navy-100 px-3 has-checked:border-brand-200 has-checked:bg-brand-50"><input className="accent-brand-600" type="radio" name="delivery_method"
+              checked={deliveryMethod === "standard"} onChange={() => setDeliveryMethod("standard")} />Giao thường</label>
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-navy-100 px-3 has-checked:border-brand-200 has-checked:bg-brand-50"><input className="accent-brand-600" type="radio" name="delivery_method"
+              checked={deliveryMethod === "express"} onChange={() => setDeliveryMethod("express")} />Giao nhanh</label>
+          </fieldset>
+          <p className="flex justify-between gap-3 font-semibold"><span>Tiền hàng trước ưu đãi</span><span>{formatPrice(quote?.subtotal_minor ?? cart.subtotal_minor)}</span></p>
+          {quote ? <>
+            {quote.discounts.map((discount) => <p key={discount.promotion_id} className="flex justify-between gap-3 text-brand-700">
+              <span>{discount.promotion_name}</span><span>−{formatPrice(discount.amount_minor)}</span>
+            </p>)}
+            {!quote.discounts.length && <p className="text-caption text-fg-muted">Chưa có ưu đãi phù hợp với giỏ hàng hiện tại.</p>}
+            <p className="flex justify-between gap-3"><span>Phí giao hàng</span><span>{formatPrice(quote.shipping_fee_minor)}</span></p>
+            <p className="flex justify-between gap-3 font-semibold"><span>Tổng phải trả</span><span className="text-price tabular-nums text-brand-700">{formatPrice(quote.total_minor)}</span></p>
+          </> : address && <p role="status">{quoteError || "Đang tính tổng tiền…"}</p>}
+          {quoteError && <Button type="button" variant="outline" className="min-h-11 border-navy-200 text-navy-700" onClick={() => setQuoteAttempt((current) => current + 1)}>Tính lại tổng tiền</Button>}
+          <Button type="submit" disabled={disabled || addingAddress || !address || !quote} className={`${primary} w-full`}>
+            {submitting ? "Đang kiểm tra tồn kho…" : "Xác nhận và giữ hàng"} <ArrowRight aria-hidden="true" className="size-4" />
+          </Button>
+        </CardContent>
+      </Card>
     </form>
     </>
   );

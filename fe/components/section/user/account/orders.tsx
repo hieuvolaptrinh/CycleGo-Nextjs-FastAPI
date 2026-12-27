@@ -8,7 +8,6 @@ import {
   Check,
   CircleAlert,
   LogIn,
-  Package,
   Printer,
   ReceiptText,
   RefreshCw,
@@ -19,11 +18,10 @@ import { cn } from "cn"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Separator } from "@/components/ui/separator"
+import { OrderItems, OrderTotals } from "../order-summary"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ApiRequestError } from "@/lib/api/client"
 import {
-  getOrder,
   cancelOrder,
   getOrders,
   type CustomerOrderDetail,
@@ -32,6 +30,8 @@ import {
 } from "@/lib/api/orders"
 import { getAccessToken, isCurrentSession, subscribeToAuthChanges } from "@/lib/auth-session"
 import { formatVnd as formatPrice } from "@/lib/format"
+import { useOrderDetail } from "@/lib/use-order-detail"
+import { canPay, paymentPath } from "@/lib/payment"
 import { useCart } from "@/components/section/user/cart/cart-provider"
 import { clearCheckoutAttempt } from "@/lib/checkout-attempt"
 
@@ -128,55 +128,6 @@ function useOrderPage(page: number) {
   return { ...state, refresh }
 }
 
-function useOrderDetail(orderCode: string) {
-  const [state, setState] = React.useState<LoadState<CustomerOrderDetail>>(emptyState)
-
-  const refresh = React.useCallback(async () => {
-    const token = getAccessToken()
-    if (!token) {
-      setState({ data: null, error: null, status: "unauthenticated" })
-      return
-    }
-
-    setState((current) => ({ ...current, error: null, status: "loading" }))
-    try {
-      const data = await getOrder(token, orderCode)
-      if (!isCurrentSession(token)) return
-      setState({ data, error: null, status: "ready" })
-    } catch (error) {
-      if (!isCurrentSession(token)) return
-      if (isUnauthenticated(error)) {
-        setState({ data: null, error: null, status: "unauthenticated" })
-        return
-      }
-      setState({ data: null, error: errorMessage(error, "Bạn có thể thử lại sau ít phút."), status: "error" })
-    }
-  }, [orderCode])
-
-  React.useEffect(() => {
-    const timer = window.setTimeout(() => void refresh(), 0)
-    const unsubscribe = subscribeToAuthChanges(() => void refresh())
-    const onReturn = () => { if (!document.hidden) void refresh() }
-    window.addEventListener("focus", onReturn)
-    document.addEventListener("visibilitychange", onReturn)
-    return () => {
-      window.clearTimeout(timer)
-      unsubscribe()
-      window.removeEventListener("focus", onReturn)
-      document.removeEventListener("visibilitychange", onReturn)
-    }
-  }, [refresh])
-
-  React.useEffect(() => {
-    if (state.data?.reservation_status !== "held" || !state.data.expires_at) return
-    const delay = Math.max(1000, Date.parse(state.data.expires_at) - Date.now() + 1000)
-    const timer = window.setTimeout(() => { if (!document.hidden) void refresh() }, delay)
-    return () => window.clearTimeout(timer)
-  }, [state.data?.reservation_status, state.data?.expires_at, refresh])
-
-  return { ...state, refresh }
-}
-
 export function OrderHistory() {
   const [page, setPage] = React.useState(1)
   const { data, error, status, refresh } = useOrderPage(page)
@@ -250,7 +201,7 @@ function OrderRow({ order }: { order: CustomerOrderSummary }) {
 }
 
 export function OrderDetail({ code, invoice = false }: { code: string; invoice?: boolean }) {
-  const { data, error, status, refresh } = useOrderDetail(code)
+  const { data, error, status, refresh, payment } = useOrderDetail(code)
   const next = invoice ? `${orderHref(code)}/invoice` : orderHref(code)
 
   if (status === "loading") return <OrderDetailLoading />
@@ -258,10 +209,10 @@ export function OrderDetail({ code, invoice = false }: { code: string; invoice?:
   if (status === "error" || !data) return <LoadFailure message={error || "Không tìm thấy đơn hàng này."} onRetry={() => void refresh()} backToOrders />
   if (invoice) return <Invoice order={data} />
 
-  return <OrderDetailContent order={data} onRefresh={refresh} />
+  return <OrderDetailContent order={data} onRefresh={refresh} payable={!!payment && canPay(payment)} />
 }
 
-function OrderStockStatus({ order, onRefresh }: { order: CustomerOrderDetail; onRefresh: () => Promise<void> }) {
+function OrderStockStatus({ order, onRefresh, payable }: { payable: boolean; order: CustomerOrderDetail; onRefresh: () => Promise<void> }) {
   const { refresh: refreshCart } = useCart()
   const [pending, setPending] = React.useState(false)
   const [error, setError] = React.useState("")
@@ -293,18 +244,21 @@ function OrderStockStatus({ order, onRefresh }: { order: CustomerOrderDetail; on
       <p>Đã hết thời gian giữ hàng. Hãy mở giỏ hàng để xem sản phẩm còn hàng không trước khi đặt lại.</p>}
     {order.reservation_status === "released" && <p>CycleGo đã ngừng giữ sản phẩm cho đơn này.</p>}
     {order.payment_needs_review && <p role="alert">CycleGo đang kiểm tra khoản thanh toán này. Trước khi trả tiền lần nữa, hãy gửi mã đơn hàng cho bộ phận hỗ trợ.</p>}
+    {payable && !pending && (
+      <Link href={paymentPath(order.order_code)} className={cn(buttonVariants({ size: "lg" }), "min-h-11")}>
+        {order.payment_status === "FAILED" || order.payment_status === "EXPIRED" ? "Thử thanh toán lại" : "Thanh toán qua Stripe"}
+      </Link>
+    )}
     {order.status === "PENDING_PAYMENT" && !order.payment_needs_review &&
       <Button type="button" variant="outline" disabled={pending} onClick={() => void cancel()}>
         {pending ? "Đang hủy…" : "Hủy đơn và trả lại hàng"}
       </Button>}
-    {order.status === "PENDING_PAYMENT" && order.reservation_status === "held" && !order.payment_needs_review &&
-      <Link href={`/checkout/payment?order_code=${encodeURIComponent(order.order_code)}`} className="font-semibold text-brand-700 underline">Tiếp tục thanh toán</Link>}
     <Button type="button" variant="outline" disabled={pending} onClick={() => void onRefresh()}>Cập nhật trạng thái</Button>
     {error && <p role="alert" className="text-danger-600">{error}</p>}
   </section>
 }
 
-function OrderDetailContent({ order, onRefresh }: { order: CustomerOrderDetail; onRefresh: () => Promise<void> }) {
+function OrderDetailContent({ order, onRefresh, payable }: { payable: boolean; order: CustomerOrderDetail; onRefresh: () => Promise<void> }) {
   return (
     <div className="space-y-5">
       <section>
@@ -317,16 +271,13 @@ function OrderDetailContent({ order, onRefresh }: { order: CustomerOrderDetail; 
 
       <Tracking order={order} />
       <p>Phương thức giao hàng: {order.delivery_method === "express" ? "Giao nhanh" : "Giao thường"}</p>
-      <OrderStockStatus order={order} onRefresh={onRefresh} />
+      <OrderStockStatus payable={payable} order={order} onRefresh={onRefresh} />
 
-      <Card className="border-navy-100 bg-white shadow-sm">
-        <CardHeader className="border-b border-navy-100 pb-4"><CardTitle className="text-h3 text-navy-900">Sản phẩm đã mua</CardTitle></CardHeader>
-        <CardContent className="p-0"><ul className="divide-y divide-navy-100">{order.items.map((item) => <li key={item.variant_id} className="flex gap-4 p-5"><div className="grid size-14 shrink-0 place-items-center rounded-xl bg-navy-50 text-navy-700"><Package className="size-5" aria-hidden="true" /></div><div className="min-w-0 flex-1"><p className="text-caption font-semibold text-brand-700">{item.sku_at_purchase}</p><h3 className="mt-1 font-semibold text-navy-900">{item.product_name_at_purchase}</h3><p className="mt-1 text-body-sm text-fg-muted">{[item.size_at_purchase && `Cỡ ${item.size_at_purchase}`, item.color_at_purchase, `SL ${item.quantity}`].filter(Boolean).join(" · ")}</p></div><div className="text-right"><p className="text-caption text-fg-muted">{formatPrice(item.unit_price_minor)} / SP</p><p className="mt-1 text-body font-semibold tabular-nums text-navy-900">{formatPrice(item.line_subtotal_minor)}</p></div></li>)}</ul></CardContent>
-      </Card>
+      <OrderItems order={order} title="Sản phẩm đã mua" />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card className="border-navy-100 bg-white shadow-sm"><CardHeader><CardTitle className="text-h3 text-navy-900">Thông tin giao hàng</CardTitle></CardHeader><CardContent className="space-y-1 text-body-sm leading-6 text-fg-muted"><p className="font-semibold text-navy-900">{order.recipient_name}</p><p>{order.recipient_phone}</p><p>{order.shipping_address_text}</p></CardContent></Card>
-        <Card className="border-navy-100 bg-white shadow-sm"><CardHeader><CardTitle className="text-h3 text-navy-900">Thanh toán</CardTitle></CardHeader><CardContent><PaymentSummary order={order} /></CardContent></Card>
+        <Card className="border-navy-100 bg-white shadow-sm"><CardHeader><CardTitle className="text-h3 text-navy-900">Thanh toán</CardTitle></CardHeader><CardContent><OrderTotals order={order} status={paymentLabel(order.payment_status)} /></CardContent></Card>
       </div>
 
       {isPaid(order.payment_status) && <Link href={`${orderHref(order.order_code)}/invoice`} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-11 border-navy-200 bg-white text-navy-700 hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700")}><ReceiptText className="size-4" aria-hidden="true" /> Xem hóa đơn</Link>}
@@ -341,14 +292,10 @@ function Tracking({ order }: { order: CustomerOrderDetail }) {
   return <Card className="border-navy-100 bg-white shadow-sm"><CardHeader className="border-b border-navy-100 pb-4"><CardTitle className="text-h3 text-navy-900">Theo dõi đơn hàng</CardTitle></CardHeader><CardContent className="pt-5"><ol className="grid gap-3 sm:grid-cols-5">{labels.map((label, index) => { const active = index <= currentStep && !isCancelled; const current = index === currentStep; return <li key={label} aria-current={current ? "step" : undefined} className={cn("flex items-center gap-2 rounded-lg border p-3 text-caption font-semibold", active ? "border-brand-200 bg-brand-50 text-brand-800" : "border-navy-100 text-fg-muted")}><span className="grid size-6 shrink-0 place-items-center rounded-full bg-white text-xs">{index < currentStep ? <Check className="size-3.5" aria-hidden="true" /> : index + 1}</span>{label}</li> })}</ol>{isCancelled && <p className="mt-4 flex items-center gap-2 text-body-sm text-danger-600"><CircleAlert className="size-4 shrink-0" aria-hidden="true" /> Đơn hàng này đã hủy.</p>}</CardContent></Card>
 }
 
-function PaymentSummary({ order }: { order: CustomerOrderDetail }) {
-  return <dl className="space-y-3 text-body-sm tabular-nums text-fg-muted"><div className="flex justify-between gap-4"><dt>Tạm tính</dt><dd>{formatPrice(order.subtotal_minor)}</dd></div>{order.discount_minor > 0 && <div className="flex justify-between gap-4 text-success-600"><dt>{order.discounts.map((discount) => discount.promotion_name).join(" + ") || "Giảm giá"}</dt><dd>−{formatPrice(order.discount_minor)}</dd></div>}<div className="flex justify-between gap-4"><dt>Phí giao hàng</dt><dd>{formatPrice(order.shipping_fee_minor)}</dd></div><Separator className="bg-navy-100" /><div className="flex justify-between gap-4 text-body font-semibold text-navy-900"><dt>Tổng tiền</dt><dd className="text-price text-brand-700">{formatPrice(order.total_minor)}</dd></div><div className="flex justify-between gap-4 border-t border-navy-100 pt-3"><dt>Trạng thái thanh toán</dt><dd className="font-semibold text-navy-900">{paymentLabel(order.payment_status)}</dd></div></dl>
-}
-
 function Invoice({ order }: { order: CustomerOrderDetail }) {
   if (!isPaid(order.payment_status)) return <Card className="border-navy-100 bg-white"><CardContent className="p-8 text-center"><ReceiptText className="mx-auto size-7 text-brand-700" aria-hidden="true" /><h2 className="mt-4 text-h2 text-navy-900">Hóa đơn chưa sẵn sàng</h2><p className="mt-2 text-body-sm leading-6 text-fg-muted">Hóa đơn hiển thị sau khi hệ thống có xác nhận thanh toán.</p><Link href={orderHref(order.order_code)} className={cn(buttonVariants({ variant: "outline" }), "mt-6 border-navy-200 text-navy-700")}>Quay lại đơn hàng</Link></CardContent></Card>
 
-  return <article className="rounded-xl border border-navy-100 bg-white p-5 shadow-sm print:border-0 print:p-0 print:shadow-none sm:p-8"><div className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-navy-100 pb-6 print:hidden"><Link href={orderHref(order.order_code)} className="inline-flex items-center gap-2 text-body-sm font-semibold text-brand-700 hover:underline"><ArrowLeft className="size-4" aria-hidden="true" /> Quay lại đơn hàng</Link><Button type="button" onClick={() => window.print()} className="bg-brand-600 text-white hover:bg-brand-700"><Printer className="size-4" aria-hidden="true" /> In hóa đơn</Button></div><div className="flex flex-wrap justify-between gap-5 border-b border-navy-100 pb-6"><div><p className="text-body font-semibold text-brand-700">CycleGo</p><h2 className="mt-2 text-display-sm text-navy-900">Hóa đơn</h2><p className="mt-2 text-body-sm text-fg-muted">Đơn {order.order_code}</p></div><div className="text-body-sm sm:text-right"><PaymentStatusBadge status={order.payment_status} /><p className="mt-2 text-fg-muted">Ngày đặt: {formatDate(order.created_at)}</p></div></div><section className="my-6"><h3 className="font-semibold text-navy-900">Giao đến</h3><p className="mt-2 text-body-sm leading-6 text-fg-muted">{order.recipient_name}<br />{order.recipient_phone}<br />{order.shipping_address_text}</p></section><table className="w-full border-collapse text-left text-body-sm"><thead className="border-y border-navy-100 text-caption text-fg-muted"><tr><th className="py-3 pr-2">Sản phẩm</th><th className="px-2 py-3 text-right">SL</th><th className="px-2 py-3 text-right">Đơn giá</th><th className="py-3 pl-2 text-right">Thành tiền</th></tr></thead><tbody className="divide-y divide-navy-100">{order.items.map((item) => <tr key={item.variant_id}><td className="py-3 pr-2 font-medium text-navy-900">{item.product_name_at_purchase}{(item.size_at_purchase || item.color_at_purchase) && <p className="mt-1 text-caption font-normal text-fg-muted">{[item.size_at_purchase, item.color_at_purchase].filter(Boolean).join(" · ")}</p>}</td><td className="px-2 py-3 text-right">{item.quantity}</td><td className="px-2 py-3 text-right">{formatPrice(item.unit_price_minor)}</td><td className="py-3 pl-2 text-right font-medium">{formatPrice(item.line_subtotal_minor)}</td></tr>)}</tbody></table><div className="ml-auto mt-5 max-w-sm"><PaymentSummary order={order} /></div></article>
+  return <article className="rounded-xl border border-navy-100 bg-white p-5 shadow-sm print:border-0 print:p-0 print:shadow-none sm:p-8"><div className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-navy-100 pb-6 print:hidden"><Link href={orderHref(order.order_code)} className="inline-flex items-center gap-2 text-body-sm font-semibold text-brand-700 hover:underline"><ArrowLeft className="size-4" aria-hidden="true" /> Quay lại đơn hàng</Link><Button type="button" onClick={() => window.print()} className="bg-brand-600 text-white hover:bg-brand-700"><Printer className="size-4" aria-hidden="true" /> In hóa đơn</Button></div><div className="flex flex-wrap justify-between gap-5 border-b border-navy-100 pb-6"><div><p className="text-body font-semibold text-brand-700">CycleGo</p><h2 className="mt-2 text-display-sm text-navy-900">Hóa đơn</h2><p className="mt-2 text-body-sm text-fg-muted">Đơn {order.order_code}</p></div><div className="text-body-sm sm:text-right"><PaymentStatusBadge status={order.payment_status} /><p className="mt-2 text-fg-muted">Ngày đặt: {formatDate(order.created_at)}</p></div></div><section className="my-6"><h3 className="font-semibold text-navy-900">Giao đến</h3><p className="mt-2 text-body-sm leading-6 text-fg-muted">{order.recipient_name}<br />{order.recipient_phone}<br />{order.shipping_address_text}</p></section><table className="w-full border-collapse text-left text-body-sm"><thead className="border-y border-navy-100 text-caption text-fg-muted"><tr><th className="py-3 pr-2">Sản phẩm</th><th className="px-2 py-3 text-right">SL</th><th className="px-2 py-3 text-right">Đơn giá</th><th className="py-3 pl-2 text-right">Thành tiền</th></tr></thead><tbody className="divide-y divide-navy-100">{order.items.map((item) => <tr key={item.variant_id}><td className="py-3 pr-2 font-medium text-navy-900">{item.product_name_at_purchase}{(item.size_at_purchase || item.color_at_purchase) && <p className="mt-1 text-caption font-normal text-fg-muted">{[item.size_at_purchase, item.color_at_purchase].filter(Boolean).join(" · ")}</p>}</td><td className="px-2 py-3 text-right">{item.quantity}</td><td className="px-2 py-3 text-right">{formatPrice(item.unit_price_minor)}</td><td className="py-3 pl-2 text-right font-medium">{formatPrice(item.line_subtotal_minor)}</td></tr>)}</tbody></table><div className="ml-auto mt-5 max-w-sm"><OrderTotals order={order} status={paymentLabel(order.payment_status)} /></div></article>
 }
 
 function OrderStatusBadge({ status }: { status: string }) {

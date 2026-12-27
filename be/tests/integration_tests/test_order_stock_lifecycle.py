@@ -16,6 +16,7 @@ from app.model.payment import Payment
 from app.model.payment_event import PaymentEvent
 from app.services.inventory_service import InventoryService, ReservationConflict
 from tests.integration_tests.test_checkout_order_api import checkout, register, seed_checkout
+from tests.integration_tests.test_payment_webhook import SECRET, send
 
 
 @pytest.fixture
@@ -29,6 +30,41 @@ def pending_order(client, mail_outbox, monkeypatch):
 
 def order_path(seed):
     return f"/api/v1/orders/{seed['order']['order_code']}"
+
+
+def test_delayed_and_duplicate_webhook_syncs_history_detail_and_stock(client, pending_order, monkeypatch):
+    monkeypatch.setattr(configs, "STRIPE_WEBHOOK_SECRET", SECRET)
+    monkeypatch.setattr(configs, "STRIPE_SECRET_KEY", "sk_test_fixture")
+    order = pending_order["order"]
+    headers = pending_order["headers"]
+    with db.session() as session, session.begin():
+        session.add(Payment(
+            order_id=order["id"], method="stripe", external_session_id="cs_test",
+            amount_minor=order["total_minor"], currency="VND", status="PENDING",
+        ))
+
+    def check_state(status, payment, reservation, on_hand, reserved):
+        detail = client.get(order_path(pending_order), headers=headers).json()["data"]
+        summary, = client.get("/api/v1/orders", headers=headers).json()["data"]["items"]
+        for record in (summary, detail):
+            assert record["order_code"] == order["order_code"]
+            assert (record["status"], record["payment_status"]) == (status, payment)
+        assert detail["reservation_status"] == reservation
+        with db.session() as session:
+            stock = session.get(Inventory, pending_order["variant_id"])
+            assert (stock.on_hand, stock.reserved) == (on_hand, reserved)
+
+    # The browser can return before the signed event arrives.
+    check_state("PENDING_PAYMENT", "PENDING", "held", 3, 2)
+    assert client.get("/api/v1/cart", headers=headers).json()["data"]["items"][0]["quantity"] == 2
+    for _ in range(2):
+        response = send(
+            client, event_id="evt_mc07", client_reference_id=order["order_code"],
+            metadata={"order_code": order["order_code"]}, amount_total=order["total_minor"],
+        )
+        assert response.status_code == 200
+        check_state("PAID", "PAID", "captured", 1, 0)
+        assert client.get("/api/v1/cart", headers=headers).json()["data"]["items"] == []
 
 
 def test_cancel_releases_once_and_preserves_cart(client, pending_order):

@@ -29,10 +29,10 @@ import {
   type CustomerOrderPage,
   type CustomerOrderSummary,
 } from "@/lib/api/orders"
-import { getAccessToken, isCurrentSession, subscribeToAuthChanges } from "@/lib/auth-session"
+import { ensureAccessToken, getAccessToken, isCurrentSession, subscribeToAuthChanges } from "@/lib/auth-session"
 import { formatVnd as formatPrice } from "@/lib/format"
 import { useOrderDetail } from "@/lib/use-order-detail"
-import { canPay, paymentPath } from "@/lib/payment"
+import { awaitingConfirmation, canPay, newlyPaid, paymentPath } from "@/lib/payment"
 import { useCart } from "@/components/section/user/cart/cart-provider"
 import { clearCheckoutAttempt } from "@/lib/checkout-attempt"
 
@@ -87,41 +87,82 @@ function orderHref(code: string) {
   return `/account/orders/${encodeURIComponent(code)}`
 }
 
-function useOrderPage(page: number) {
-  const [state, setState] = React.useState<LoadState<CustomerOrderPage>>(emptyState)
+function usePaymentSync(
+  data: CustomerOrderDetail | CustomerOrderPage | null,
+  waiting: boolean,
+  refresh: (background?: boolean) => Promise<void>,
+) {
+  const { refresh: refreshCart } = useCart()
+  const previous = React.useRef<CustomerOrderSummary[]>([])
+  const checks = React.useRef(0)
 
-  const refresh = React.useCallback(async () => {
-    const token = getAccessToken()
-    if (!token) {
-      setState({ data: null, error: null, status: "unauthenticated" })
+  React.useEffect(() => {
+    const orders = !data ? [] : "order_code" in data ? [data] : data.items
+    if (newlyPaid(previous.current, orders)) void refreshCart()
+    previous.current = orders
+    if (!waiting) {
+      checks.current = 0
       return
     }
 
-    setState((current) => ({ ...current, error: null, status: "loading" }))
+    // Match the receipt page's short polling window. Schedule the next check
+    // only after a fresh response, so a slow API never builds up requests.
+    if (checks.current >= 15) return
+    const timer = window.setTimeout(() => {
+      if (document.hidden) return
+      ++checks.current
+      void refresh(true)
+    }, 2000)
+    return () => window.clearTimeout(timer)
+  }, [data, waiting, refresh, refreshCart])
+}
+
+function useOrderPage(page: number) {
+  const [state, setState] = React.useState<LoadState<CustomerOrderPage>>(emptyState)
+  const active = React.useRef<AbortController | null>(null)
+
+  const refresh = React.useCallback(async (background = false) => {
+    active.current?.abort()
+    const controller = new AbortController()
+    active.current = controller
+    const { signal } = controller
+    if (!background) setState(emptyState)
     try {
-      const data = await getOrders(token, page, pageSize)
-      if (!isCurrentSession(token)) return
+      const token = await ensureAccessToken()
+      if (signal.aborted) return
+      if (!token) {
+        setState({ data: null, error: null, status: "unauthenticated" })
+        return
+      }
+      const data = await getOrders(token, page, pageSize, AbortSignal.any([signal, AbortSignal.timeout(15_000)]))
+      if (signal.aborted || !isCurrentSession(token)) return
       setState({ data, error: null, status: "ready" })
     } catch (error) {
-      if (!isCurrentSession(token)) return
+      if (signal.aborted) return
       if (isUnauthenticated(error)) {
         setState({ data: null, error: null, status: "unauthenticated" })
         return
       }
-      setState({ data: null, error: errorMessage(error, "Bạn có thể thử lại sau ít phút."), status: "error" })
+      setState((current) => background && current.data
+        ? { ...current, error: "Chưa cập nhật được trạng thái thanh toán." }
+        : { data: null, error: errorMessage(error, "Bạn có thể thử lại sau ít phút."), status: "error" })
     }
   }, [page])
 
   React.useEffect(() => {
     const timer = window.setTimeout(() => void refresh(), 0)
     const unsubscribe = subscribeToAuthChanges(() => void refresh())
-    const onReturn = () => { if (!document.hidden) void refresh() }
+    const onReturn = () => { if (!document.hidden) void refresh(true) }
+    const onRestore = (event: PageTransitionEvent) => { if (event.persisted) onReturn() }
     window.addEventListener("focus", onReturn)
+    window.addEventListener("pageshow", onRestore)
     document.addEventListener("visibilitychange", onReturn)
     return () => {
+      active.current?.abort()
       window.clearTimeout(timer)
       unsubscribe()
       window.removeEventListener("focus", onReturn)
+      window.removeEventListener("pageshow", onRestore)
       document.removeEventListener("visibilitychange", onReturn)
     }
   }, [refresh])
@@ -132,6 +173,8 @@ function useOrderPage(page: number) {
 export function OrderHistory() {
   const [page, setPage] = React.useState(1)
   const { data, error, status, refresh } = useOrderPage(page)
+  const waiting = !!data?.items.some(awaitingConfirmation)
+  usePaymentSync(data, waiting, refresh)
 
   return (
     <section className="space-y-5 rounded-2xl border border-navy-100 bg-white p-5 shadow-sm sm:p-8">
@@ -143,6 +186,11 @@ export function OrderHistory() {
       {status === "loading" && <OrderListLoading />}
       {status === "unauthenticated" && <SignInRequired next="/account/orders" />}
       {status === "error" && <LoadFailure message={error} onRetry={() => void refresh()} />}
+      {status === "ready" && (waiting || error) &&
+        <p role="status" className="text-body-sm text-fg-muted">
+          {error || "Đang chờ xác nhận thanh toán. Trạng thái tự cập nhật trong 30 giây đầu."}{" "}
+          <button type="button" className="font-semibold text-brand-700 underline" onClick={() => void refresh()}>Cập nhật ngay</button>
+        </p>}
       {status === "ready" && data && <OrderList page={page} data={data} onPageChange={setPage} />}
     </section>
   )
@@ -190,7 +238,7 @@ function OrderRow({ order }: { order: CustomerOrderSummary }) {
             <OrderStatusBadge status={order.status} />
           </div>
           <p className="mt-2 text-body-sm text-fg-muted">{formatDate(order.created_at)} <span aria-hidden="true">·</span> {order.item_count} sản phẩm</p>
-          <p className="mt-1 text-caption text-fg-muted">Thanh toán: {paymentLabel(order.payment_status)}</p>
+          <p className="mt-1 text-caption text-fg-muted">Thanh toán: {awaitingConfirmation(order) ? "Đang chờ xác nhận" : paymentLabel(order.payment_status)}</p>
         </div>
         <div className="flex items-center justify-between gap-4 sm:justify-end">
           <span className="text-price tabular-nums text-navy-900">{formatPrice(order.total_minor)}</span>
@@ -203,6 +251,7 @@ function OrderRow({ order }: { order: CustomerOrderSummary }) {
 
 export function OrderDetail({ code, invoice = false }: { code: string; invoice?: boolean }) {
   const { data, error, status, refresh, payment } = useOrderDetail(code)
+  usePaymentSync(data, payment === "pending", refresh)
   const next = invoice ? `${orderHref(code)}/invoice` : orderHref(code)
 
   if (status === "loading") return <OrderDetailLoading />
@@ -210,7 +259,12 @@ export function OrderDetail({ code, invoice = false }: { code: string; invoice?:
   if (status === "error" || !data) return <LoadFailure message={error || "Không tìm thấy đơn hàng này."} onRetry={() => void refresh()} backToOrders />
   if (invoice) return <Invoice order={data} />
 
-  return <OrderDetailContent order={data} onRefresh={refresh} payable={!!payment && canPay(payment)} />
+  return <>
+    {payment === "pending" && <p role="status" className="mb-4 text-body-sm text-fg-muted">
+      Đang chờ xác nhận thanh toán. Nếu đã trả tiền, bạn không cần thanh toán lại.
+    </p>}
+    <OrderDetailContent order={data} onRefresh={refresh} payable={!!payment && canPay(payment)} />
+  </>
 }
 
 function OrderStockStatus({ order, onRefresh, payable }: { payable: boolean; order: CustomerOrderDetail; onRefresh: () => Promise<void> }) {

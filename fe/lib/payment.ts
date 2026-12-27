@@ -1,4 +1,13 @@
-import type { CustomerOrderDetail } from "./api/orders";
+import type { CustomerOrderDetail, CustomerOrderSummary } from "./api/orders";
+
+export function awaitingConfirmation(order: CustomerOrderSummary) {
+  return order.status === "PENDING_PAYMENT" && order.payment_status === "PENDING";
+}
+
+export function newlyPaid(previous: CustomerOrderSummary[], current: CustomerOrderSummary[]) {
+  return current.some(order => order.payment_status === "PAID" &&
+    previous.some(before => before.order_code === order.order_code && awaitingConfirmation(before)));
+}
 
 export const paymentPath = (code: string) => `/checkout/payment?order_code=${encodeURIComponent(code)}`;
 export const receiptPath = (code: string) => `/checkout/result/${encodeURIComponent(code)}`;

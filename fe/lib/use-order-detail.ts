@@ -58,13 +58,16 @@ export function useOrderDetail(code: string) {
     const timer = window.setTimeout(() => void refresh(), 0);
     const unsubscribe = subscribeToAuthChanges(() => void refresh());
     const onReturn = () => { if (!document.hidden) void refresh(true); };
+    const onRestore = (event: PageTransitionEvent) => { if (event.persisted) onReturn(); };
     window.addEventListener("focus", onReturn);
+    window.addEventListener("pageshow", onRestore);
     document.addEventListener("visibilitychange", onReturn);
     return () => {
       cancel();
       window.clearTimeout(timer);
       unsubscribe();
       window.removeEventListener("focus", onReturn);
+      window.removeEventListener("pageshow", onRestore);
       document.removeEventListener("visibilitychange", onReturn);
     };
   }, [refresh, cancel]);

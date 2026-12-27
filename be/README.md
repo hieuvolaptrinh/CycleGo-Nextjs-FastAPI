@@ -78,7 +78,7 @@ Xem [hướng dẫn kiểm thử MH03 trên Windows và bàn giao deploy](README
 
 1. Cấu hình [Checkout MH02](README-MH02.md) và đặt `STRIPE_WEBHOOK_SECRET` trong
    `be/.env` theo đúng endpoint test. Khởi động lại backend. Không ghi khóa vào Git.
-2. Chuyển tiếp `checkout.session.completed` và `payment_intent.succeeded` đến
+2. Chuyển tiếp `checkout.session.completed`, `payment_intent.succeeded`, `payment_intent.payment_failed` và `checkout.session.expired` đến
    `POST /api/v1/payments/stripe/webhook`. Giữ nguyên nội dung yêu cầu và header
    `Stripe-Signature`. Endpoint không cần JWT. Nếu PaymentIntent đến trước, khóa API test
    cần có quyền đọc Checkout Sessions để xác định phiên tương ứng.
@@ -87,7 +87,7 @@ Xem [hướng dẫn kiểm thử MH03 trên Windows và bàn giao deploy](README
    Trang chuyển hướng thành công không xác nhận thanh toán.
 
 HTTP 200 xác nhận đã nhận sự kiện. Tra `payment_events` theo `external_event_id` để
-phân biệt `processed` (đã chốt), `already_processed` (đã chốt qua sự kiện khác),
+phân biệt `processed` (đã xử lý sự kiện, kiểm tra trạng thái đơn để xác nhận thanh toán), `already_processed` (đã chốt qua sự kiện khác),
 `ignored` (ngoài phạm vi) và `needs_review` (cần đối soát, kể cả giữ hàng hết hạn).
 Gửi lại cùng ID không tạo thêm bản ghi. Chữ ký sai trả 400, thiếu cấu hình trả 503.
 Lỗi xử lý trả 500 và hoàn tác cả giao dịch để Stripe có thể gửi lại.
@@ -96,6 +96,14 @@ Từ `be/`, dùng PostgreSQL local riêng với `DB_NAME=cyclego_test` theo
 [hướng dẫn kiểm thử MH02](README-MH02.md). Chạy
 `python -m pytest --noconftest -q tests/integration_tests/test_payment_webhook.py`.
 Các ca này ký nội dung tại chỗ và giả lập truy vấn Stripe, không cần khóa thật.
+
+## MH06–MH08 · Thư xác nhận đơn
+
+Chạy migration `f61cb0e7a802` trước khi bật backend mới. Dùng `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` và `MAILTRAP_SENDER` cho hộp thử Mailtrap. Không lưu credential trong Git.
+
+Webhook xác nhận thanh toán ghi một yêu cầu gửi thư cho mỗi đơn, lấy email tài khoản tại thời điểm thanh toán. Sau commit, tác vụ nền khóa yêu cầu, chuyển sang `SENDING`, gửi thư rồi lưu `SENT` hoặc `FAILED`. Trạng thái và thời điểm gửi nằm trong `GET /api/v1/orders/{order_code}`. Chủ đơn có thể gọi `POST /api/v1/orders/{order_code}/resend-email` khi `can_resend_email` là true. HTTP 202 xác nhận tiếp nhận yêu cầu. Đơn thiếu email cần hỗ trợ thủ công.
+
+Tác vụ chạy trong tiến trình ứng dụng. Nếu tiến trình dừng khi đang gửi, đối chiếu Mailtrap theo mã đơn trước khi xử lý bản ghi treo. Không tự phát lại thư khi chưa rõ SMTP đã nhận chưa. Xem [kịch bản nghiệm thu](../docs/handoff/mh09-mh10/README.md).
 
 ## Chatbot RAG
 

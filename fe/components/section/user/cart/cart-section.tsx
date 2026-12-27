@@ -20,8 +20,9 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
-import { formatPrice, products } from "@/lib/storefront/catalog"
+import { formatPrice } from "@/lib/storefront/catalog"
 
+import { CartSuggestions } from "./cart-suggestions"
 import { useCart } from "./cart-provider"
 import { ProductThumbnail } from "./product-thumbnail"
 
@@ -268,11 +269,10 @@ function CartFailure({ message, onRetry }: { message: string | null; onRetry: ()
 }
 
 function EmptyCart() {
-  const picks = products.slice(0, 4)
   return (
     <div className="space-y-8">
       <Card className="border-navy-100 bg-white text-center shadow-sm"><CardContent className="mx-auto flex max-w-lg flex-col items-center p-8 sm:p-14"><div className="grid size-20 place-items-center rounded-3xl bg-brand-50 text-brand-700"><ShoppingBag className="size-9" aria-hidden="true" /></div><h2 className="mt-5 text-h2 text-navy-900">Giỏ hàng của bạn đang trống</h2><p className="mt-2 text-body-sm leading-6 text-fg-muted">Khám phá xe đạp và phụ kiện phù hợp cho hành trình tiếp theo của bạn.</p><Link href="/products" className={cn(buttonVariants({ size: "lg" }), "mt-7 h-11 rounded-lg bg-brand-600 px-6 text-white hover:bg-brand-700")}>Khám phá sản phẩm <ArrowRight className="size-4" aria-hidden="true" /></Link></CardContent></Card>
-      <section aria-labelledby="cart-picks-heading"><div className="mb-4 flex items-end justify-between gap-4"><div><h2 id="cart-picks-heading" className="text-h2 text-navy-900">Gợi ý cho bạn</h2><p className="mt-1 text-body-sm text-fg-muted">Một vài lựa chọn nổi bật từ CycleGo.</p></div><Link href="/products" className="text-body-sm font-semibold text-brand-700 hover:underline">Xem tất cả</Link></div><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{picks.map((product) => <Link key={product.slug} href={`/products/${product.slug}`} className="group overflow-hidden rounded-lg border border-navy-100 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-brand-400 hover:shadow-md"><ProductThumbnail src={product.image} alt={product.name} isBike={product.type === "bike"} className="aspect-[4/3] w-full rounded-none border-0 bg-navy-50" imgClassName="group-hover:scale-105" /><div className="p-4"><p className="text-caption font-semibold text-brand-700 uppercase">{product.type === "bike" ? "Xe đạp" : "Phụ kiện"}</p><h3 className="mt-1 line-clamp-2 text-body font-semibold text-navy-900">{product.name}</h3></div></Link>)}</div></section>
+      <CartSuggestions />
     </div>
   )
 }

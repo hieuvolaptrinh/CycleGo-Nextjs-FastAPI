@@ -64,8 +64,33 @@ function isImageUrl(value: string) {
   return /^https?:\/\//.test(value) && URL.canParse(value);
 }
 
-function imageUrls(value: string) {
+export const MAX_PRODUCT_IMAGES = 20;
+export const MAX_IMAGE_FILE_BYTES = 5 * 1024 * 1024;
+export const ALLOWED_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+export function parseImageUrlList(value: string): string[] {
   return value.split("\n").map(s => s.trim()).filter(Boolean);
+}
+
+export function formatImageUrlList(urls: string[]): string {
+  return urls.map(s => s.trim()).filter(Boolean).join("\n");
+}
+
+export function validateImageFile(file: { type: string; size: number }): string | null {
+  if (!ALLOWED_IMAGE_MIME_TYPES.has(file.type.toLowerCase())) {
+    return "Chỉ hỗ trợ tệp ảnh định dạng JPG, PNG hoặc WebP.";
+  }
+  if (file.size <= 0) {
+    return "Tệp ảnh không được để trống.";
+  }
+  if (file.size > MAX_IMAGE_FILE_BYTES) {
+    return "Dung lượng ảnh vượt quá giới hạn 5 MB.";
+  }
+  return null;
+}
+
+function imageUrls(value: string) {
+  return parseImageUrlList(value);
 }
 
 export function productPayload(d: ProductDraft, original: AdminProduct | null): Record<string, unknown> {

@@ -61,6 +61,7 @@ class Container(containers.DeclarativeContainer):
             "app.api.v1.endpoints.admin_inventory",
             "app.api.v1.endpoints.admin_order",
             "app.api.v1.endpoints.admin_product",
+            "app.api.v1.endpoints.admin_upload",
             "app.api.v1.endpoints.cart",
             "app.api.v1.endpoints.payment",
             "app.api.v1.endpoints.order",

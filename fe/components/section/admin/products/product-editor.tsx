@@ -1,17 +1,37 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type InputHTMLAttributes, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ChangeEvent } from "react";
+import Image from "next/image";
+import { ImagePlus, Trash2, Upload } from "lucide-react";
 import { StoreField, storeInputClasses } from "@/components/storefront/form-field";
 import { StoreButton } from "@/components/storefront/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { adminApi, ApiRequestError } from "@/lib/api";
 import { listAdminCategories } from "@/lib/api/admin-categories";
 import { slugifyCategoryName } from "@/lib/admin-category";
-import { productDraft, productFieldErrors, productPayload, validateProduct, type ProductDraft, type ProductErrors } from "@/lib/admin-product";
+import {
+  formatImageUrlList,
+  MAX_PRODUCT_IMAGES,
+  parseImageUrlList,
+  productDraft,
+  productFieldErrors,
+  productPayload,
+  validateImageFile,
+  validateProduct,
+  type ProductDraft,
+  type ProductErrors,
+} from "@/lib/admin-product";
 import type { AdminOption, AdminProduct } from "@/lib/types";
 
 const sectionStyle = "grid gap-3 sm:grid-cols-2";
 type Key = keyof ProductDraft;
+
+type UploadedImageResponse = {
+  url: string;
+  content_type: string;
+  size_bytes: number;
+  filename: string | null;
+};
 
 async function allCategories() {
   const first = await listAdminCategories(1, 100);
@@ -32,9 +52,13 @@ export function ProductEditor({ product, onClose, onSaved }: {
   const [errors, setErrors] = useState<ProductErrors>({});
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [uploadingImages, setUploadingImages] = useState(false);
   const [options, setOptions] = useState<{ categories: AdminOption[]; brands: AdminOption[] } | null>(null);
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const imageList = parseImageUrlList(draft.image_urls);
 
   useEffect(() => {
     let current = true;
@@ -51,6 +75,70 @@ export function ProductEditor({ product, onClose, onSaved }: {
       ...(key === "name" && !customSlug ? { slug: slugifyCategoryName(value) } : {}),
     }));
     setErrors(previous => ({ ...previous, [key]: undefined }));
+  }
+
+  async function handleFilesSelected(event: ChangeEvent<HTMLInputElement>) {
+    const selectedFiles = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (!selectedFiles.length || uploadingImages) return;
+
+    const remaining = MAX_PRODUCT_IMAGES - imageList.length;
+    if (remaining <= 0) {
+      setErrors(previous => ({
+        ...previous,
+        image_urls: `Mỗi sản phẩm tối đa ${MAX_PRODUCT_IMAGES} ảnh.`,
+      }));
+      return;
+    }
+
+    const filesToUpload = selectedFiles.slice(0, remaining);
+    for (const file of filesToUpload) {
+      const validationMessage = validateImageFile(file);
+      if (validationMessage) {
+        setErrors(previous => ({ ...previous, image_urls: validationMessage }));
+        return;
+      }
+    }
+
+    setErrors(previous => ({ ...previous, image_urls: undefined }));
+    setUploadingImages(true);
+    const uploadedUrls: string[] = [];
+    try {
+      for (const file of filesToUpload) {
+        const formData = new FormData();
+        formData.append("file", file);
+        const uploaded = await adminApi.post<UploadedImageResponse>("uploads/images", formData);
+        uploadedUrls.push(uploaded.url);
+      }
+      setDraft(previous => ({
+        ...previous,
+        image_urls: formatImageUrlList([...parseImageUrlList(previous.image_urls), ...uploadedUrls]),
+      }));
+      if (selectedFiles.length > remaining) {
+        setErrors(previous => ({
+          ...previous,
+          image_urls: `Đã tải ${remaining} ảnh đầu tiên (tối đa ${MAX_PRODUCT_IMAGES} ảnh mỗi sản phẩm).`,
+        }));
+      }
+    } catch (cause) {
+      if (uploadedUrls.length > 0) {
+        setDraft(previous => ({
+          ...previous,
+          image_urls: formatImageUrlList([...parseImageUrlList(previous.image_urls), ...uploadedUrls]),
+        }));
+      }
+      setErrors(previous => ({
+        ...previous,
+        image_urls: cause instanceof Error ? cause.message : "Tải ảnh lên thất bại.",
+      }));
+    } finally {
+      setUploadingImages(false);
+    }
+  }
+
+  function removeImageAt(index: number) {
+    const next = imageList.filter((_, i) => i !== index);
+    change("image_urls", formatImageUrlList(next));
   }
 
   function props(key: Key) {
@@ -70,7 +158,7 @@ export function ProductEditor({ product, onClose, onSaved }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || !options) return;
+    if (saving || uploadingImages || !options) return;
     const form = event.currentTarget;
     function showErrors(next: ProductErrors) {
       setErrors(next);
@@ -97,8 +185,10 @@ export function ProductEditor({ product, onClose, onSaved }: {
     }
   }
 
-  return <Dialog open onOpenChange={open => { if (!open && !saving) onClose(); }}>
-    <DialogContent showCloseButton={!saving} style={{ width: "min(40rem, calc(100vw - 2rem))" }} className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden bg-bg p-0 text-fg sm:max-w-none">
+  const busy = saving || uploadingImages;
+
+  return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}>
+    <DialogContent showCloseButton={!busy} style={{ width: "min(40rem, calc(100vw - 2rem))" }} className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden bg-bg p-0 text-fg sm:max-w-none">
       <DialogHeader className="shrink-0 border-b border-border px-5 py-4">
         <DialogTitle className="pr-6 text-h3">{product ? "Sửa sản phẩm" : "Thêm sản phẩm"}</DialogTitle>
         <DialogDescription>{product ? product.name : "Nhập thông tin để đăng sản phẩm lên cửa hàng."}</DialogDescription>
@@ -134,15 +224,85 @@ export function ProductEditor({ product, onClose, onSaved }: {
                 {input("gear_count", "Số tốc độ", { inputMode: "numeric" })}
               </div>
             </fieldset>}
-            <StoreField {...fieldProps("image_urls", "Ảnh sản phẩm (mỗi dòng một URL)")}>
-              <textarea {...props("image_urls")} rows={2} className={storeInputClasses + " h-auto py-2"} />
+            <StoreField
+              {...fieldProps("image_urls", "Ảnh sản phẩm")}
+              hint={`Hỗ trợ JPG, PNG, WebP · Tối đa 5 MB/ảnh (${imageList.length}/${MAX_PRODUCT_IMAGES} ảnh).`}
+              hintId="product-image-urls-hint"
+            >
+              <div className="space-y-3">
+                <input
+                  ref={fileInputRef}
+                  id="product-image_urls"
+                  name="image_urls"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  disabled={busy || imageList.length >= MAX_PRODUCT_IMAGES}
+                  aria-describedby={errors.image_urls ? "error-image_urls" : "product-image-urls-hint"}
+                  className="sr-only"
+                  onChange={event => void handleFilesSelected(event)}
+                />
+                <div className="flex flex-wrap items-center gap-3">
+                  <StoreButton
+                    type="button"
+                    variant="secondary"
+                    size="md"
+                    loading={uploadingImages}
+                    disabled={saving || imageList.length >= MAX_PRODUCT_IMAGES}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload aria-hidden className="size-4" />
+                    {uploadingImages ? "Đang tải ảnh lên…" : "Chọn ảnh từ máy"}
+                  </StoreButton>
+                  {imageList.length === 0 && (
+                    <span className="inline-flex items-center gap-1.5 text-caption text-fg-muted">
+                      <ImagePlus aria-hidden className="size-4" />
+                      Chưa có ảnh nào được chọn
+                    </span>
+                  )}
+                </div>
+                {imageList.length > 0 && (
+                  <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {imageList.map((url, index) => (
+                      <li
+                        key={`${url}-${index}`}
+                        className="group relative overflow-hidden rounded-md border border-border bg-bg-subtle"
+                      >
+                        <div className="relative aspect-4/3 w-full">
+                          <Image
+                            src={url}
+                            alt={`Ảnh sản phẩm ${index + 1}`}
+                            fill
+                            unoptimized
+                            className="object-cover"
+                          />
+                        </div>
+                        {index === 0 && (
+                          <span className="absolute top-1.5 left-1.5 rounded-sm bg-navy-900/85 px-1.5 py-0.5 text-caption font-medium text-white">
+                            Ảnh chính
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-label={`Xóa ảnh ${index + 1}`}
+                          onClick={() => removeImageAt(index)}
+                          className="absolute top-1.5 right-1.5 inline-flex size-8 items-center justify-center rounded-md bg-bg/90 text-danger-600 shadow-xs transition-colors hover:bg-danger-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-50"
+                        >
+                          <Trash2 aria-hidden className="size-4" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </StoreField>
           </fieldset>
         </div>
         {message && <p role="alert" className="shrink-0 bg-danger-50 px-5 py-2 text-danger-600">{message}</p>}
         <div className="flex shrink-0 justify-end gap-2 border-t border-border bg-bg-subtle px-5 py-3">
-          <StoreButton variant="secondary" onClick={onClose} disabled={saving}>Hủy</StoreButton>
-          <StoreButton type="submit" loading={saving} disabled={!options}>{product ? "Lưu thay đổi" : "Tạo sản phẩm"}</StoreButton>
+          <StoreButton variant="secondary" onClick={onClose} disabled={busy}>Hủy</StoreButton>
+          <StoreButton type="submit" loading={saving} disabled={!options || uploadingImages}>{product ? "Lưu thay đổi" : "Tạo sản phẩm"}</StoreButton>
         </div>
       </form>
     </DialogContent>

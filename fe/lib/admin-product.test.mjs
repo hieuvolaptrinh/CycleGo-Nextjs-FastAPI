@@ -1,6 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { productAction, productDraft, productFieldErrors, productListPath, productPayload, validateProduct } from "./admin-product.ts";
+import {
+  canRestoreProduct,
+  formatImageUrlList,
+  MAX_IMAGE_FILE_BYTES,
+  parseImageUrlList,
+  productAction,
+  productDraft,
+  productFieldErrors,
+  productListPath,
+  productPayload,
+  productStockMetrics,
+  validateImageFile,
+  validateProduct,
+} from "./admin-product.ts";
 
 const bike = {
   id: 1, name: "Trail", slug: "trail", product_type: "bicycle", is_active: true,
@@ -14,10 +27,21 @@ test("search trims and encodes the query independently of pagination", () => {
   assert.equal(productListPath(" ", 1), "products?page=1&page_size=12");
 });
 
-test("ordered products can only be hidden once", () => {
+test("ordered products can only be hidden once and hidden products can be restored", () => {
   assert.equal(productAction({ has_orders: true, is_active: true }), "hide");
   assert.equal(productAction({ has_orders: true, is_active: false }), null);
   assert.equal(productAction({ has_orders: false, is_active: true }), "delete");
+  assert.equal(canRestoreProduct({ is_active: false }), true);
+  assert.equal(canRestoreProduct({ is_active: true }), false);
+});
+
+test("productStockMetrics normalizes optional stock counts to non-negative integers", () => {
+  assert.deepEqual(productStockMetrics({ variant_count: 3, total_on_hand: 10, total_available: 8 }), {
+    variants: 3, onHand: 10, available: 8,
+  });
+  assert.deepEqual(productStockMetrics({ variant_count: 0 }), {
+    variants: 0, onHand: 0, available: 0,
+  });
 });
 
 test("empty draft reports each required field, retaining the other input", () => {
@@ -61,4 +85,21 @@ test("FastAPI 422 paths map to the corresponding form controls", () => {
     { field: "slug", message: "Invalid slug" },
     { field: null, message: "Invalid request" },
   ]), { gear_count: "Invalid gear count", image_urls: "Invalid URL", slug: "Invalid slug" });
+});
+
+test("validateImageFile accepts JPG/PNG/WebP up to 5 MB and rejects invalid or oversized files", () => {
+  assert.equal(validateImageFile({ type: "image/png", size: 1024 }), null);
+  assert.equal(validateImageFile({ type: "image/jpeg", size: MAX_IMAGE_FILE_BYTES }), null);
+  assert.equal(validateImageFile({ type: "image/webp", size: 2048 }), null);
+  assert.ok(validateImageFile({ type: "application/pdf", size: 1024 }));
+  assert.ok(validateImageFile({ type: "image/png", size: 0 }));
+  assert.ok(validateImageFile({ type: "image/png", size: MAX_IMAGE_FILE_BYTES + 1 }));
+});
+
+test("parseImageUrlList and formatImageUrlList round-trip uploaded image URLs", () => {
+  assert.deepEqual(parseImageUrlList(" https://cdn.test/a.png \n\n/b.webp "), [
+    "https://cdn.test/a.png",
+    "/b.webp",
+  ]);
+  assert.equal(formatImageUrlList(["https://cdn.test/a.png", "/b.webp"]), "https://cdn.test/a.png\n/b.webp");
 });

@@ -20,6 +20,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatPrice } from "@/lib/storefront/catalog"
 
+import { CartSuggestions } from "./cart-suggestions"
 import { useCart } from "./cart-provider"
 import { ProductThumbnail } from "./product-thumbnail"
 
@@ -119,5 +120,20 @@ function DrawerError() {
 }
 
 function DrawerEmpty({ onClose }: { onClose: () => void }) {
-  return <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center"><div className="grid size-14 place-items-center rounded-2xl bg-brand-50 text-brand-700"><ShoppingBag className="size-6" aria-hidden="true" /></div><h2 className="mt-4 text-h3 text-navy-900">Giỏ hàng đang trống</h2><p className="mt-2 text-body-sm leading-6 text-fg-muted">Khám phá các mẫu xe và phụ kiện phù hợp cho bạn.</p><Link href="/products" onClick={onClose} className={cn(buttonVariants({ size: "lg" }), "mt-6 h-11 rounded-lg bg-brand-600 text-white hover:bg-brand-700")}>Mua sắm ngay <ArrowRight className="size-4" aria-hidden="true" /></Link></div>
+  return (
+    <ScrollArea className="min-h-0 flex-1">
+      <div className="flex flex-col items-center px-6 py-8 text-center">
+        <div className="grid size-14 place-items-center rounded-2xl bg-brand-50 text-brand-700">
+          <ShoppingBag className="size-6" aria-hidden="true" />
+        </div>
+        <h2 className="mt-4 text-h3 text-navy-900">Giỏ hàng đang trống</h2>
+        <p className="mt-2 text-body-sm leading-6 text-fg-muted">Khám phá các mẫu xe và phụ kiện phù hợp cho bạn.</p>
+        <Link href="/products" onClick={onClose}
+          className={cn(buttonVariants({ size: "lg" }), "mt-6 h-11 rounded-lg bg-brand-600 text-white hover:bg-brand-700")}>
+          Mua sắm ngay <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      </div>
+      <CartSuggestions onClose={onClose} />
+    </ScrollArea>
+  )
 }

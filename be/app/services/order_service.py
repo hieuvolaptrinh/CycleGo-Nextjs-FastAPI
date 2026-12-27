@@ -45,6 +45,7 @@ PENDING_PAYMENT = "PENDING_PAYMENT"
 VND = "VND"
 ORDER_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 ORDER_STATUS_TRANSITIONS: dict[str, tuple[AdminOrderStatus, str]] = {
+    PENDING_PAYMENT: ("cancelled", "CANCELLED"),
     "PAID": ("processing", "PROCESSING"),
     "PROCESSING": ("shipping", "SHIPPING"),
     "SHIPPING": ("completed", "COMPLETED"),
@@ -419,8 +420,18 @@ class CheckoutOrderService:
             )
 
 
+def can_admin_cancel_order(session: Session, order: Order, *, payment_needs_review: bool) -> bool:
+    """Use the same eligibility rule for admin detail and the locked update."""
+    return (
+        order.status == PENDING_PAYMENT
+        and order.payment_status not in ("PAID", "REFUNDED")
+        and not payment_needs_review
+        and not OrderRepository.has_settled_payment(session, OrderSnapshotService._order_id(order))
+    )
+
+
 class OrderStatusService:
-    """Apply one valid admin fulfilment transition and persist its audit trail."""
+    """Apply one valid admin status transition and persist its audit trail."""
 
     def __init__(self, repository: OrderRepository) -> None:
         self.repository = repository
@@ -430,6 +441,8 @@ class OrderStatusService:
         order_code: str,
         next_status: AdminOrderStatus,
         changed_by_user_id: int,
+        *,
+        reason: str | None = None,
     ) -> OrderStatusResponse:
         with self.repository.session_factory() as session:
             with session.begin():
@@ -447,13 +460,26 @@ class OrderStatusService:
                     )
 
                 persisted_status = transition[1]
+                order_id = OrderSnapshotService._order_id(order)
+                if persisted_status == "CANCELLED":
+                    reason = (reason or "").strip()
+                    if not reason:
+                        raise ValidationError("A cancellation reason is required")
+                    # A successful Stripe event after hold expiry can leave both
+                    # statuses pending while the payment awaits reconciliation.
+                    if not can_admin_cancel_order(
+                        session, order, payment_needs_review=self.repository.payment_needs_review(session, order_id)
+                    ):
+                        raise ConflictError("order_not_cancellable")
+                    try:
+                        InventoryService(session).release(order_id)
+                    except ReservationConflict as error:
+                        raise ConflictError(str(error)) from error
+
                 changed_at = self.repository.database_time(session)
                 order.status = persisted_status
                 if persisted_status == "COMPLETED":
                     order.completed_at = changed_at
-                order_id = order.id
-                if order_id is None:
-                    raise RuntimeError("Order must be persisted before its status can change")
                 self.repository.add_status_history(
                     session,
                     order_id=order_id,
@@ -461,6 +487,7 @@ class OrderStatusService:
                     next_status=persisted_status,
                     changed_by_user_id=changed_by_user_id,
                     changed_at=changed_at,
+                    reason=reason,
                 )
                 session.flush()
                 return OrderStatusResponse(
@@ -468,6 +495,26 @@ class OrderStatusService:
                     status=order.status,
                     completed_at=order.completed_at,
                 )
+
+
+def order_delivery_info(session: Session, order: Order) -> dict:
+    """Read the same delivery, reservation and review fields for both detail views."""
+    order_id = OrderSnapshotService._order_id(order)
+    inventory = InventoryRepository(session)
+    holds = inventory.reservations(order_id)
+    status = holds[0].status if holds else None
+    expires_at = min((hold.expires_at for hold in holds), default=None)
+    if status == "held" and expires_at is not None and expires_at <= inventory.database_time():
+        status = "expired"
+    return {
+        "delivery_method": order.delivery_method,
+        "reservation_status": status,
+        "expires_at": expires_at,
+        "payment_needs_review": (
+            order.payment_status not in ("PAID", "REFUNDED")
+            and OrderRepository.payment_needs_review(session, order_id)
+        ),
+    }
 
 
 class OrderReadService:
@@ -509,28 +556,21 @@ class OrderReadService:
                 order_id
             )
             summary = self._summary(order, len(items), payment_status)
-            inventory = InventoryRepository(session)
-            holds = inventory.reservations(order_id)
-            reservation_status = holds[0].status if holds else None
-            expires_at = min((hold.expires_at for hold in holds), default=None)
-            if reservation_status == "held" and expires_at <= inventory.database_time():
-                reservation_status = "expired"
+            delivery = order_delivery_info(session, order)
+            email = self.repository.confirmation(session, order_id) if order.payment_status == "PAID" else None
             return CustomerOrderDetailResponse(
                 **summary.model_dump(),
+                email_status=email.status if email else None,
+                email_sent_at=email.sent_at if email else None,
+                can_resend_email=bool(email and email.status == "FAILED" and email.recipient_email),
                 discounts=OrderSnapshotService.discount_info(self.repository.order_discounts(session, order_id)),
-                reservation_status=reservation_status,
-                expires_at=expires_at,
-                payment_needs_review=(
-                    order.payment_status not in ("PAID", "REFUNDED")
-                    and self.repository.payment_needs_review(session, order_id)
-                ),
+                **delivery,
                 recipient_name=order.recipient_name,
                 recipient_phone=order.recipient_phone,
                 shipping_address_text=order.shipping_address_text,
                 subtotal_minor=order.subtotal_minor,
                 discount_minor=order.discount_minor,
                 shipping_fee_minor=order.shipping_fee_minor,
-                delivery_method=order.delivery_method,
                 items=[
                     OrderSnapshotItemResponse(
                         variant_id=item.variant_id,

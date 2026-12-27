@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { MessageCircle, RotateCcw, Send, X } from "lucide-react"
 import { cn } from "cn"
 
@@ -21,6 +22,8 @@ const suggestions = [
 ]
 
 export function ChatWidget() {
+  const pathname = usePathname()
+  const checkout = pathname === "/checkout" || pathname.startsWith("/checkout/")
   const [open, setOpen] = React.useState(false)
   const [question, setQuestion] = React.useState("")
   const [turns, setTurns] = React.useState<Turn[]>([])
@@ -65,8 +68,11 @@ export function ChatWidget() {
       <PopoverTrigger
         aria-label={open ? "Đóng trợ lý tư vấn" : "Mở trợ lý tư vấn CycleGo"}
         title="Tư vấn chọn xe"
-        // Mobile keeps clear of the sticky buy bar on product pages.
-        className="fixed right-4 bottom-24 z-30 grid size-12 cursor-pointer place-items-center rounded-full bg-brand-600 text-white shadow-lg transition-colors hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 md:right-6 md:bottom-6"
+        // Keep mobile checkout totals clear and leave room for the product page buy bar.
+        className={cn(
+          "right-4 grid cursor-pointer place-items-center rounded-full bg-brand-600 text-white shadow-lg transition-colors hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 md:fixed md:right-6 md:bottom-6 md:z-30 md:size-12",
+          checkout ? "max-md:absolute max-md:top-2.5 max-md:z-10 max-md:size-11" : "max-md:fixed max-md:bottom-24 max-md:z-30 max-md:size-12",
+        )}
       >
         {open ? <X className="size-5" aria-hidden="true" /> : <MessageCircle className="size-5" aria-hidden="true" />}
       </PopoverTrigger>

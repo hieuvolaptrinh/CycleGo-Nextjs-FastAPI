@@ -124,12 +124,26 @@ export type AdminOrderItemSnapshot = {
 };
 
 export type AdminOrderDetail = AdminOrderSummary & {
+  can_cancel: boolean;
+  delivery_method: "standard" | "express";
+  reservation_status: "held" | "captured" | "released" | "expired" | null;
+  expires_at: string | null;
+  payment_needs_review: boolean;
   recipient_phone: string;
   shipping_address_text: string;
   subtotal_minor: number;
   discount_minor: number;
   shipping_fee_minor: number;
   items: AdminOrderItemSnapshot[];
+};
+
+export type AdminOrderHistoryEntry = {
+  previous_status: AdminOrderStatus;
+  next_status: AdminOrderStatus;
+  changed_at: string;
+  changed_by_user_id: number;
+  changed_by_name: string | null;
+  reason: string | null;
 };
 
 export type AdminOrderStatusUpdateResponse = {

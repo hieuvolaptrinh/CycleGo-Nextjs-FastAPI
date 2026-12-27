@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.model.order import Order
 from app.model.order_item import OrderItem
+from app.model.order_email import OrderEmail
+from app.model.user import User
 from app.model.order_discount import OrderDiscount
 from app.model.order_status_history import OrderStatusHistory
 from app.model.payment import Payment
@@ -78,6 +80,20 @@ class OrderRepository:
         return session.scalar(statement)
 
     @staticmethod
+    def queue_confirmation(session: Session, order: Order) -> None:
+        email = session.scalar(select(User.email).where(User.id == order.user_id))
+        session.add(OrderEmail(order_id=order.id, recipient_email=email))
+
+    @staticmethod
+    def paid_order(session: Session, code: str) -> Order | None:
+        return session.scalar(select(Order).where(Order.order_code == code, Order.payment_status == "PAID"))
+
+    @staticmethod
+    def confirmation(session: Session, order_id: int, *, lock: bool = False) -> OrderEmail | None:
+        query = select(OrderEmail).where(OrderEmail.order_id == order_id)
+        return session.scalar(query.with_for_update() if lock else query)
+
+    @staticmethod
     def payment_needs_review(session: Session, order_id: int) -> bool:
         review = (
             select(PaymentEvent.id)
@@ -117,6 +133,13 @@ class OrderRepository:
         return statuses
 
     @staticmethod
+    def has_settled_payment(session: Session, order_id: int) -> bool:
+        settled = select(Payment.id).where(
+            Payment.order_id == order_id, Payment.status.in_(("PAID", "REFUNDED"))
+        )
+        return bool(session.scalar(select(settled.exists())))
+
+    @staticmethod
     def add_status_history(
         session: Session,
         *,
@@ -125,6 +148,7 @@ class OrderRepository:
         next_status: str,
         changed_by_user_id: int,
         changed_at: datetime,
+        reason: str | None = None,
     ) -> None:
         session.add(
             OrderStatusHistory(
@@ -133,6 +157,7 @@ class OrderRepository:
                 next_status=next_status,
                 changed_by_user_id=changed_by_user_id,
                 changed_at=changed_at,
+                reason=reason,
             )
         )
 

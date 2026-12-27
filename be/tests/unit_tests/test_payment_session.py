@@ -36,13 +36,14 @@ def checkout(monkeypatch):
     repo = MagicMock(spec=PaymentRepository)
     repo.lock_order.return_value = order
     repo.stripe_attempts.return_value = []
-    repo.live_hold_deadline.return_value = NOW + timedelta(minutes=15)
+    repo.live_hold_deadline.return_value = NOW + timedelta(minutes=35)
     service = PaymentService(repo, lambda: db)
     # Other tests instantiate Container(), which rewires the shared endpoint.
     container.wire(modules=[payment])
     monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: User(id=7))
     with (
         container.payment_service.override(service),
+        patch("app.services.payment_service.OrderRepository.payment_needs_review", return_value=False),
         patch("stripe.checkout.Session") as sdk,
         TestClient(app) as client,
     ):
@@ -102,6 +103,34 @@ def test_hidden_order(checkout):
     assert not sdk.mock_calls
 
 
+@pytest.mark.parametrize("remaining", [5, 35, 45])
+def test_first_session_only_extends_short_holds(checkout, remaining):
+    client, sdk, db, repo, _ = checkout
+    repo.live_hold_deadline.return_value = NOW + timedelta(minutes=remaining)
+    assert client.post(PATH, json=BODY).status_code == 200
+    assert sdk.create.call_args.kwargs["expires_at"] == int(NOW.timestamp()) + 31 * 60
+    if remaining < 35:
+        repo.extend_holds.assert_called_once_with(db, 1, NOW + timedelta(minutes=35))
+    else:
+        repo.extend_holds.assert_not_called()
+
+
+@pytest.mark.parametrize("remaining", [30, 31, 32])
+def test_replacement_must_fit_without_extending_hold(checkout, remaining):
+    client, sdk, _, repo, _ = checkout
+    repo.live_hold_deadline.return_value = NOW + timedelta(minutes=remaining)
+    repo.stripe_attempts.return_value = [Payment(status="EXPIRED", external_session_id="cs_old")]
+    response = client.post(PATH, json=BODY)
+    repo.extend_holds.assert_not_called()
+    if remaining < 31:
+        assert response.status_code == 409
+        assert response.json()["message"] == "order_hold_too_short"
+        sdk.create.assert_not_called()
+    else:
+        assert response.status_code == 200
+        sdk.create.assert_called_once()
+
+
 def test_expired_reservation_blocks_stripe(checkout):
     client, sdk, _, repo, _ = checkout
     repo.live_hold_deadline.return_value = None
@@ -109,6 +138,19 @@ def test_expired_reservation_blocks_stripe(checkout):
     assert response.status_code == 409
     assert response.json()["message"] == "order_reservation_expired"
     assert not sdk.mock_calls
+
+
+@pytest.mark.parametrize("stripe_status", ["open", "expired"])
+def test_hold_expires_during_stripe_lookup(checkout, stripe_status):
+    client, sdk, db, repo, _ = checkout
+    repo.stripe_attempts.return_value = [Payment(status="PENDING", external_session_id="cs_old")]
+    sdk.retrieve.return_value.status = stripe_status
+    db.scalar.return_value = repo.live_hold_deadline.return_value
+    response = client.post(PATH, json=BODY)
+    assert response.status_code == 409
+    assert response.json()["message"] == "order_reservation_expired"
+    sdk.retrieve.assert_called_once()
+    sdk.create.assert_not_called()
 
 
 def test_return_url_templates_use_the_order_code(checkout, monkeypatch):
@@ -158,10 +200,9 @@ def test_reject_client_amount(checkout, field):
     assert not sdk.mock_calls
 
 
-@pytest.mark.parametrize("status", ["FAILED", "EXPIRED"])
-def test_retry_finished_attempt(checkout, status):
+def test_retry_expired_attempt(checkout):
     client, sdk, _, repo, _ = checkout
-    repo.stripe_attempts.return_value = [Payment(status=status, external_session_id="cs_old")]
+    repo.stripe_attempts.return_value = [Payment(status="EXPIRED", external_session_id="cs_old")]
     response = client.post(PATH, json=BODY)
     assert response.status_code == 200
     assert response.json()["data"]["session_id"] == "cs_new"
@@ -181,6 +222,13 @@ def test_reject_mismatched_open_session(checkout, field, value):
     assert response.json()["message"] == "stripe_session_mismatch"
     sdk.create.assert_not_called()
     db.add.assert_not_called()
+
+
+def test_review_blocks_retry(checkout):
+    client, sdk, _, _, _ = checkout
+    with patch("app.services.payment_service.OrderRepository.payment_needs_review", return_value=True):
+        assert client.post(PATH, json=BODY).status_code == 409
+    assert not sdk.mock_calls
 
 
 @pytest.mark.parametrize("state", ["open", "expired", "complete"])

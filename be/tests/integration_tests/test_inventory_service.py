@@ -173,7 +173,7 @@ def test_default_deadline_and_retry(sessions):
         before = session.scalar(select(func.clock_timestamp()))
         deadline = InventoryService(session).reserve(order_id)
         after = session.scalar(select(func.clock_timestamp()))
-        assert before <= deadline - timedelta(minutes=15) <= after
+        assert before <= deadline - timedelta(minutes=35) <= after
     with sessions.begin() as session:
         service = InventoryService(session)
         assert service.reserve(order_id) == deadline

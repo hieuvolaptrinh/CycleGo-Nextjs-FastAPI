@@ -32,12 +32,12 @@ export function StorefrontLayout({ children }: { children: ReactNode }) {
     <CartProvider>
       <div lang="vi" className="flex min-h-screen flex-1 flex-col bg-white font-sans text-zinc-950">
         <StorefrontHeader />
-        <div id={contentId} tabIndex={-1} className="flex flex-1 scroll-mt-44 flex-col md:scroll-mt-32 xl:scroll-mt-20">
+        <div id={contentId} tabIndex={-1} className="flex flex-1 scroll-mt-44 flex-col md:scroll-mt-32 xl:scroll-mt-20 max-md:relative">
           {children}
+          <Suspense fallback={null}><ChatWidget /></Suspense>
         </div>
         <Suspense fallback={null}><AuthSuccessNotice /></Suspense>
         <StorefrontFooter />
-        <ChatWidget />
       </div>
     </CartProvider>
   );

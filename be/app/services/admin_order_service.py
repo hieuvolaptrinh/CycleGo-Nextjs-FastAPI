@@ -14,10 +14,12 @@ from app.schema.admin_order_schema import (
     AdminOrderCustomerSummary,
     AdminOrderDetailResponse,
     AdminOrderFilters,
+    AdminOrderHistoryEntry,
     AdminOrderPage,
     AdminOrderSummaryResponse,
 )
 from app.schema.order_schema import OrderSnapshotItemResponse
+from app.services.order_service import can_admin_cancel_order, order_delivery_info
 
 
 class AdminOrderService:
@@ -72,8 +74,13 @@ class AdminOrderService:
                 session, [order_id]
             ).get(order_id)
             summary = self._to_summary(order, user, len(items), payment_status)
+            delivery = order_delivery_info(session, order)
             return AdminOrderDetailResponse(
                 **summary.model_dump(),
+                **delivery,
+                can_cancel=can_admin_cancel_order(
+                    session, order, payment_needs_review=delivery["payment_needs_review"]
+                ),
                 recipient_phone=order.recipient_phone,
                 shipping_address_text=order.shipping_address_text,
                 subtotal_minor=order.subtotal_minor,
@@ -93,6 +100,24 @@ class AdminOrderService:
                     for item in items
                 ],
             )
+
+    def get_history(self, order_code: str) -> list[AdminOrderHistoryEntry]:
+        with self.session_factory() as session:
+            found = self.repository.find_by_order_code(session, order_code)
+            if found is None:
+                raise NotFoundError(detail=f"Order {order_code} not found")
+            order_id = self._order_id(found[0])
+            return [
+                AdminOrderHistoryEntry(
+                    previous_status=entry.previous_status,
+                    next_status=entry.next_status,
+                    changed_at=entry.changed_at,
+                    changed_by_user_id=entry.changed_by_user_id,
+                    changed_by_name=name,
+                    reason=entry.reason,
+                )
+                for entry, name in self.repository.list_history(session, order_id)
+            ]
 
     @staticmethod
     def _to_summary(

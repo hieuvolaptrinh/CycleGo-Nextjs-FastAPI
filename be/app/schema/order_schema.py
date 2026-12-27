@@ -138,13 +138,27 @@ class CheckoutOrderResponse(OrderSnapshotResponse):
     expires_at: datetime
 
 
-AdminOrderStatus = Literal["processing", "shipping", "completed"]
+AdminOrderStatus = Literal["processing", "shipping", "completed", "cancelled"]
 
 
 class OrderStatusUpdate(BaseModel):
-    """An admin may request only the next fulfilment status."""
+    """Only unpaid cancellations require an audit reason."""
 
     status: AdminOrderStatus
+    reason: str | None = Field(default=None, min_length=1, max_length=500)
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def strip_reason(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def check_reason(self) -> "OrderStatusUpdate":
+        if self.status == "cancelled" and not self.reason:
+            raise ValueError("A cancellation reason is required")
+        if self.status != "cancelled" and self.reason is not None:
+            raise ValueError("A reason is only allowed for cancellation")
+        return self
 
 
 class OrderStatusResponse(BaseModel):
@@ -177,6 +191,9 @@ class CustomerOrderDetailResponse(OrderSummaryResponse):
     reservation_status: Literal["held", "captured", "released", "expired"] | None = None
     expires_at: datetime | None = None
     payment_needs_review: bool = False
+    email_status: Literal["PENDING", "SENDING", "SENT", "FAILED"] | None = None
+    email_sent_at: datetime | None = None
+    can_resend_email: bool = False
     recipient_name: str
     recipient_phone: str
     shipping_address_text: str
@@ -184,3 +201,7 @@ class CustomerOrderDetailResponse(OrderSummaryResponse):
     discount_minor: int
     shipping_fee_minor: int
     items: list[OrderSnapshotItemResponse]
+
+
+class EmailRetryResponse(BaseModel):
+    email_status: Literal["PENDING"] = "PENDING"

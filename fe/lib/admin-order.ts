@@ -1,4 +1,4 @@
-import type { AdminOrderStatus, AdminOrderSummary } from "./types";
+import type { AdminOrderDetail, AdminOrderStatus, AdminOrderSummary } from "./types";
 
 export type OrderStatusFilter = "" | AdminOrderStatus;
 
@@ -82,6 +82,17 @@ export function totalOrderPages(total: number, pageSize: number): number {
 }
 
 export type FulfilmentApiStatus = "processing" | "shipping" | "completed";
+
+export function adminCancellationRequest(order: Pick<AdminOrderDetail, "can_cancel">, input: string) {
+  const reason = input.trim();
+  if (!order.can_cancel || !reason || reason.length > 500) return null;
+  return { status: "cancelled" as const, reason };
+}
+
+export function reservationLabel(status: AdminOrderDetail["reservation_status"]) {
+  if (!status) return "Chưa giữ hàng";
+  return { held: "Đang giữ", captured: "Đã trừ kho", released: "Đã trả tồn", expired: "Đã hết hạn" }[status];
+}
 
 export type NextOrderTransition = {
   apiStatus: FulfilmentApiStatus;

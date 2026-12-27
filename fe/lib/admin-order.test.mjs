@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  adminCancellationRequest,
   adminOrderListPath,
   fulfilmentStepIndex,
   nextFulfilmentTransition,
@@ -8,8 +9,20 @@ import {
   orderEmptyMessage,
   orderStatusMeta,
   paymentStatusMeta,
+  reservationLabel,
   totalOrderPages,
 } from "./admin-order.ts";
+
+test("cancellation requires server eligibility and a short, nonblank reason", () => {
+  const allowed = { can_cancel: true };
+  assert.equal(adminCancellationRequest({ can_cancel: false }, "Wrong order"), null);
+  assert.equal(adminCancellationRequest(allowed, "   "), null);
+  assert.equal(adminCancellationRequest(allowed, "x".repeat(501)), null);
+  assert.deepEqual(adminCancellationRequest(allowed, "  Khách đặt nhầm  "), {
+    status: "cancelled",
+    reason: "Khách đặt nhầm",
+  });
+});
 
 test("adminOrderListPath encodes search, status filter, and pagination cleanly", () => {
   assert.equal(adminOrderListPath("   ", "", 1), "orders?page=1&page_size=20");
@@ -101,4 +114,12 @@ test("fulfilmentStepIndex and paymentStatusMeta map lifecycle states accurately"
   assert.equal(paymentStatusMeta("PAID").label, "Đã thanh toán");
   assert.equal(paymentStatusMeta(null).label, "Chưa thanh toán");
   assert.equal(paymentStatusMeta("REFUNDED").label, "Đã hoàn tiền");
+});
+
+test("reservation labels distinguish held, settled and expired stock", () => {
+  assert.equal(reservationLabel("held"), "Đang giữ");
+  assert.equal(reservationLabel("captured"), "Đã trừ kho");
+  assert.equal(reservationLabel("released"), "Đã trả tồn");
+  assert.equal(reservationLabel("expired"), "Đã hết hạn");
+  assert.equal(reservationLabel(null), "Chưa giữ hàng");
 });

@@ -2,6 +2,8 @@
 
 FastAPI phục vụ API của CycleGo. Code dùng SQLModel và PostgreSQL, với Alembic quản lý schema. Xem các router đã đăng ký trong [API v1](app/api/v1/routes.py) và hợp đồng hiện hành tại `/api/openapi.json`.
 
+Khi chạy Python trực tiếp, backend đọc `.env.local` tại gốc repo nếu có, nếu không sẽ đọc `be/.env`. Biến môi trường của tiến trình được ưu tiên. Không lưu secret vào `be/.env.local` vì Git theo dõi file này. Frontend dùng `fe/.env.local` với `NEXT_PUBLIC_API_URL=http://localhost:8888`. Compose trên host tiếp tục dùng `be/.env`.
+
 ## Chuẩn triển khai backend
 
 Luồng chuẩn khi viết endpoint mới hoặc chỉnh luồng theo phạm vi đã chốt là `route → service → repository → PostgreSQL`. Schema API định nghĩa request và response ở ranh giới HTTP.
@@ -72,9 +74,11 @@ PostgreSQL local dùng cổng mặc định `15432`. Nếu cổng API `8888` đ�
 
 ## MH03 · Webhook Stripe test
 
+Xem [hướng dẫn kiểm thử MH03 trên Windows và bàn giao deploy](README-MH03.md).
+
 1. Cấu hình [Checkout MH02](README-MH02.md) và đặt `STRIPE_WEBHOOK_SECRET` trong
    `be/.env` theo đúng endpoint test. Khởi động lại backend. Không ghi khóa vào Git.
-2. Chuyển tiếp `checkout.session.completed` và `payment_intent.succeeded` đến
+2. Chuyển tiếp `checkout.session.completed`, `payment_intent.succeeded`, `payment_intent.payment_failed` và `checkout.session.expired` đến
    `POST /api/v1/payments/stripe/webhook`. Giữ nguyên nội dung yêu cầu và header
    `Stripe-Signature`. Endpoint không cần JWT. Nếu PaymentIntent đến trước, khóa API test
    cần có quyền đọc Checkout Sessions để xác định phiên tương ứng.
@@ -83,7 +87,7 @@ PostgreSQL local dùng cổng mặc định `15432`. Nếu cổng API `8888` đ�
    Trang chuyển hướng thành công không xác nhận thanh toán.
 
 HTTP 200 xác nhận đã nhận sự kiện. Tra `payment_events` theo `external_event_id` để
-phân biệt `processed` (đã chốt), `already_processed` (đã chốt qua sự kiện khác),
+phân biệt `processed` (đã xử lý sự kiện, kiểm tra trạng thái đơn để xác nhận thanh toán), `already_processed` (đã chốt qua sự kiện khác),
 `ignored` (ngoài phạm vi) và `needs_review` (cần đối soát, kể cả giữ hàng hết hạn).
 Gửi lại cùng ID không tạo thêm bản ghi. Chữ ký sai trả 400, thiếu cấu hình trả 503.
 Lỗi xử lý trả 500 và hoàn tác cả giao dịch để Stripe có thể gửi lại.
@@ -92,6 +96,14 @@ Từ `be/`, dùng PostgreSQL local riêng với `DB_NAME=cyclego_test` theo
 [hướng dẫn kiểm thử MH02](README-MH02.md). Chạy
 `python -m pytest --noconftest -q tests/integration_tests/test_payment_webhook.py`.
 Các ca này ký nội dung tại chỗ và giả lập truy vấn Stripe, không cần khóa thật.
+
+## MH06–MH08 · Thư xác nhận đơn
+
+Chạy migration `f61cb0e7a802` trước khi bật backend mới. Dùng `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` và `MAILTRAP_SENDER` cho hộp thử Mailtrap. Không lưu credential trong Git.
+
+Webhook xác nhận thanh toán ghi một yêu cầu gửi thư cho mỗi đơn, lấy email tài khoản tại thời điểm thanh toán. Sau commit, tác vụ nền khóa yêu cầu, chuyển sang `SENDING`, gửi thư rồi lưu `SENT` hoặc `FAILED`. Trạng thái và thời điểm gửi nằm trong `GET /api/v1/orders/{order_code}`. Chủ đơn có thể gọi `POST /api/v1/orders/{order_code}/resend-email` khi `can_resend_email` là true. HTTP 202 xác nhận tiếp nhận yêu cầu. Đơn thiếu email cần hỗ trợ thủ công.
+
+Tác vụ chạy trong tiến trình ứng dụng. Nếu tiến trình dừng khi đang gửi, đối chiếu Mailtrap theo mã đơn trước khi xử lý bản ghi treo. Không tự phát lại thư khi chưa rõ SMTP đã nhận chưa. Xem [kịch bản nghiệm thu](../docs/handoff/mh09-mh10/README.md).
 
 ## Chatbot RAG
 
@@ -111,12 +123,13 @@ $apiBase = "http://127.0.0.1:8888/api/v1"
 Với dữ liệu seed mới, lọc `min_price=4550000&max_price=4650000` sẽ khớp SKU L đỏ của Trail X1. Kết quả có `in_stock=true` vì SKU M đen vẫn còn hàng, và `matching_in_stock=false` vì SKU L đỏ đã hết. Thêm `in_stock=true` vào cùng bộ lọc thì danh sách rỗng.
 
 - Để đổi schema DB của shop, sửa model trong [app/model/](app/model/), đăng ký model mới trong [app/model/shop.py](app/model/shop.py), rồi tạo và rà soát revision mới trong [migrations/versions/](migrations/versions/). Kiểm tra revision bằng `& $bePython -m alembic heads` và `& $bePython -m alembic current`.
-- Khi tạo đơn `pending_payment`, gọi `InventoryService(session).reserve(order_id)` trong cùng giao dịch với đơn và các dòng đơn. Hạn mặc định là 15 phút tính theo giờ PostgreSQL sau khi khóa tồn kho. Bên gọi vẫn có thể truyền `expires_at` kèm múi giờ. Gọi lại cùng đơn và số lượng khi lượt giữ còn hiệu lực trả về hạn cũ.
+- Khi tạo đơn `pending_payment`, gọi `InventoryService(session).reserve(order_id)` trong cùng giao dịch với đơn và các dòng đơn. Hạn mặc định là 35 phút tính theo giờ PostgreSQL sau khi khóa tồn kho. Bên gọi vẫn có thể truyền `expires_at` kèm múi giờ. Gọi lại cùng đơn và số lượng khi lượt giữ còn hiệu lực trả về hạn cũ.
 - Checkout báo phí bằng `POST /api/v1/orders/shipping-quote` với `address_id` và `delivery_method` (`standard` hoặc `express`). Địa chỉ phải thuộc tài khoản và có đủ thông tin nhận hàng, gồm tỉnh/thành. Phí mặc định cho mọi địa chỉ là 60.000₫ giao thường và 120.000₫ giao nhanh, cấu hình qua `SHIPPING_STANDARD_FEE_MINOR` và `SHIPPING_EXPRESS_FEE_MINOR`.
 - Khi tạo đơn, gửi thêm `delivery_method` và `expected_shipping_fee_minor` từ kết quả báo phí. Backend tính lại phí; nếu đã đổi thì trả `409 shipping_quote_changed` để khách xác nhận lại. Đơn thử lại cùng khóa giữ phương thức và phí đã lưu. Migration `d9c45be21a10` bổ sung phương thức giao hàng, gán `standard` cho đơn cũ và giữ nguyên số tiền của đơn cũ.
 - `POST /api/v1/orders/quote` nhận cùng địa chỉ và phương thức giao, trả giá gốc từng dòng, tạm tính, ưu đãi được chọn, phí giao và tổng phải trả. Báo giá chỉ đọc giỏ, không giữ tồn. Checkout chọn một ưu đãi giảm nhiều nhất theo [promotion-rules.md](../docs/promotion-rules.md), hòa thì lấy ID nhỏ hơn. Combo cần đủ các sản phẩm và số lượng tối thiểu; VIP xét tổng `total_minor` của đơn `COMPLETED` cùng tài khoản. Phần trăm làm tròn xuống trên tiền hàng được áp dụng; phí giao giữ nguyên.
 - Gửi `expected_total_minor` từ báo giá khi tạo đơn. Tổng thay đổi thì backend trả `409 checkout_quote_changed` để khách xem và xác nhận lại. Lượt tạo đơn thành công lưu mức giảm và tên ưu đãi tại thời điểm mua trong `order_discounts`. Thử lại cùng khóa giữ nguyên tổng và ưu đãi của đơn, kể cả khi chương trình đã hết hạn hoặc đổi tên.
 - Báo giá còn có `quote_fingerprint` gắn với tài khoản, địa chỉ nhận hàng, SKU, số lượng, đơn giá, ưu đãi và phí giao. Frontend gửi lại dưới tên `expected_quote_fingerprint` để yêu cầu xác nhận khi nội dung đổi, kể cả tổng tiền giữ nguyên. Khách gọi lại cùng khóa sau khi đơn đã đóng nhận `409` kèm `errors[].order_code` để khôi phục đúng đơn.
+- BS-06: phiên Stripe dài 31 phút. Khi tạo thành công phiên đầu tiên, nếu cần, hệ thống kéo dài hạn giữ đến lúc phiên hết hạn cộng 4 phút đệm. Mọi dòng hàng và bản ghi thanh toán cùng commit hoặc rollback. Mở lại phiên còn hiệu lực không gia hạn. Nếu cần tạo phiên thay thế mà thời gian giữ còn lại không đủ 31 phút, API trả `409 order_hold_too_short`.
 - Mở Stripe yêu cầu lượt giữ hàng còn hiệu lực, nếu hết hạn trả `409 order_reservation_expired`. `STRIPE_SUCCESS_URL` và `STRIPE_CANCEL_URL` hỗ trợ `{order_code}` để quay lại đúng đơn; URL cấu hình cũ vẫn được giữ khi không có mẫu này. Ví dụ production dùng `https://cyclego.vndtech.vn/checkout/result/{order_code}` và `https://cyclego.vndtech.vn/checkout/payment?order_code={order_code}&cancelled=1`. Trạng thái trả tiền lấy từ API đơn hàng sau webhook.
 - Chạy `& $bePython -m app.expire_inventory --limit 100` trên DB dev để giải phóng lượt giữ hết hạn. Mỗi giao dịch của lệnh xử lý một đơn.
 - Compose gốc có tiến trình `inventory-expiry` chạy lệnh dọn hạn mỗi 30 giây sau khi backend sẵn sàng. Khởi động từ gốc repo bằng `docker compose --env-file be/.env up -d --build inventory-expiry`. Tiến trình tiếp tục thử ở lượt sau nếu một lượt dọn gặp lỗi.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -12,8 +12,9 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import { StoreButton, storeButtonVariants } from "@/components/storefront/button";
-import { adminApi } from "@/lib/api";
+import { adminApi, ApiRequestError } from "@/lib/api";
 import {
+  adminCancellationRequest,
   adminOrderListPath,
   FULFILMENT_STEPS,
   fulfilmentStepIndex,
@@ -23,6 +24,7 @@ import {
   orderEmptyMessage,
   orderStatusMeta,
   paymentStatusMeta,
+  reservationLabel,
   totalOrderPages,
   type OrderStatusFilter,
   type OrderStatusTone,
@@ -30,6 +32,7 @@ import {
 import { formatVnd } from "@/lib/format";
 import type {
   AdminOrderDetail as AdminOrderDetailData,
+  AdminOrderHistoryEntry,
   AdminOrdersPage,
   AdminOrderStatusUpdateResponse,
 } from "@/lib/types";
@@ -48,6 +51,7 @@ const badgeToneClass: Record<OrderStatusTone, string> = {
 const orderDateFormat = new Intl.DateTimeFormat("vi-VN", {
   dateStyle: "medium",
   timeStyle: "short",
+  timeZone: "Asia/Ho_Chi_Minh",
 });
 
 function formatOrderDate(iso: string): string {
@@ -315,6 +319,82 @@ export function AdminOrders() {
   );
 }
 
+function OrderHistory({ code }: { code: string }) {
+  const [entries, setEntries] = useState<AdminOrderHistoryEntry[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    adminApi.get<AdminOrderHistoryEntry[]>(`orders/${encodeURIComponent(code)}/history`, { signal })
+      .then((result) => { if (!signal.aborted) setEntries(result); })
+      .catch(() => { if (!signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [code, attempt]);
+
+  return (
+    <section className="min-w-0 rounded-xl border border-border bg-bg p-5" aria-label="Lịch sử xử lý">
+      <h2 className="mb-3 text-h3 font-semibold text-fg">Lịch sử xử lý</h2>
+      {failed ? (
+        <p role="alert" className="text-body-sm">
+          Chưa tải được lịch sử.
+          <StoreButton variant="ghost" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>Thử lại</StoreButton>
+        </p>
+      ) : !entries ? <p role="status">Đang tải lịch sử…</p> : !entries.length ? (
+        <p className="text-body-sm text-fg-muted">Chưa có thay đổi từ quản trị viên.</p>
+      ) : (
+        <ol className="ml-1 space-y-4 border-l border-border text-body-sm">
+          {entries.map((entry) => (
+            <li key={entry.changed_at + entry.next_status} className="relative pl-4 wrap-anywhere">
+              <span className="absolute top-1.5 -left-1 size-2 rounded-full bg-brand-600" aria-hidden />
+              <p className="font-semibold">{orderStatusMeta(entry.previous_status).label} → {orderStatusMeta(entry.next_status).label}</p>
+              <p className="mt-1 text-fg-muted">{entry.changed_by_name || "Quản trị viên"} #{entry.changed_by_user_id}</p>
+              <time className="text-caption text-fg-muted" dateTime={entry.changed_at}>{formatOrderDate(entry.changed_at)}</time>
+              {entry.reason && <p className="mt-2 whitespace-pre-wrap rounded-md bg-bg-subtle p-2">{entry.reason}</p>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+function CancelOrder({ code, updating, onCancel }: {
+  code: string;
+  updating: boolean;
+  onCancel: (reason: string) => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [reason, setReason] = useState("");
+  if (!confirming) return (
+    <StoreButton variant="danger" className="mt-4 w-full" disabled={updating} onClick={() => setConfirming(true)}>
+      Hủy đơn
+    </StoreButton>
+  );
+  return (
+    <form className="mt-4 space-y-3 text-body-sm" onSubmit={(event) => {
+      event.preventDefault();
+      if (reason.trim()) onCancel(reason);
+    }}>
+      <p>Hủy đơn <strong>{code}</strong> và trả lại hàng đang giữ?</p>
+      <label className="block">Lý do hủy (bắt buộc)
+        <textarea value={reason} onChange={(event) => setReason(event.target.value)} required maxLength={500}
+          rows={3} disabled={updating} className="mt-1 block w-full rounded-md border border-border p-2" />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <StoreButton type="submit" variant="danger" loading={updating} disabled={!reason.trim()}>Xác nhận hủy</StoreButton>
+        <StoreButton type="button" variant="ghost" disabled={updating} onClick={() => {
+          setConfirming(false);
+          setReason("");
+        }}>
+          Giữ đơn
+        </StoreButton>
+      </div>
+    </form>
+  );
+}
+
 export function AdminOrderDetail({ code }: { code: string }) {
   const [order, setOrder] = useState<AdminOrderDetailData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -322,6 +402,7 @@ export function AdminOrderDetail({ code }: { code: string }) {
   const [attempt, setAttempt] = useState(0);
 
   const [updating, setUpdating] = useState(false);
+  const submitting = useRef(false);
   const [updateError, setUpdateError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -351,33 +432,38 @@ export function AdminOrderDetail({ code }: { code: string }) {
 
   const nextTransition = order ? nextFulfilmentTransition(order.status) : null;
   const activeStep = order ? fulfilmentStepIndex(order.status) : -1;
-  const paymentMeta = order ? paymentStatusMeta(order.payment_status) : null;
+  const paymentMeta = order?.payment_needs_review
+    ? { label: "Cần đối soát", tone: "warning" as const }
+    : order ? paymentStatusMeta(order.payment_status) : null;
 
-  async function handleAdvanceStatus() {
-    if (!order || !nextTransition || updating) return;
+  async function changeStatus(reason?: string) {
+    if (!order || submitting.current) return;
+    const payload = reason !== undefined
+      ? adminCancellationRequest(order, reason)
+      : nextTransition && { status: nextTransition.apiStatus };
+    if (!payload) return;
+    submitting.current = true;
     setUpdating(true);
     setUpdateError("");
     setNotice("");
     try {
       const updated = await adminApi.patch<AdminOrderStatusUpdateResponse>(
         `orders/${encodeURIComponent(order.order_code)}/status`,
-        { status: nextTransition.apiStatus },
-      );
-      setOrder((previous) =>
-        previous
-          ? {
-              ...previous,
-              status: updated.status,
-              completed_at: updated.completed_at,
-            }
-          : previous,
+        payload,
       );
       setNotice(`Đã chuyển trạng thái đơn sang “${orderStatusMeta(updated.status).label}”.`);
+      setAttempt((value) => value + 1);
     } catch (cause) {
+      if (cause instanceof ApiRequestError && cause.status === 409) {
+        setUpdateError("Không thể thực hiện thao tác. Kiểm tra lại trạng thái đơn và thanh toán vừa cập nhật.");
+        setAttempt((value) => value + 1);
+        return;
+      }
       setUpdateError(
         cause instanceof Error ? cause.message : "Không thể cập nhật trạng thái đơn hàng.",
       );
     } finally {
+      submitting.current = false;
       setUpdating(false);
     }
   }
@@ -530,6 +616,26 @@ export function AdminOrderDetail({ code }: { code: string }) {
                 </div>
               )}
 
+              {order.payment_needs_review && (
+                <p role="alert" className="mt-3 rounded-md bg-amber-50 p-3 text-body-sm text-amber-900">
+                  Thanh toán cần đối soát. Kiểm tra giao dịch trước khi xử lý đơn.
+                </p>
+              )}
+              <dl className="mt-3 space-y-2 text-body-sm">
+                <div className="flex justify-between gap-2">
+                  <dt className="text-fg-muted">Giao hàng</dt>
+                  <dd>{order.delivery_method === "express" ? "Giao nhanh" : "Giao thường"}</dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-fg-muted">Giữ hàng</dt>
+                  <dd>{reservationLabel(order.reservation_status)}</dd>
+                </div>
+                {order.expires_at && <div className="flex flex-wrap justify-between gap-2">
+                  <dt className="text-fg-muted">Hạn giữ hàng</dt>
+                  <dd><time dateTime={order.expires_at}>{formatOrderDate(order.expires_at)}</time></dd>
+                </div>}
+              </dl>
+
               <ol className="mt-4 space-y-2 border-t border-border pt-4">
                 {FULFILMENT_STEPS.map((step, index) => {
                   const completed = activeStep >= index;
@@ -579,7 +685,7 @@ export function AdminOrderDetail({ code }: { code: string }) {
                   <StoreButton
                     className="w-full"
                     loading={updating}
-                    onClick={() => void handleAdvanceStatus()}
+                    onClick={() => void changeStatus()}
                   >
                     {nextTransition.actionLabel}
                   </StoreButton>
@@ -593,7 +699,12 @@ export function AdminOrderDetail({ code }: { code: string }) {
                       : "Đơn hàng đã đóng, không có bước chuyển tiếp."}
                 </p>
               )}
+              {order.can_cancel && (
+                <CancelOrder key={order.order_code} code={order.order_code} updating={updating} onCancel={changeStatus} />
+              )}
             </section>
+
+            <OrderHistory key={order.order_code + order.status} code={order.order_code} />
 
             <section
               aria-label="Thông tin nhận hàng và khách hàng"

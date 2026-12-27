@@ -21,7 +21,6 @@ from app.schema.admin_product_schema import (
     AdminProductResponse,
     AdminProductUpdate,
 )
-from app.schema.brand_schema import BrandInfo
 from app.services.admin_product_service import AdminProductService
 from app.services.product_media import stage_photos
 
@@ -29,12 +28,6 @@ router = APIRouter(prefix="/admin", tags=["admin products"])
 ProductId = Annotated[int, Path(gt=0, le=2_147_483_647)]
 Admin = Annotated[User, Depends(get_admin_user)]
 Service = Annotated[AdminProductService, Depends(Provide[Container.admin_product_service])]
-
-
-@router.get("/brands", response_model=list[BrandInfo])
-@inject
-def list_brands(admin: Admin, service: Service) -> list[BrandInfo]:
-    return service.list_brands()
 
 
 @router.get("/products", response_model=AdminProductPage)

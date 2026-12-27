@@ -142,7 +142,7 @@ Tổng: **90 việc**. Mỗi người có một tab riêng với cột `Mã`, `V
 | Sổ địa chỉ | ✔ CRUD + mặc định | `TK06`, `TK08`, `HH07` | Địa chỉ theo tỉnh/thành, API vận chuyển |
 | Giỏ hàng | ✔ một giỏ hoạt động/người dùng | `MC02`, `MC03`, `MC09` | Giỏ khách vãng lai, gộp giỏ khi đăng nhập |
 | Đặt hàng | ✔ idempotent, giữ tồn, phí giao | `MC04`, `MC05`, `HH07`, `HH08` | Đặt hộ, đơn định kỳ |
-| Tồn kho | ✔ giữ 15 phút, chốt, nhả, hết hạn | `HH05`, `HH06`, `VH04` | Đa kho, kiểm kê, chuyển kho |
+| Tồn kho | ✔ giữ 35 phút, chốt, nhả, hết hạn | `HH05`, `HH06`, `VH04` | Đa kho, kiểm kê, chuyển kho |
 | Thanh toán | ✔ Stripe test | `MH01`–`MH05` | COD, VNPay, hoàn tiền, trả một phần |
 | Email | ✔ xác nhận đơn qua Mailtrap | `MH06`–`MH08` | Thư marketing, thư nhắc giỏ bỏ quên |
 | Ưu đãi | ✔ sale, combo, VIP tự động | `DH01`–`DH05`, `VH10` | Mã giảm giá, freeship, tích điểm |
@@ -334,7 +334,7 @@ trong Google Sheet ngày 15/12/2026. Chênh lệch giữa hai cột là việc c
 ## 10. Quy tắc nghiệp vụ cốt lõi
 
 1. **Còn bán** = `inventory.on_hand − inventory.reserved`; không có dòng tồn nghĩa là 0.
-2. **Giữ hàng** 15 phút khi tạo đơn; quá hạn thì nhả, SKU bán lại được (`HH05`, `HH06`).
+2. **Giữ hàng** 35 phút khi tạo đơn. Khi mở thành công phiên Stripe đầu tiên, nếu cần, gia hạn một lần đến lúc phiên hết hạn cộng 4 phút. Bấm lại không gia hạn. Quá hạn thì nhả, SKU bán lại được (`HH05`, `HH06`).
 3. **Chỉ `InventoryService` đổi tồn**; reserve/capture/release chạy trong giao dịch của bên gọi.
 4. **Đơn chụp dữ liệu tại lúc mua**: đổi giá/tên/địa chỉ sau đó không làm đổi đơn cũ (`MC04`).
 5. **Một yêu cầu một mã đơn** (`MC05`): gửi lại cùng `checkout_key` + cùng nội dung trả lại đơn cũ;
@@ -437,7 +437,7 @@ Một người chưa từng dùng, trên URL demo công khai, làm được:
 5. Quay lại thấy đơn `đã thanh toán`, nhận đúng **một** thư xác nhận trong Mailtrap, và tồn kho giảm
    đúng số lượng.
 6. Bấm đặt hàng hai lần không sinh đơn thứ hai; thanh toán lại không trừ tồn lần hai.
-7. Bỏ dở một đơn: sau 15 phút, `python -m app.expire_inventory --limit 100` nhả tồn.
+7. Bỏ dở một đơn: sau hạn giữ hàng của đơn, `python -m app.expire_inventory --limit 100` nhả tồn.
 8. Admin đăng nhập, thấy đơn trong danh sách, chuyển sang đang giao rồi hoàn tất; thao tác sai bị chặn.
 9. Admin tạo được một đợt sale và một combo, cửa hàng phản ánh đúng giá mới.
 
@@ -464,7 +464,7 @@ Một người chưa từng dùng, trên URL demo công khai, làm được:
 | Trần Đình Mạnh Huy `DH01` | Quy tắc khi sale/combo/VIP cùng hợp lệ (đề xuất: một ưu đãi giảm nhiều nhất) | Chưa làm | `DH02`–`DH05`, `HH09`, `HN07` |
 | Cao Thị Hân `HN01` | Bảng màu, cỡ chữ, trạng thái nút mua, quy tắc hiển thị giá gốc/giá giảm | Đang làm | `HN02`–`HN09`, `MC03`, `VH01` |
 
-Giá trị mặc định đang dùng khi chưa chốt: giữ hàng 15 phút, tiền tệ `VND`, chọn ưu đãi giảm nhiều
+Giá trị mặc định đang dùng khi chưa chốt: giữ hàng 35 phút, tiền tệ `VND`, chọn ưu đãi giảm nhiều
 nhất, trạng thái đơn `chờ thanh toán → đã trả tiền → đang xử lý → đang giao → hoàn tất` (+ `hủy`).
 
 ## 16. Thuật ngữ

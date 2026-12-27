@@ -72,6 +72,9 @@ export type CustomerOrderDetail = CustomerOrderSummary & {
   reservation_status: "held" | "captured" | "released" | "expired" | null
   expires_at: string | null
   payment_needs_review: boolean
+  email_status?: "PENDING" | "SENDING" | "SENT" | "FAILED" | null
+  email_sent_at?: string | null
+  can_resend_email?: boolean
   recipient_name: string
   recipient_phone: string
   shipping_address_text: string
@@ -79,6 +82,14 @@ export type CustomerOrderDetail = CustomerOrderSummary & {
   discount_minor: number
   shipping_fee_minor: number
   items: CustomerOrderItem[]
+}
+
+export function resendOrderEmail(accessToken: string, orderCode: string) {
+  return apiRequest<{ email_status: "PENDING" }>(
+    `/orders/${encodeURIComponent(orderCode)}/resend-email`,
+    { method: "POST" },
+    accessToken,
+  )
 }
 
 export function cancelOrder(accessToken: string, orderCode: string) {
@@ -89,10 +100,10 @@ export function cancelOrder(accessToken: string, orderCode: string) {
   )
 }
 
-export function getOrders(accessToken: string, page = 1, pageSize = 20) {
+export function getOrders(accessToken: string, page = 1, pageSize = 20, signal?: AbortSignal) {
   return apiRequest<CustomerOrderPage>(
     `/orders?page=${page}&page_size=${pageSize}`,
-    {},
+    { signal },
     accessToken,
   )
 }
@@ -123,10 +134,10 @@ export function createCheckoutOrder(
   )
 }
 
-export function getOrder(accessToken: string, orderCode: string) {
+export function getOrder(accessToken: string, orderCode: string, signal?: AbortSignal) {
   return apiRequest<CustomerOrderDetail>(
     `/orders/${encodeURIComponent(orderCode)}`,
-    {},
+    { signal },
     accessToken,
   )
 }

@@ -11,6 +11,7 @@ from app.model.user import User
 from app.schema.admin_order_schema import (
     AdminOrderDetailResponse,
     AdminOrderFilters,
+    AdminOrderHistoryEntry,
     AdminOrderPage,
 )
 from app.services.admin_order_service import AdminOrderService
@@ -39,3 +40,13 @@ def get_order(
     service: Service,
 ) -> AdminOrderDetailResponse:
     return service.get_order(order_code)
+
+
+@router.get("/{order_code}/history", response_model=list[AdminOrderHistoryEntry])
+@inject
+def get_order_history(
+    order_code: OrderCode,
+    admin: Admin,
+    service: Service,
+) -> list[AdminOrderHistoryEntry]:
+    return service.get_history(order_code)

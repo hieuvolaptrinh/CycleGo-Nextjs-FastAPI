@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Path, Query
 
 from app.core.container import Container
 from app.core.dependencies import get_admin_user, get_current_user
@@ -13,6 +13,7 @@ from app.schema.order_schema import (
     CheckoutOrderCreate,
     CheckoutOrderResponse,
     CustomerOrderDetailResponse,
+    EmailRetryResponse,
     OrderPage,
     OrderStatusResponse,
     OrderStatusUpdate,
@@ -20,6 +21,7 @@ from app.schema.order_schema import (
     ShippingQuoteResponse,
     CheckoutQuoteResponse,
 )
+from app.services.order_email_service import OrderEmailService
 from app.services.inventory_service import InsufficientStock, ReservationConflict
 from app.services.order_service import (
     CheckoutKeyConflict,
@@ -128,6 +130,19 @@ def get_order(
     return service.get_order(current_user.id, order_code)
 
 
+@router.post("/orders/{order_code}/resend-email", response_model=EmailRetryResponse, status_code=202)
+@inject
+def resend_order_email(
+    order_code: OrderCode,
+    tasks: BackgroundTasks,
+    service: Annotated[OrderEmailService, Depends(Provide[Container.order_email_service])],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> EmailRetryResponse:
+    service.retry(current_user.id, order_code)
+    tasks.add_task(service.deliver, order_code)
+    return EmailRetryResponse()
+
+
 @router.post("/orders/{order_code}/cancel", response_model=OrderStatusResponse)
 @inject
 def cancel_order(
@@ -148,4 +163,4 @@ def update_order_status(
     ],
     admin: Annotated[User, Depends(get_admin_user)],
 ) -> OrderStatusResponse:
-    return service.transition(order_code, payload.status, admin.id)
+    return service.transition(order_code, payload.status, admin.id, reason=payload.reason)

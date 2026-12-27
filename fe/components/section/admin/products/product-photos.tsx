@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ArrowLeft, ArrowRight, ImagePlus, Star, X } from "lucide-react";
+import { MAX_PRODUCT_IMAGES, validateImageFile } from "@/lib/admin-product";
 
 export type Photo = { src: string; index: number; file?: never } | { src: string; file: File; index?: never };
 
@@ -22,9 +23,12 @@ export function ProductPhotos({ photos, onChange, error }: {
   function add(list: FileList) {
     const files = Array.from(list);
     if (!files.length) return;
-    if (photos.length + files.length > 20) return setWarning("Mỗi sản phẩm có tối đa 20 ảnh.");
-    if (files.some(f => !["image/jpeg", "image/png", "image/webp"].includes(f.type) || !f.size || f.size > 5 * 1024 ** 2))
-      return setWarning("Chọn ảnh JPG, PNG hoặc WebP có dung lượng tối đa 5 MB mỗi ảnh.");
+    if (photos.length + files.length > MAX_PRODUCT_IMAGES)
+      return setWarning(`Mỗi sản phẩm có tối đa ${MAX_PRODUCT_IMAGES} ảnh.`);
+    for (const file of files) {
+      const message = validateImageFile(file);
+      if (message) return setWarning(message);
+    }
     const selected = [...photos.flatMap(p => p.file ? [p.file] : []), ...files];
     if (selected.reduce((sum, file) => sum + file.size, 0) > 25 * 1024 ** 2)
       return setWarning("Mỗi lần lưu được tải lên tối đa 25 MB.");
@@ -52,7 +56,7 @@ export function ProductPhotos({ photos, onChange, error }: {
 
   const action = "grid size-8 place-items-center rounded-md text-navy-700 hover:bg-brand-50 hover:text-brand-700 disabled:opacity-25";
   return <fieldset className="grid min-w-0 gap-3 border-t border-border pt-3">
-    <legend className="pr-2 font-semibold text-navy-700">Ảnh sản phẩm <span className="ml-1 text-caption font-normal text-fg-muted">{photos.length}/20</span></legend>
+    <legend className="pr-2 font-semibold text-navy-700">Ảnh sản phẩm <span className="ml-1 text-caption font-normal text-fg-muted">{photos.length}/{MAX_PRODUCT_IMAGES}</span></legend>
     <label className={`flex cursor-pointer items-center gap-3 rounded-xl border border-dashed p-4 transition-colors focus-within:ring-2 focus-within:ring-brand-600 ${dragging ? "border-brand-600 bg-brand-50" : "border-navy-200 bg-bg-subtle hover:border-brand-600"}`}
       onDragOver={event => { event.preventDefault(); setDragging(true); }}
       onDragLeave={() => setDragging(false)}

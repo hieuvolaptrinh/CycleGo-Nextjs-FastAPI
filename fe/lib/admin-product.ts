@@ -11,6 +11,20 @@ export function productAction(product: Pick<AdminProduct, "has_orders" | "is_act
   return product.is_active ? "hide" : null;
 }
 
+export function canRestoreProduct(product: Pick<AdminProduct, "is_active">) {
+  return !product.is_active;
+}
+
+export function productStockMetrics(
+  product: Pick<AdminProduct, "variant_count" | "total_on_hand" | "total_available">,
+) {
+  return {
+    variants: Math.max(0, product.variant_count ?? 0),
+    onHand: Math.max(0, product.total_on_hand ?? 0),
+    available: Math.max(0, product.total_available ?? 0),
+  };
+}
+
 export function productDraft(p: AdminProduct | null) {
   return {
     name: p?.name ?? "", slug: p?.slug ?? "", product_type: p?.product_type ?? "bicycle",
@@ -50,8 +64,33 @@ function isImageUrl(value: string) {
   return /^https?:\/\//.test(value) && URL.canParse(value);
 }
 
-function imageUrls(value: string) {
+export const MAX_PRODUCT_IMAGES = 20;
+export const MAX_IMAGE_FILE_BYTES = 5 * 1024 * 1024;
+export const ALLOWED_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+export function parseImageUrlList(value: string): string[] {
   return value.split("\n").map(s => s.trim()).filter(Boolean);
+}
+
+export function formatImageUrlList(urls: string[]): string {
+  return urls.map(s => s.trim()).filter(Boolean).join("\n");
+}
+
+export function validateImageFile(file: { type: string; size: number }): string | null {
+  if (!ALLOWED_IMAGE_MIME_TYPES.has(file.type.toLowerCase())) {
+    return "Chỉ hỗ trợ tệp ảnh định dạng JPG, PNG hoặc WebP.";
+  }
+  if (file.size <= 0) {
+    return "Tệp ảnh không được để trống.";
+  }
+  if (file.size > MAX_IMAGE_FILE_BYTES) {
+    return "Dung lượng ảnh vượt quá giới hạn 5 MB.";
+  }
+  return null;
+}
+
+function imageUrls(value: string) {
+  return parseImageUrlList(value);
 }
 
 export function productPayload(d: ProductDraft, original: AdminProduct | null): Record<string, unknown> {

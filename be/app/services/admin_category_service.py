@@ -23,9 +23,11 @@ class AdminCategoryService:
         self.repository = repository
         self.session_factory = session_factory
 
-    def list_categories(self, page: int, page_size: int) -> AdminCategoryPage:
+    def list_categories(
+        self, page: int, page_size: int, q: str | None = None,
+    ) -> AdminCategoryPage:
         with self.session_factory() as session:
-            return self.repository.list_categories(session, page, page_size)
+            return self.repository.list_categories(session, page, page_size, q=q)
 
     def create(self, payload: AdminCategoryCreate, admin_id: int) -> AdminCategoryResponse:
         try:

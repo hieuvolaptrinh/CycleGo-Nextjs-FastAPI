@@ -42,6 +42,18 @@ export type CategoryDeleteState = {
 export const CATEGORY_MAX_LENGTH = 255;
 export const CATEGORY_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+export function categoryListPath(query: string, page = 1, pageSize = 12): string {
+  const params = new URLSearchParams({
+    page: String(page),
+    page_size: String(pageSize),
+  });
+  const trimmed = query.trim();
+  if (trimmed) {
+    params.set("q", trimmed);
+  }
+  return `categories?${params.toString()}`;
+}
+
 const numberFormatter = new Intl.NumberFormat("vi-VN");
 
 export function formatProductCount(count: number): string {

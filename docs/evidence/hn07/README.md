@@ -1,5 +1,34 @@
 # HN07 · Cao Thị Hân · Kiểm thử sale và combo
 
+## Kiểm thử lại ngày 27/12/2026
+
+**Giữ HN07 ở trạng thái Đang làm.** Trên [bản 5605876](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/tree/5605876), Checkout local tính đúng cả 5 ca ở 390 và 1366 px. Hai lỗi cũ vẫn tái hiện khi có dữ liệu ưu đãi. Hệ thống nhóm đã có sản phẩm nhưng chưa có đợt sale để đối chiếu và chưa có form thiết lập combo.
+
+- [Giá sản phẩm, giỏ và trang quản trị trên API nhóm](team-2026-12-27.md)
+- [Màn hình yêu cầu đăng nhập sau khi khách bấm thêm xe ở 390 px](https://drive.google.com/file/d/1yHxc7opcCaScI9-kvmThNqZfaR6-9dbj/view?usp=drivesdk)
+- [Checkout local trước và sau khi sale hết hạn, combo đủ và thiếu](checkout-2026-12-27.md)
+- [Thư mục mới gồm 33 ảnh và 4 video](https://drive.google.com/drive/folders/1jiVLWJtnSVcmIgZ5JSQmzebEB77rJ5II). Số 390 hoặc 1366 trong tên tệp là chiều rộng cửa sổ. Ảnh quản trị và giỏ có đăng nhập chỉ chụp vùng liên quan.
+
+### HN-QA-06 · Danh sách admin trả 500 với combo giảm cố định
+
+**Còn mở · BS-08.** Dùng PostgreSQL riêng, chạy migration và `seed_shop` để có sale, combo giảm cố định và VIP. Đăng nhập bằng quản trị viên thử, vào Ưu đãi. Kỳ vọng tải được danh sách sale khi đồng thời có combo.
+
+Ở cả hai lượt, GET /api/v1/admin/promotions?page=1&page_size=100 trả 500. Màn hình báo không kết nối được máy chủ và bên dưới vẫn hiện danh sách rỗng. [Truy vấn admin](../../../be/app/repository/promotion_repository.py) lấy cả combo. Log FastAPI ghi lỗi xác thực `PromotionAdminInfo.discount_type` do nhận `fixed` trong khi [schema](../../../be/app/schema/promotion_schema.py) chỉ chấp nhận `percent`. Ảnh local [390](https://drive.google.com/file/d/1JjOf30Ni9d9DoxeQIBEgbfHanVpqjpQb/view?usp=drivesdk) · [1366](https://drive.google.com/file/d/14Dvwq1cAozhHIjrn5eEQwzppCfERiZPy/view?usp=drivesdk). Trên API nhóm, cùng yêu cầu trả 200 khi chưa có bản ghi.
+
+### HN-QA-07 · Giá sale chưa xuất hiện trên thẻ và chi tiết
+
+**Còn mở · BS-09.** Bật sale 10% cho Trail X1 trong dữ liệu local, đặt thời gian bắt đầu trước và kết thúc sau giờ kiểm thử một giờ. GET /api/v1/promotions trả SKU `DEMO-X1-M-BLK` với giá gốc 4.500.000 ₫, giảm 450.000 ₫ và giá sau giảm 4.050.000 ₫. Kỳ vọng thấy giá mới kèm giá gốc gạch ngang.
+
+- [Danh mục](../../../fe/components/section/user/catalog/product-card.tsx) vẫn hiện “từ 4.500.000 ₫”. Ảnh [390](https://drive.google.com/file/d/1ONtQEEZOnPl-_KuClaMh5veq9JkCpaTs/view?usp=drivesdk) · [1366](https://drive.google.com/file/d/17kPdyjgbPI54PWomyVb2hw77mYG4n58I/view?usp=drivesdk).
+- Chi tiết cỡ M đen chỉ hiện 4.500.000 ₫. Ảnh [390](https://drive.google.com/file/d/10tOwgxblQSR3kTQPCLKtWPP4vGq-uevh/view?usp=drivesdk) · [1366](https://drive.google.com/file/d/1EGLn4rtx0kh4CQir_p6TYUfINFz2WI5C/view?usp=drivesdk).
+- Trong ca Checkout cùng điều kiện, số phải trả là 4.110.000 ₫ gồm 60.000 ₫ phí giao. Giá trước phí tại Checkout thấp hơn giá trên chi tiết 450.000 ₫.
+
+### Điều kiện kiểm tra lại
+
+Sau BS-08, mở danh sách quản trị có cả sale và combo cố định. Sau BS-09, đối chiếu cùng SKU ở thẻ, chi tiết, giỏ và Checkout trước, trong và sau sale. Sau DH03, tạo combo qua admin, kiểm tra gợi ý mua kèm rồi thêm, tăng và xóa phụ kiện. Đối chiếu giảm giá, lý do và số tiền còn lại ở từng bước. Chưa kiểm tra việc lưu giảm giá trên đơn hoàn tất.
+
+## Biên bản ngày 24/12/2026 để đối chiếu
+
 [Minh chứng HN07 trên Google Drive](https://drive.google.com/drive/folders/1n_GCw9XFaB5GJRiclQsA5tTrFYnbgWUb)
 
 **Chưa đủ điều kiện nghiệm thu.** Ngày 24/12/2026, [main 6cea8bd](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/tree/6cea8bdd60f05b482a1101f9075c05b2e69e1417) có [dữ liệu mẫu #10](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/pull/10), [API sale #12](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/pull/12) và [admin #43](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/pull/43). DH02 kiểm được cửa sổ sale. Tab combo ghi đang chờ API DH03. Chưa xác định được bản DH03 riêng đã bàn giao.

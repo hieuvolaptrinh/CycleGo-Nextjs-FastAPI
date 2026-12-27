@@ -1,12 +1,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canPay, isOrderCode, paymentPath, paymentState, receiptPath, stripeDestination } from "./payment.ts";
+import { awaitingConfirmation, canPay, isOrderCode, newlyPaid, paymentPath, paymentState, receiptPath, stripeDestination } from "./payment.ts";
 
 const now = Date.parse("2026-12-26T00:00:00Z");
 const order = {
   status: "PENDING_PAYMENT", payment_status: null, payment_needs_review: false,
   reservation_status: "held", expires_at: "2026-12-26T00:15:00Z",
 };
+
+test("account polling follows pending transactions and recognizes settlement by order code", () => {
+  const pending = { ...order, order_code: "CG-26122026-K7M3QX", payment_status: "PENDING" };
+  const paid = { ...pending, status: "PAID", payment_status: "PAID" };
+  assert.ok(awaitingConfirmation(pending));
+  for (const payment_status of [null, "UNPAID", "FAILED", "EXPIRED", "REFUNDED", "PAID"]) {
+    assert.equal(awaitingConfirmation({ ...pending, payment_status }), false);
+  }
+  assert.equal(awaitingConfirmation({ ...pending, status: "CANCELLED" }), false);
+  assert.equal(newlyPaid([pending], [{ ...paid, order_code: "other" }]), false);
+  assert.equal(newlyPaid([pending], [paid]), true);
+  assert.equal(newlyPaid([paid], [paid]), false);
+});
 
 test("Stripe and receipt links use the server order code", () => {
   const code = "CG-26122026-K7M3QX";

@@ -89,10 +89,10 @@ export function cancelOrder(accessToken: string, orderCode: string) {
   )
 }
 
-export function getOrders(accessToken: string, page = 1, pageSize = 20) {
+export function getOrders(accessToken: string, page = 1, pageSize = 20, signal?: AbortSignal) {
   return apiRequest<CustomerOrderPage>(
     `/orders?page=${page}&page_size=${pageSize}`,
-    {},
+    { signal },
     accessToken,
   )
 }

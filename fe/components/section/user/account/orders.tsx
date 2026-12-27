@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { HoldCountdown } from "../hold-countdown";
 import Link from "next/link"
 import {
   ArrowLeft,
@@ -239,7 +240,7 @@ function OrderStockStatus({ order, onRefresh, payable }: { payable: boolean; ord
 
   return <section className="space-y-3 rounded-xl border border-navy-100 bg-white p-5" aria-label="Giữ hàng">
     {order.reservation_status === "held" && order.expires_at &&
-      <p>Giữ hàng đến {new Date(order.expires_at).toLocaleString("vi-VN")}.</p>}
+      <HoldCountdown expiresAt={order.expires_at} />}
     {order.reservation_status === "expired" &&
       <p>Đã hết thời gian giữ hàng. Hãy mở giỏ hàng để xem sản phẩm còn hàng không trước khi đặt lại.</p>}
     {order.reservation_status === "released" && <p>CycleGo đã ngừng giữ sản phẩm cho đơn này.</p>}

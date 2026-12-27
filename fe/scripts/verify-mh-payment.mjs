@@ -114,6 +114,7 @@ async function verify(width) {
     await heading("Thanh toán qua Stripe");
     assert.equal(new URL(page.url()).searchParams.get("order_code"), code);
     await checkLayout();
+    await page.getByRole("timer").filter({ hasText: "Thời gian giữ hàng còn lại" }).waitFor();
     await shot("payment");
     await button("Mở trợ lý tư vấn CycleGo").click();
     await heading("Trợ lý CycleGo");
@@ -149,9 +150,15 @@ async function verify(width) {
     await page.goto(origin + "/checkout/result/" + code);
     await heading("Thanh toán chưa thành công");
     await shot("failed");
+    await page.route("**/payments/stripe/checkout-session", route => route.fulfill({
+      status: 409, json: { success: false, message: "order_hold_too_short", data: null },
+    }), { times: 1 });
+    await button("Thử thanh toán lại").click();
+    await page.getByText(/không đủ để mở phiên Stripe mới/).waitFor();
     assert.ok(await button("Thử thanh toán lại").isVisible());
     await page.getByRole("link", { name: "Xem đơn hàng", exact: true }).click();
     await page.getByRole("link", { name: "Thử thanh toán lại" }).waitFor();
+    await page.getByRole("timer").waitFor();
     await shot("order");
     await page.getByRole("link", { name: "Thử thanh toán lại" }).click();
     await heading("Thanh toán qua Stripe");
@@ -165,6 +172,12 @@ async function verify(width) {
     await page.reload();
     await heading("Cần kiểm tra giao dịch");
     assert.equal(await button("Thử thanh toán lại").count(), 0);
+    Object.assign(order, { payment_needs_review: false, expires_at: new Date(Date.now() + 3500).toISOString() });
+    await page.goto(origin + "/checkout/payment?order_code=" + code);
+    await page.getByRole("timer").filter({ hasText: "Sắp hết hạn giữ hàng" }).waitFor();
+    await heading("Đơn hàng không thể thanh toán");
+    assert.equal(await button(/^Thanh toán ·/).count(), 0);
+    await page.goto(origin + "/checkout/result/" + code);
     Object.assign(order, { payment_needs_review: false, reservation_status: "expired" });
     await page.reload();
     await heading("Đã hết thời gian giữ hàng");

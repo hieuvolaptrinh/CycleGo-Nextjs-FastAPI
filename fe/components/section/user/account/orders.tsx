@@ -33,6 +33,7 @@ import { formatVnd as formatPrice } from "@/lib/format"
 import { useOrderDetail } from "@/lib/use-order-detail"
 import { canPay, paymentPath } from "@/lib/payment"
 import { useCart } from "@/components/section/user/cart/cart-provider"
+import { clearCheckoutAttempt } from "@/lib/checkout-attempt"
 
 type LoadState<T> = {
   data: T | null
@@ -226,6 +227,7 @@ function OrderStockStatus({ order, onRefresh, payable }: { payable: boolean; ord
     try {
       await cancelOrder(token, order.order_code)
       if (!isCurrentSession(token)) return
+      try { clearCheckoutAttempt(order.order_code) } catch { /* Cancellation already succeeded on the server. */ }
       await Promise.all([refreshCart(), onRefresh()])
     } catch (requestError) {
       if (isCurrentSession(token)) setError(errorMessage(requestError, "Chưa hủy được đơn hàng. Hãy thử lại sau ít phút."))

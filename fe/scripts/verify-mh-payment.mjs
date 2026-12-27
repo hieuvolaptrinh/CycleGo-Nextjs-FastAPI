@@ -21,7 +21,7 @@ async function verify(width) {
   page.on("pageerror", error => errors.push(error.message));
   const order = {
     ...address, order_code: code, status: "PENDING_PAYMENT", payment_status: null, currency: "VND",
-    delivery_method: "standard", reservation_status: "held", payment_needs_review: false,
+    quote_fingerprint: "test-quote", delivery_method: "standard", reservation_status: "held", payment_needs_review: false,
     shipping_address_text: address.address_text + ", " + address.city,
     created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 900000).toISOString(),
     subtotal_minor: 300000, discount_minor: 30000, shipping_fee_minor: 60000, total_minor: 330000,
@@ -44,9 +44,12 @@ async function verify(width) {
       case "/auth/me": return respond(route, user);
       case "/user/me/addresses": return respond(route, [address]);
       case "/cart": return respond(route, { id: 1, items: [item], subtotal_minor: 300000 });
-      case "/orders/quote": return respond(route, order);
+      case "/orders/quote": return respond(route, { ...order, items: [item] });
       case "/orders":
-        if (request.method() === "POST") orders++;
+        if (request.method() === "POST") {
+          assert.equal(request.postDataJSON().expected_quote_fingerprint, order.quote_fingerprint);
+          orders++;
+        }
         return respond(route, order);
       case "/orders/" + code: return missing ? respond(route, null, 404) : respond(route, order);
       case "/payments/stripe/checkout-session":
@@ -95,13 +98,22 @@ async function verify(width) {
     await checkout.waitFor();
     await page.evaluate(() => document.fonts.ready);
     const reference = await layout();
+    const checkLayout = async () => {
+      await page.mouse.move(0, 0);
+      await page.locator("main:visible aside:visible").evaluate(async el => {
+        const transitions = el.getAnimations({ subtree: true }).filter(a => a instanceof CSSTransition);
+        await Promise.allSettled(transitions.map(a => a.finished));
+      });
+      assert.deepEqual(await layout(), reference);
+    };
     await shot("cart");
     await checkout.click();
     await button("Xác nhận và giữ hàng").waitFor();
     await shot("checkout");
     await button("Xác nhận và giữ hàng").click();
     await heading("Thanh toán qua Stripe");
-    assert.deepEqual(await layout(), reference);
+    assert.equal(new URL(page.url()).searchParams.get("order_code"), code);
+    await checkLayout();
     await shot("payment");
     await button("Mở trợ lý tư vấn CycleGo").click();
     await heading("Trợ lý CycleGo");
@@ -113,18 +125,20 @@ async function verify(width) {
     fail = false;
     await button(/^Thanh toán ·/).dblclick();
     await page.waitForURL("https://checkout.stripe.com/**");
+    await page.goto(origin + "/checkout/payment?order_code=" + code + "&cancelled=1");
+    await page.getByText(/Bạn đã rời trang thanh toán/).waitFor();
     await page.goto(origin + "/?payment=cancel");
     await heading("Bạn đã rời trang thanh toán");
-    assert.deepEqual(await layout(), reference);
+    await checkLayout();
     await shot("cancel");
     await button("Thử thanh toán lại").click();
     await page.waitForURL("https://checkout.stripe.com/**");
-    await page.goto(origin + "/checkout/result?payment=success");
+    await page.goto(origin + "/checkout/result/" + code);
     await heading("Đang xác nhận thanh toán");
     await shot("waiting");
     Object.assign(order, { status: "PAID", payment_status: "PAID", reservation_status: "captured" });
     await heading("Đã thanh toán");
-    assert.deepEqual(await layout(), reference);
+    await checkLayout();
     await shot("paid");
     await page.reload();
     await heading("Đã thanh toán");
@@ -155,7 +169,7 @@ async function verify(width) {
     await page.reload();
     await heading("Đã hết thời gian giữ hàng");
     assert.equal(await button("Thử thanh toán lại").count(), 0);
-    await page.goto(origin + "/checkout/payment?code=" + code);
+    await page.goto(origin + "/checkout/payment?order_code=" + code);
     await heading("Đơn hàng không thể thanh toán");
     missing = true;
     await page.reload();

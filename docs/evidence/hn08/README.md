@@ -1,5 +1,22 @@
 # HN08 · Rà soát mobile và desktop · Cao Thị Hân
 
+## Kiểm tra lại ngày 26/12/2026
+
+[Ảnh và video HN08 trên Drive](https://drive.google.com/drive/folders/1zIkiQlQkiA7SurQuwBJC6kJjJMfymJOy) · Edge 159.0.4402.78 · Cảm ứng giả lập 390 × 844 và desktop 1366 × 900. Hậu tố tên tệp chỉ chiều rộng. Bản production từ `e2e0311`, kiểm tra lại với thay đổi HN08 ở `d7a3f17`. Dùng FastAPI và PostgreSQL riêng vì API nhóm trả 0 sản phẩm.
+
+**Đã sửa hai vùng bấm nhỏ và xác nhận Checkout nhận đủ sản phẩm từ giỏ.**
+
+| Lỗi | Trước ở e2e0311 | Kiểm tra lại ở d7a3f17 trên cả hai màn hình |
+| --- | --- | --- |
+| HN-QA-08 | Nút thêm giỏ của SKU thật cao 32 px, thấp hơn mốc 44 px | Nút đạt tối thiểu 44 px, lựa chọn phiên bản cao 50 px. So ảnh before-buy và buy |
+| HN-QA-09 | Nút tăng, giảm, xóa đã cao 44 px | Thao tác tăng và sửa số lượng thành công. Xem cart và [ảnh giỏ HN06](https://drive.google.com/drive/folders/1dYZwEM84gHrVIzAgV6RBPc0SUxLtN2RP) |
+| HN-QA-10 | Liên kết “Sửa số lượng trong giỏ” cao 21 px | Đạt tối thiểu 44 px và bấm về đúng giỏ. So ảnh before-lines và lines |
+| HN-QA-11 | Báo cáo cũ ghi Checkout rỗng | Không tái hiện trên main hoặc sau sửa. Hai SKU trong giỏ có mặt ở Checkout, nút xác nhận cao 48 px |
+
+Giao thường có phí 60.000 ₫, tổng 4.410.000 ₫. Chuyển giao nhanh thấy phí 120.000 ₫, tổng 4.470.000 ₫. Chọn lại giao thường trước khi đặt. Xem ảnh standard và express. Bản sửa chỉ chỉnh vùng bấm, không thay đổi tồn kho hay giá. Build, ESLint hai tệp và 67/67 bài kiểm thử frontend đều đạt.
+
+## Biên bản lần đầu (giữ để đối chiếu)
+
 [Minh chứng HN08 trên Google Drive](https://drive.google.com/drive/folders/1gcY9KgBjFgRO-hHIvomRROAru9W1qdL1)
 
 **Đã sửa các vấn đề bố cục. Chờ tích hợp để nghiệm thu luồng mua thật.** Trên cả hai kích thước, giỏ API có xe nhưng checkout hiện giỏ trống. Bản mẫu có nút “Continue to payment”. Chưa xác nhận nút đặt hàng cuối cùng trên HH07, chưa gửi đơn hay thanh toán.

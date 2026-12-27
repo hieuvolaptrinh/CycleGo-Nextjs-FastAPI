@@ -1,8 +1,3 @@
-export type StripeCheckoutSession = {
-  session_id: string;
-  url: string;
-};
-
 export type ApiEnvelope<T> = {
   success: boolean;
   message: string;

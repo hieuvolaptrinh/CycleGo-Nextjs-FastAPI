@@ -14,7 +14,7 @@ test("Stripe and receipt links use the server order code", () => {
   for (const invalid of [null, "CG-FAKE", code + "/../", "CG-26122026-000000"]) {
     assert.equal(isOrderCode(invalid), false);
   }
-  assert.equal(paymentPath(code), "/checkout/payment?code=" + code);
+  assert.equal(paymentPath(code), "/checkout/payment?order_code=" + code);
   assert.equal(receiptPath(code), "/checkout/result/" + code);
 });
 

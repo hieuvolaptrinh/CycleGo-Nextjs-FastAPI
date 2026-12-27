@@ -82,7 +82,7 @@ export function formatVariantLabel(variant: StorefrontVariant): string {
   const parts = [variant.color, variant.size].filter(
     (part): part is string => Boolean(part && part.trim())
   );
-  return parts.length > 0 ? parts.join(" · ") : "Standard";
+  return parts.length > 0 ? parts.join(" · ") : "Tiêu chuẩn";
 }
 
 export function getDistinctColors(product: StorefrontProduct): string[] {
@@ -110,11 +110,11 @@ export function getDistinctSizes(product: StorefrontProduct): string[] {
 }
 
 const COLOR_SWATCH_MAP: Array<[RegExp, string]> = [
-  [/emerald|forest|pine|moss|sage|jade|trail|green/i, "#047857"],
+  [/xanh thông|emerald|forest|pine|moss|sage|jade|trail|green/i, "#047857"],
   [/mint|seafoam|celeste|teal/i, "#10B981"],
-  [/obsidian|matte black|stealth|carbon|graphite|charcoal|black/i, "#1E293B"],
-  [/glacier|pearl|chalk|ivory|snow|white/i, "#F8FAFC"],
-  [/silver|alloy|titanium|chrome|raw|grey|gray|slate|ash/i, "#94A3B8"],
+  [/đen|xám than|obsidian|matte black|stealth|carbon|graphite|charcoal|black/i, "#1E293B"],
+  [/trắng phấn|glacier|pearl|chalk|ivory|snow|white/i, "#F8FAFC"],
+  [/xám đá|silver|alloy|titanium|chrome|raw|grey|gray|slate|ash/i, "#94A3B8"],
   [/sand|desert|khaki|tan|beige|champagne/i, "#D6C5A9"],
   [/crimson|red|scarlet|ruby|burgundy|maroon/i, "#DC2626"],
   [/cobalt|navy|ocean|indigo|midnight|blue|azure/i, "#1D4ED8"],

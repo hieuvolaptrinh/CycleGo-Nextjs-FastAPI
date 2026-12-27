@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiRequestError } from "./api/client";
 import { getOrder, type CustomerOrderDetail } from "./api/orders";
 import { ensureAccessToken, isCurrentSession, subscribeToAuthChanges } from "./auth-session";
+import { clearCheckoutAttempt } from "./checkout-attempt";
+import { checkoutPaymentState } from "./checkout-payment-state";
 import { paymentState } from "./payment";
 
 type DetailState = {
@@ -36,6 +38,9 @@ export function useOrderDetail(code: string) {
       const data = await getOrder(token, code, AbortSignal.any([signal, AbortSignal.timeout(15_000)]));
       if (signal.aborted || !isCurrentSession(token)) return;
       if (data.order_code !== code) throw new Error("Order mismatch");
+      if (checkoutPaymentState(data) !== "pending") {
+        try { clearCheckoutAttempt(code); } catch { /* Order state remains available if browser storage is blocked. */ }
+      }
       setState({ data, error: null, status: "ready", payment: paymentState(data, Date.now()) });
     } catch (error) {
       if (signal.aborted) return;

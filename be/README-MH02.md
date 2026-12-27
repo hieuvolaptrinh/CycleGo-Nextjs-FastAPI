@@ -236,8 +236,8 @@ if (!$env:STRIPE_SECRET_KEY.StartsWith("sk_test_")) {
     Remove-Item Env:STRIPE_SECRET_KEY
     throw "Chỉ chấp nhận khóa Stripe test"
 }
-$env:STRIPE_SUCCESS_URL = "http://localhost:3000/?payment=success"
-$env:STRIPE_CANCEL_URL = "http://localhost:3000/?payment=cancel"
+$env:STRIPE_SUCCESS_URL = "http://localhost:3333/checkout/result/{order_code}"
+$env:STRIPE_CANCEL_URL = "http://localhost:3333/checkout/payment?order_code={order_code}&cancelled=1"
 & $py -c "import logging,uvicorn; logging.disable(logging.CRITICAL); uvicorn.run('app.main:app',host='127.0.0.1',port=8888,access_log=False)"
 ```
 

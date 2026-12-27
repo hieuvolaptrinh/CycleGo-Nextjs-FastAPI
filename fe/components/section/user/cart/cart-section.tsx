@@ -40,7 +40,7 @@ export function CartSection() {
   return (
     <main className="min-h-[calc(100vh-4rem)] bg-bg-subtle pb-16">
       <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
-        <nav aria-label="Breadcrumb" className="mb-5 flex items-center gap-2 text-caption text-fg-muted">
+        <nav aria-label="Đường dẫn" className="mb-5 flex items-center gap-2 text-caption text-fg-muted">
           <Link href="/" className="hover:text-brand-700 hover:underline">Trang chủ</Link>
           <span aria-hidden="true">/</span>
           <span className="text-navy-700">Giỏ hàng</span>

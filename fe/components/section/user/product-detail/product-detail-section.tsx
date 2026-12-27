@@ -91,7 +91,7 @@ const BIKE_FIT_GUIDE: Array<{
 ];
 
 const COMPATIBILITY_SPEC_PATTERN =
-  /compat|mount|axle|standard|clamp|diameter|width|speed|drivetrain|clearance|thread|interface|size|wheel|brake|frame|weight|material/i;
+  /compat|mount|axle|standard|clamp|diameter|width|speed|drivetrain|clearance|thread|interface|size|wheel|brake|frame|weight|material|tương thích|ren trục|ren bàn đạp|tốc độ|vật liệu|khung|phanh|bánh xe|bộ truyền động/iu;
 
 export function ProductDetailSection({ product }: ProductDetailSectionProps) {
   const { addItem, ready } = useShop();
@@ -160,8 +160,8 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
   const handleAddToCart = () => {
     if (!ready) return;
     if (!selectedVariant || selectedVariant.stock <= 0) {
-      toast.error("Out of stock", {
-        description: "Please select another option or check back soon.",
+      toast.error("Hết hàng", {
+        description: "Chọn phiên bản khác hoặc quay lại sau.",
       });
       return;
     }
@@ -171,14 +171,14 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
     if (added) {
       setJustAdded(true);
       const label = formatVariantLabel(selectedVariant);
-      toast.success("Added to your bag", {
+      toast.success("Đã thêm vào giỏ", {
         description: `${safeQuantity} × ${product.name} (${label})`,
       });
       window.setTimeout(() => setJustAdded(false), 2000);
     } else {
-      toast.error("Unable to add item", {
+      toast.error("Chưa thể thêm vào giỏ", {
         description:
-          "Requested quantity exceeds available stock for this option.",
+          "Số lượng bạn chọn vượt quá số hàng còn lại của phiên bản này.",
       });
     }
   };
@@ -214,12 +214,12 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem>
-                <BreadcrumbLink render={<Link href="/" />}>Home</BreadcrumbLink>
+                <BreadcrumbLink render={<Link href="/" />}>Trang chủ</BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
                 <BreadcrumbLink render={<Link href="/products" />}>
-                  Shop
+                  Cửa hàng
                 </BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator />
@@ -227,7 +227,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                 <BreadcrumbLink
                   render={<Link href={`/products?type=${product.type}`} />}
                 >
-                  {product.type === "bike" ? "Bikes" : "Parts"}
+                  {product.type === "bike" ? "Xe đạp" : "Phụ kiện"}
                 </BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator />
@@ -244,7 +244,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#047857] hover:text-[#065F46] hover:underline"
           >
             <ArrowLeft className="size-3.5" />
-            Back to {product.type === "bike" ? "Bikes" : "Parts"}
+            {product.type === "bike" ? "Quay lại danh mục xe đạp" : "Quay lại danh mục phụ kiện"}
           </Link>
         </div>
       </div>
@@ -280,7 +280,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                   ) : (
                     <Wrench className="size-3" />
                   )}
-                  {product.type === "bike" ? "Complete Bike" : "Component"}
+                  {product.type === "bike" ? "Xe nguyên chiếc" : "Linh kiện"}
                 </Badge>
               </div>
 
@@ -293,12 +293,12 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                   {product.featured && (
                     <Badge className="bg-[#047857] text-white">
                       <Sparkles className="size-3" />
-                      Featured Pick
+                      Nổi bật
                     </Badge>
                   )}
                   {product.promotionEligible && (
                     <Badge className="border border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]">
-                      Promotion Eligible
+                      Có thể áp dụng ưu đãi
                     </Badge>
                   )}
                 </div>
@@ -312,7 +312,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                   </span>
                   {selectedVariant && (
                     <p className="mt-0.5 text-xs text-slate-500">
-                      Option: {formatVariantLabel(selectedVariant)}
+                      Phiên bản {formatVariantLabel(selectedVariant)}
                     </p>
                   )}
                 </div>
@@ -338,10 +338,10 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                     )}
                   />
                   {isOutOfStock
-                    ? "Out of stock"
+                    ? "Hết hàng"
                     : isLowStock
-                      ? `Only ${activeStock} left`
-                      : `In stock (${activeStock})`}
+                      ? `Chỉ còn ${activeStock}`
+                      : `Còn hàng (${activeStock})`}
                 </div>
               </div>
 
@@ -358,7 +358,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between text-sm">
                       <span className="font-semibold text-slate-800">
-                        Color
+                        Màu sắc
                       </span>
                       <span className="font-medium text-[#047857]">
                         {selectedVariant?.color ?? colors[0]}
@@ -402,7 +402,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between text-sm">
                       <span className="font-semibold text-slate-800">
-                        {product.type === "bike" ? "Frame Size" : "Size / Spec"}
+                        {product.type === "bike" ? "Cỡ khung" : "Kích cỡ / Thông số"}
                       </span>
                       <span className="font-medium text-[#047857]">
                         {selectedVariant?.size ?? sizes[0]}
@@ -453,7 +453,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                   variants.length > 1 && (
                     <div className="space-y-2">
                       <span className="text-sm font-semibold text-slate-800">
-                        Configuration
+                        Cấu hình
                       </span>
                       <div className="flex flex-wrap gap-2">
                         {variants.map((variant, idx) => {
@@ -470,7 +470,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                                   : "border-[#D8EAE0] bg-white text-slate-700 hover:border-[#047857]/50"
                               )}
                             >
-                              Option {idx + 1} · {formatPrice(variant.price)}
+                              Lựa chọn {idx + 1} · {formatPrice(variant.price)}
                             </button>
                           );
                         })}
@@ -485,7 +485,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                       type="button"
                       disabled={isOutOfStock || safeQuantity <= 1}
                       onClick={() => setQuantity(Math.max(1, safeQuantity - 1))}
-                      aria-label="Decrease quantity"
+                      aria-label="Giảm số lượng"
                       className="flex size-11 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-white hover:text-[#047857] disabled:opacity-40"
                     >
                       <Minus className="size-4" />
@@ -499,7 +499,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                       onClick={() =>
                         setQuantity(Math.min(activeStock, safeQuantity + 1))
                       }
-                      aria-label="Increase quantity"
+                      aria-label="Tăng số lượng"
                       className="flex size-11 items-center justify-center rounded-lg text-slate-700 transition-colors hover:bg-white hover:text-[#047857] disabled:opacity-40"
                     >
                       <Plus className="size-4" />
@@ -520,16 +520,16 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                     )}
                   >
                     {isOutOfStock ? (
-                      "Out of Stock"
+                      "Hết hàng"
                     ) : justAdded ? (
                       <>
                         <Check className="size-4" />
-                        Added to Bag
+                        Đã thêm vào giỏ
                       </>
                     ) : (
                       <>
                         <ShoppingBag className="size-4" />
-                        Add to Bag · {formatPrice(activePrice * safeQuantity)}
+                        Thêm vào giỏ · {formatPrice(activePrice * safeQuantity)}
                       </>
                     )}
                   </Button>
@@ -539,21 +539,20 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                   <div className="flex items-center justify-between rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2.5 text-xs text-[#065F46]">
                     <span className="inline-flex items-center gap-1.5 font-medium">
                       <CheckCircle2 className="size-4 text-[#047857]" />
-                      Item saved to your bag.
+                      Đã lưu sản phẩm vào giỏ hàng.
                     </span>
                     <Link
                       href="/cart"
                       className="inline-flex items-center gap-1 font-semibold text-[#047857] hover:underline"
                     >
-                      View Bag
+                      Xem giỏ hàng
                       <ArrowRight className="size-3.5" />
                     </Link>
                   </div>
                 )}
 
                 <p className="text-xs text-slate-500">
-                  No account required to build your bag—sign in seamlessly when
-                  you&apos;re ready to check out.
+                  Bạn có thể chọn sản phẩm trước và đăng nhập khi đặt hàng.
                 </p>
               </div>
 
@@ -565,10 +564,10 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                   <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#047857]" />
                   <div>
                     <p className="font-semibold text-slate-800">
-                      Workshop Checked
+                      Đã kiểm tra tại xưởng
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      Certified mechanic QA
+                      Kỹ thuật viên có chứng nhận
                     </p>
                   </div>
                 </div>
@@ -576,10 +575,10 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                   <Truck className="mt-0.5 size-4 shrink-0 text-[#047857]" />
                   <div>
                     <p className="font-semibold text-slate-800">
-                      Fast Dispatch
+                      Gửi hàng nhanh
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      Tracked protective box
+                      Đóng hộp bảo vệ, có mã theo dõi
                     </p>
                   </div>
                 </div>
@@ -587,10 +586,10 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                   <RotateCcw className="mt-0.5 size-4 shrink-0 text-[#047857]" />
                   <div>
                     <p className="font-semibold text-slate-800">
-                      30-Day Returns
+                      Trả hàng trong 30 ngày
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      Hassle-free exchanges
+                      Đổi hàng dễ dàng
                     </p>
                   </div>
                 </div>
@@ -607,7 +606,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                 value="specs"
                 className="rounded-lg px-4 text-sm font-semibold text-slate-600 data-active:bg-white data-active:text-[#047857] data-active:shadow-xs"
               >
-                Technical Specs
+                Thông số kỹ thuật
               </TabsTrigger>
               <TabsTrigger
                 value="fit"
@@ -615,8 +614,8 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
               >
                 <Ruler className="size-3.5" />
                 {product.type === "bike"
-                  ? "Fit & Sizing Guide"
-                  : "Fit & Compatibility"}
+                  ? "Hướng dẫn chọn cỡ"
+                  : "Khả năng tương thích"}
               </TabsTrigger>
             </TabsList>
 
@@ -624,13 +623,13 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
             <TabsContent value="specs" className="mt-6">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="flex items-center justify-between rounded-xl bg-[#F6FBF8] px-4 py-3 text-sm ring-1 ring-[#E6F2EC]">
-                  <span className="font-medium text-slate-500">Brand</span>
+                  <span className="font-medium text-slate-500">Thương hiệu</span>
                   <span className="font-semibold text-slate-900">
                     {product.brand}
                   </span>
                 </div>
                 <div className="flex items-center justify-between rounded-xl bg-[#F6FBF8] px-4 py-3 text-sm ring-1 ring-[#E6F2EC]">
-                  <span className="font-medium text-slate-500">Category</span>
+                  <span className="font-medium text-slate-500">Danh mục</span>
                   <span className="font-semibold text-slate-900">
                     {product.category}
                   </span>
@@ -638,7 +637,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                 {selectedVariant && (
                   <div className="flex items-center justify-between rounded-xl bg-[#F6FBF8] px-4 py-3 text-sm ring-1 ring-[#E6F2EC]">
                     <span className="font-medium text-slate-500">
-                      Selected Option
+                      Phiên bản đã chọn
                     </span>
                     <span className="font-semibold text-[#047857]">
                       {formatVariantLabel(selectedVariant)}
@@ -648,7 +647,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                 {selectedVariant && (
                   <div className="flex items-center justify-between rounded-xl bg-[#F6FBF8] px-4 py-3 text-sm ring-1 ring-[#E6F2EC]">
                     <span className="font-medium text-slate-500">
-                      Variant ID
+                      Mã phiên bản
                     </span>
                     <span className="font-mono text-xs font-semibold text-slate-700">
                       {selectedVariant.id}
@@ -676,17 +675,15 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <h3 className="text-base font-semibold text-slate-900">
-                        Recommended Rider Sizing
+                        Chọn cỡ khung theo chiều cao
                       </h3>
                       <p className="text-sm text-slate-600">
-                        Between sizes? Choose the smaller frame for agile trail
-                        handling, or size up for a more stable, stretched-out
-                        ride.
+                        Nếu nằm giữa hai cỡ, bạn có thể chọn khung nhỏ hơn để dễ điều khiển hoặc khung lớn hơn để có tư thế vươn dài và ổn định hơn.
                       </p>
                     </div>
                     {selectedVariant?.size && (
                       <Badge className="w-fit border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1 text-[#047857]">
-                        Selected: {selectedVariant.size}
+                        Đã chọn {selectedVariant.size}
                       </Badge>
                     )}
                   </div>
@@ -695,10 +692,10 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                     <table className="w-full text-left text-sm">
                       <thead className="bg-[#F6FBF8] text-xs font-semibold uppercase tracking-wider text-slate-500">
                         <tr>
-                          <th className="px-4 py-3">Frame</th>
-                          <th className="px-4 py-3">Rider Height (cm)</th>
-                          <th className="px-4 py-3">Rider Height (ft/in)</th>
-                          <th className="px-4 py-3">Inseam</th>
+                          <th className="px-4 py-3">Cỡ khung</th>
+                          <th className="px-4 py-3">Chiều cao (cm)</th>
+                          <th className="px-4 py-3">Chiều cao (ft/in)</th>
+                          <th className="px-4 py-3">Chiều dài chân</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#E6F2EC]">
@@ -718,7 +715,7 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                                 {row.size}
                                 {isCurrent && (
                                   <span className="ml-2 inline-block rounded-full bg-[#047857] px-2 py-0.5 text-[10px] font-semibold text-white">
-                                    Selected
+                                    Đã chọn
                                   </span>
                                 )}
                               </td>
@@ -741,22 +738,18 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="rounded-xl bg-[#F6FBF8] p-4 ring-1 ring-[#E6F2EC]">
                       <p className="text-sm font-semibold text-slate-900">
-                        Pre-Ride Assembly
+                        Lắp xe trước khi đi
                       </p>
                       <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                        Arrives 90% pre-assembled with drivetrain indexed and
-                        brakes bedded. Mount the front wheel, handlebars, and
-                        pedals in under 15 minutes with the included multi-tool.
+                        Xe đã được lắp sẵn 90%, căn chỉnh bộ truyền động và rà phanh. Bạn có thể lắp bánh trước, ghi đông và bàn đạp trong chưa đầy 15 phút bằng dụng cụ đa năng đi kèm.
                       </p>
                     </div>
                     <div className="rounded-xl bg-[#F6FBF8] p-4 ring-1 ring-[#E6F2EC]">
                       <p className="text-sm font-semibold text-slate-900">
-                        Accessory & Upgrade Compatibility
+                        Phụ kiện và nâng cấp
                       </p>
                       <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                        Compatible with standard bottle cages, flat or clipless
-                        9/16&quot; pedals, and CycleGo trail parts. Check the
-                        Technical Specs tab for axle and wheel standards.
+                        Xe dùng được với gọng bình nước tiêu chuẩn, bàn đạp phẳng hoặc bàn đạp khóa có ren 9/16 inch và phụ kiện địa hình CycleGo. Xem thông số kỹ thuật để kiểm tra chuẩn trục và bánh xe.
                       </p>
                     </div>
                   </div>
@@ -765,11 +758,10 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                 <div className="space-y-5">
                   <div>
                     <h3 className="text-base font-semibold text-slate-900">
-                      Component Compatibility & Fitment
+                      Kiểm tra độ tương thích của linh kiện
                     </h3>
                     <p className="mt-1 text-sm text-slate-600">
-                      Verify the mounting standard and dimensions below against
-                      your bike before installation.
+                      Đối chiếu chuẩn lắp và kích thước dưới đây với xe trước khi lắp.
                     </p>
                   </div>
 
@@ -794,22 +786,18 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="rounded-xl bg-[#F6FBF8] p-4 ring-1 ring-[#E6F2EC]">
                       <p className="text-sm font-semibold text-slate-900">
-                        Installation & Torque Guidance
+                        Hướng dẫn lắp đặt và lực siết
                       </p>
                       <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                        Always tighten fasteners to the manufacturer&apos;s
-                        printed torque spec using a calibrated torque wrench,
-                        especially on carbon bars, stems, and seatposts.
+                        Dùng cờ lê lực đã hiệu chuẩn và siết theo thông số của nhà sản xuất, đặc biệt với ghi đông, pô tăng và cọc yên bằng sợi carbon.
                       </p>
                     </div>
                     <div className="rounded-xl bg-[#F6FBF8] p-4 ring-1 ring-[#E6F2EC]">
                       <p className="text-sm font-semibold text-slate-900">
-                        Fitment Guarantee
+                        Đảm bảo tương thích
                       </p>
                       <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                        Not sure if this {product.category.toLowerCase()} fits
-                        your current setup? Unused parts can be exchanged within
-                        30 days for the exact spec you need.
+                        Bạn chưa chắc {product.category.toLowerCase()} có phù hợp với xe? Bạn có thể đổi linh kiện chưa sử dụng trong vòng 30 ngày để chọn đúng thông số.
                       </p>
                     </div>
                   </div>
@@ -825,17 +813,17 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
             <div className="mb-5 flex items-end justify-between gap-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#047857]">
-                  Keep Exploring
+                  Khám phá thêm
                 </p>
                 <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-                  Related {product.type === "bike" ? "Bikes" : "Parts & Gear"}
+                  {product.type === "bike" ? "Xe đạp liên quan" : "Phụ kiện liên quan"}
                 </h2>
               </div>
               <Link
                 href={`/products?type=${product.type}`}
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#047857] hover:text-[#065F46] hover:underline"
               >
-                View all
+                Xem tất cả
                 <ArrowRight className="size-4" />
               </Link>
             </div>
@@ -858,10 +846,10 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
             </p>
             <p className="truncate text-xs text-slate-500">
               {isOutOfStock
-                ? "Out of stock"
+                ? "Hết hàng"
                 : selectedVariant
-                  ? `${formatVariantLabel(selectedVariant)} · Qty ${safeQuantity}`
-                  : `Qty ${safeQuantity}`}
+                  ? `${formatVariantLabel(selectedVariant)} · SL ${safeQuantity}`
+                  : `SL ${safeQuantity}`}
             </p>
           </div>
 
@@ -879,16 +867,16 @@ export function ProductDetailSection({ product }: ProductDetailSectionProps) {
             )}
           >
             {isOutOfStock ? (
-              "Sold Out"
+              "Hết hàng"
             ) : justAdded ? (
               <>
                 <Check className="size-4" />
-                Added
+                Đã thêm
               </>
             ) : (
               <>
                 <ShoppingBag className="size-4" />
-                Add to Bag
+                Thêm vào giỏ
               </>
             )}
           </Button>

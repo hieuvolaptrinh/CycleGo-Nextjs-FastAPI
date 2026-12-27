@@ -1,6 +1,6 @@
 import type { CustomerOrderDetail } from "./api/orders";
 
-export const paymentPath = (code: string) => `/checkout/payment?code=${encodeURIComponent(code)}`;
+export const paymentPath = (code: string) => `/checkout/payment?order_code=${encodeURIComponent(code)}`;
 export const receiptPath = (code: string) => `/checkout/result/${encodeURIComponent(code)}`;
 export const stripeReturnKey = "cyclego.stripe.return";
 

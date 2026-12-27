@@ -127,8 +127,8 @@ $env:SECRET_KEY = [guid]::NewGuid().ToString("N")
 $env:STRIPE_SECRET_KEY = [Net.NetworkCredential]::new("", (Read-Host "Stripe test secret" -AsSecureString)).Password
 $env:STRIPE_WEBHOOK_SECRET = [Net.NetworkCredential]::new("", (Read-Host "Webhook secret tu A" -AsSecureString)).Password
 if (!$env:STRIPE_SECRET_KEY.StartsWith("sk_test_") -or !$env:STRIPE_WEBHOOK_SECRET.StartsWith("whsec_")) { throw "Kiem tra khoa test" }
-$env:STRIPE_SUCCESS_URL = "http://localhost:3333/?payment=success"
-$env:STRIPE_CANCEL_URL = "http://localhost:3333/?payment=cancel"
+$env:STRIPE_SUCCESS_URL = "http://localhost:3333/checkout/result/{order_code}"
+$env:STRIPE_CANCEL_URL = "http://localhost:3333/checkout/payment?order_code={order_code}&cancelled=1"
 & $py -m uvicorn app.main:app --host 127.0.0.1 --port 8893 --no-access-log
 ```
 

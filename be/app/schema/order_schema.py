@@ -32,12 +32,17 @@ class OrderDiscountInfo(BaseModel):
 
 class CheckoutQuoteItem(BaseModel):
     variant_id: int
+    sku: str
+    product_name: str
+    size: str | None
+    color: str | None
     quantity: int
     unit_price_minor: int
     line_subtotal_minor: int
 
 
 class CheckoutQuoteResponse(ShippingQuoteResponse):
+    quote_fingerprint: str = ""
     subtotal_minor: int
     discount_minor: int
     total_minor: int
@@ -119,6 +124,7 @@ class CheckoutOrderCreate(BaseModel):
     delivery_method: DeliveryMethod = "standard"
     expected_shipping_fee_minor: int | None = Field(default=None, ge=0, le=MAX_MONEY_MINOR)
     expected_total_minor: int | None = Field(default=None, ge=0, le=MAX_MONEY_MINOR)
+    expected_quote_fingerprint: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
     @field_validator("checkout_key", mode="before")
     @classmethod

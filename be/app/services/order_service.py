@@ -286,18 +286,37 @@ class CheckoutOrderService:
             self._require_complete_address(address)
             quantities = self._cart_quantities(session, user_id)
             price, sources = self._cart_price(session, user_id, quantities)
-            shipping_fee = self._shipping_fee(payload.delivery_method)
-            return CheckoutQuoteResponse(
-                **payload.model_dump(), shipping_fee_minor=shipping_fee,
-                subtotal_minor=price.subtotal_minor, discount_minor=price.discount_minor,
-                total_minor=price.subtotal_minor - price.discount_minor + shipping_fee,
-                discounts=price.discounts,
-                items=[CheckoutQuoteItem(
-                    variant_id=variant_id, quantity=quantity,
-                    unit_price_minor=sources[variant_id].variant.unit_price_minor,
-                    line_subtotal_minor=sources[variant_id].variant.unit_price_minor * quantity,
-                ) for variant_id, quantity in sorted(quantities.items())],
-            )
+            return self._quote_response(user_id, address, payload.delivery_method, price, sources, quantities)
+
+    def _quote_response(
+        self, user_id: int, address: UserAddress, delivery_method: str,
+        price: CheckoutPrice, sources: dict[int, SnapshotSource], quantities: dict[int, int],
+    ) -> CheckoutQuoteResponse:
+        shipping_fee = self._shipping_fee(delivery_method)
+        quote = CheckoutQuoteResponse(
+            address_id=address.id, delivery_method=delivery_method, shipping_fee_minor=shipping_fee,
+            subtotal_minor=price.subtotal_minor, discount_minor=price.discount_minor,
+            total_minor=price.subtotal_minor - price.discount_minor + shipping_fee,
+            discounts=price.discounts,
+            items=[CheckoutQuoteItem(
+                variant_id=variant_id, quantity=quantity,
+                sku=sources[variant_id].variant.sku,
+                product_name=sources[variant_id].product_name,
+                size=sources[variant_id].variant.size,
+                color=sources[variant_id].variant.color,
+                unit_price_minor=sources[variant_id].variant.unit_price_minor,
+                line_subtotal_minor=sources[variant_id].variant.unit_price_minor * quantity,
+            ) for variant_id, quantity in sorted(quantities.items())],
+        )
+        canonical = {
+            "user_id": user_id,
+            "address": [address.recipient_name, address.recipient_phone, address.address_text,
+                        address.city, address.postal_code],
+            "quote": quote.model_dump(exclude={"quote_fingerprint"}),
+        }
+        encoded = json.dumps(canonical, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+        quote.quote_fingerprint = hashlib.sha256(encoded.encode()).hexdigest()
+        return quote
 
     def create_order(
         self, user_id: int, payload: CheckoutOrderCreate
@@ -323,11 +342,18 @@ class CheckoutOrderService:
                     price = CheckoutPrice(existing.subtotal_minor, OrderSnapshotService.discount_info(discounts))
                     discount_amount = existing.discount_minor
                 else:
-                    price, _ = self._cart_price(session, user_id, quantities)
+                    price, sources = self._cart_price(session, user_id, quantities)
                     discount_amount = price.discount_minor
                     total = price.subtotal_minor - discount_amount + shipping_fee
                     if payload.expected_total_minor is not None and payload.expected_total_minor != total:
                         raise ConflictError("checkout_quote_changed")
+                    if payload.expected_quote_fingerprint is not None:
+                        self._require_complete_address(address)
+                        current_quote = self._quote_response(
+                            user_id, address, payload.delivery_method, price, sources, quantities
+                        )
+                        if payload.expected_quote_fingerprint != current_quote.quote_fingerprint:
+                            raise ConflictError("checkout_quote_changed")
                 shipping_address = ", ".join(filter(None, [address.address_text, address.city, address.postal_code]))
                 # Preserve retries for orders saved before structured addresses were included.
                 if existing is not None and existing.shipping_address_text == address.address_text:
@@ -359,7 +385,14 @@ class CheckoutOrderService:
                         promotion_kind_at_purchase=discount.promotion_kind,
                         amount_minor=discount.amount_minor,
                     ) for discount in price.discounts])
-                expires_at = InventoryService(session).reserve(snapshot.id)
+                try:
+                    expires_at = InventoryService(session).reserve(snapshot.id)
+                except ReservationConflict as error:
+                    if existing is None:
+                        raise
+                    conflict = ConflictError(str(error))
+                    conflict.errors = [{"order_code": existing.order_code, "message": "existing_order"}]
+                    raise conflict from error
                 return CheckoutOrderResponse(
                     **snapshot.model_dump(exclude={"discounts"}),
                     discounts=price.discounts, expires_at=expires_at,

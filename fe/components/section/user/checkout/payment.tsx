@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiRequestError } from "@/lib/api";
-import { createStripeSession, type CustomerOrderDetail } from "@/lib/api/orders";
+import { createStripeSession } from "@/lib/api/payments";
+import type { CustomerOrderDetail } from "@/lib/api/orders";
 import { getAccessToken, isCurrentSession } from "@/lib/auth-session";
 import { formatVnd } from "@/lib/format";
 import { canPay, isOrderCode, paymentPath, paymentState, receiptPath, stripeDestination, stripeReturnKey } from "@/lib/payment";
@@ -82,7 +83,7 @@ export function PayButton({ order, label }: { order: CustomerOrderDetail; label:
       if (!isCurrentSession(token)) return;
       const destination = stripeDestination(session.url);
       // Only remember the order in this tab. The return URL never proves payment.
-      sessionStorage.setItem(stripeReturnKey, code);
+      try { sessionStorage.setItem(stripeReturnKey, code); } catch { /* Current return URLs include the order code. */ }
       window.location.assign(destination);
     } catch (cause) {
       lock.current = false;
@@ -90,7 +91,7 @@ export function PayButton({ order, label }: { order: CustomerOrderDetail; label:
       if (!isCurrentSession(token)) return;
       if (cause instanceof ApiRequestError) {
         if (cause.status === 401) return router.replace(login);
-        if (cause.status === 409 && cause.message === "order_not_payable") {
+        if (cause.status === 409 && ["order_not_payable", "order_reservation_expired"].includes(cause.message)) {
           return router.replace(receiptPath(code));
         }
         if (cause.status === 404 || cause.status === 403) {
@@ -116,9 +117,11 @@ export function PayButton({ order, label }: { order: CustomerOrderDetail; label:
 }
 
 export function CheckoutPayment() {
-  const code = useSearchParams().get("code");
+  const params = useSearchParams();
+  const code = params.get("order_code") ?? params.get("code");
+  const cancelled = params.get("cancelled") === "1";
   if (!isOrderCode(code)) return <MissingOrder />;
-  return <OrderView key={code} code={code} next={paymentPath(code)}>
+  return <OrderView key={code} code={code} next={paymentPath(code) + (cancelled ? "&cancelled=1" : "")}>
     {(order, state) => !canPay(state) ? (
       <CheckoutMessage icon={<CreditCard aria-hidden="true" />}
         title={state === "paid" ? "Đơn hàng đã thanh toán" : "Đơn hàng không thể thanh toán"}
@@ -128,7 +131,7 @@ export function CheckoutPayment() {
       </CheckoutMessage>
     ) : (
       <PaymentLayout order={order} actions={<>
-        <PayButton order={order} label={`${state === "failed" ? "Thử lại" : "Thanh toán"} · ${formatVnd(order.total_minor)}`} />
+        <PayButton order={order} label={`${cancelled || state === "failed" ? "Thử lại" : "Thanh toán"} · ${formatVnd(order.total_minor)}`} />
         <CartLink />
       </>}>
         <Card className="border-navy-100 bg-white shadow-sm">
@@ -148,6 +151,7 @@ export function CheckoutPayment() {
                 Chi tiết đơn hàng <ArrowRight aria-hidden="true" className="size-4" />
               </Link>
             </div>
+            {cancelled && <p role="status">Bạn đã rời trang thanh toán. Đơn vẫn được giữ và có thể thử lại.</p>}
             {order.expires_at && <p className="flex items-center gap-2 text-navy-700">
               <Clock3 className="size-4 shrink-0" aria-hidden="true" />
               <span>Giữ hàng đến <time dateTime={order.expires_at} className="font-semibold tabular-nums">

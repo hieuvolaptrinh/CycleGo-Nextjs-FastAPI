@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { HoldCountdown } from "../hold-countdown";
+import { OrderEmailStatus } from "../order-email-status";
 import Link from "next/link"
 import {
   ArrowLeft,
@@ -325,6 +326,7 @@ function OrderDetailContent({ order, onRefresh, payable }: { payable: boolean; o
       </section>
 
       <Tracking order={order} />
+      <OrderEmailStatus order={order} refresh={onRefresh} />
       <p>Phương thức giao hàng: {order.delivery_method === "express" ? "Giao nhanh" : "Giao thường"}</p>
       <OrderStockStatus payable={payable} order={order} onRefresh={onRefresh} />
 

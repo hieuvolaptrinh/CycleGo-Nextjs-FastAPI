@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Clock3, TriangleAlert, X } from "lucide-react";
+import { OrderEmailStatus } from "../order-email-status";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -108,6 +109,7 @@ function Receipt({ order, state, cancelled, refresh }: {
           </dl>
         </CardContent>
       </Card>
+      {paid && order.email_status && <div className="mt-5"><OrderEmailStatus order={order} refresh={refresh} /></div>}
     </PaymentLayout>
   );
 }

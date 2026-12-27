@@ -109,6 +109,7 @@ def test_admin_can_progress_paid_order_and_audits_each_transition(client, order_
     events = order_data(client.get(url, headers=seed["admin_headers"]))
     assert [event["next_status"] for event in events] == ["PROCESSING", "SHIPPING", "COMPLETED"]
     assert all(event["changed_by_user_id"] == seed["admin_id"] for event in events)
+    assert all(event["reason"] is None for event in events)
     assert events[-1]["changed_at"] == order_data(response)["completed_at"]
     with db.session() as session:
         order = session.get(Order, seed["order_id"])
@@ -133,6 +134,14 @@ def test_admin_can_progress_paid_order_and_audits_each_transition(client, order_
 
 def test_invalid_status_jump_is_rejected_without_writing(client, order_admin_seed):
     seed = order_admin_seed
+    assert client.patch(
+        status_url(seed["order_code"]), headers=seed["admin_headers"],
+        json={"status": "processing", "reason": "Not a cancellation"},
+    ).status_code == 422
+    assert client.patch(
+        status_url(seed["order_code"]), headers=seed["admin_headers"],
+        json={"status": "cancelled", "reason": "Already paid"},
+    ).status_code == 409
     response = client.patch(
         status_url(seed["order_code"]),
         headers=seed["admin_headers"],

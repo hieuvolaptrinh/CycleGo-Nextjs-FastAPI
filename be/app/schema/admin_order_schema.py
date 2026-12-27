@@ -65,6 +65,7 @@ class AdminOrderPage(BaseModel):
 
 
 class AdminOrderDetailResponse(CustomerOrderDetailResponse):
+    can_cancel: bool
     customer: AdminOrderCustomerSummary
 
 
@@ -74,3 +75,4 @@ class AdminOrderHistoryEntry(BaseModel):
     changed_at: datetime
     changed_by_user_id: int
     changed_by_name: str | None
+    reason: str | None

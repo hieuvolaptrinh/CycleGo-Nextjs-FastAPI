@@ -133,6 +133,13 @@ class OrderRepository:
         return statuses
 
     @staticmethod
+    def has_settled_payment(session: Session, order_id: int) -> bool:
+        settled = select(Payment.id).where(
+            Payment.order_id == order_id, Payment.status.in_(("PAID", "REFUNDED"))
+        )
+        return bool(session.scalar(select(settled.exists())))
+
+    @staticmethod
     def add_status_history(
         session: Session,
         *,
@@ -141,6 +148,7 @@ class OrderRepository:
         next_status: str,
         changed_by_user_id: int,
         changed_at: datetime,
+        reason: str | None = None,
     ) -> None:
         session.add(
             OrderStatusHistory(
@@ -149,6 +157,7 @@ class OrderRepository:
                 next_status=next_status,
                 changed_by_user_id=changed_by_user_id,
                 changed_at=changed_at,
+                reason=reason,
             )
         )
 

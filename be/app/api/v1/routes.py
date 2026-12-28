@@ -19,6 +19,7 @@ from app.api.v1.endpoints.order import router as order_router
 from app.api.v1.endpoints.product import router as product_router
 from app.api.v1.endpoints.promotion import router as promotion_router
 from app.api.v1.endpoints.user import router as user_router
+from app.api.v1.endpoints.vip import router as vip_router
 from app.rag.router import router as rag_router
 
 routers = APIRouter()
@@ -42,6 +43,7 @@ router_list = [
     order_router,
     product_router,
     promotion_router,
+    vip_router,
     rag_router,
 ]
 

@@ -36,6 +36,7 @@ from app.repository.email_code_repository import EmailCodeRepository
 from app.services.oauth_service import OAuthService
 from app.repository.oauth_repository import OAuthRepository
 from app.services.catalog_service import CatalogService
+from app.services.cart_quote_service import CartQuoteService
 from app.services.cart_service import CartService
 from app.services.order_service import (
     CheckoutOrderService,
@@ -134,6 +135,11 @@ class Container(containers.DeclarativeContainer):
     cart_repository = providers.Factory(CartRepository)
     cart_service = providers.Factory(
         CartService,
+        repository=cart_repository,
+        session_factory=db.provided.session,
+    )
+    cart_quote_service = providers.Factory(
+        CartQuoteService,
         repository=cart_repository,
         session_factory=db.provided.session,
     )

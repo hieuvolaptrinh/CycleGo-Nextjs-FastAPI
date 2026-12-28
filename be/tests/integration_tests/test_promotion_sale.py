@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import configs
 from app.core.security import create_access_token
+from app.model.auth_session import AuthSession
 from app.model.order import Order
 from app.model.order_discount import OrderDiscount
 from app.model.product import Product
@@ -37,19 +38,27 @@ def db(client, engine):
     return engine
 
 
-def _user(engine, role: str) -> tuple[int, str]:
-    email = f"{role}-{uuid4().hex[:8]}@test.local"
-    with Session(engine) as session:
-        user = User(email=email, password="not-used", role=role, auth_provider="local")
-        session.add(user)
-        session.commit()
-        session.refresh(user)
-        return user.id, email
-
-
 def _auth(engine, role: str) -> dict[str, str]:
-    user_id, email = _user(engine, role)
-    token, _ = create_access_token({"id": user_id, "email": email})
+    # Session lookup needs a verified local user and a live AuthSession row (see find_session_user).
+    email = f"{role}-{uuid4().hex[:8]}@test.local"
+    sid = uuid4().hex
+    deadline = datetime.utcnow() + timedelta(minutes=30)
+    with Session(engine) as session:
+        user = User(
+            email=email, password="not-used", role=role, auth_provider="local",
+            email_verified_at=datetime.utcnow(),
+        )
+        session.add(user)
+        session.flush()
+        user_id = user.id
+        session.add(AuthSession(
+            id=sid, user_id=user_id, expires_at=deadline, idle_expires_at=deadline,
+            role=role, remembered=False, refresh_hash="unused",
+        ))
+        session.commit()
+    token, _ = create_access_token(
+        {"id": user_id, "sid": sid, "email": email, "purpose": "access"}, timedelta(minutes=30)
+    )
     return {"Authorization": f"Bearer {token}"}
 
 

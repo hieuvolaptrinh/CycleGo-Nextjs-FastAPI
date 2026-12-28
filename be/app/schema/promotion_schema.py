@@ -17,32 +17,57 @@ def window_error(starts_at: datetime, ends_at: datetime) -> str | None:
     return None
 
 
+PromotionKind = Literal["sale", "combo"]
+DiscountType = Literal["percent", "fixed"]
+MIN_COMBO_PRODUCTS = 2
+MAX_MIN_QUANTITY = 100
+
+
+def discount_error(kind: str, discount_type: str, discount_value: int) -> str | None:
+    if kind == "sale" and discount_type != "percent":
+        return "sale must use percent discount"
+    if kind == "combo" and discount_type != "fixed":
+        return "combo must use fixed discount"
+    if discount_type == "percent" and discount_value > MAX_BASIS_POINTS:
+        return f"percent discount_value must be between 1 and {MAX_BASIS_POINTS}"
+    return None
+
+
 class PromotionCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
-    discount_type: Literal["percent"] = "percent"
-    discount_value: int = Field(ge=1, le=MAX_BASIS_POINTS)
+    kind: PromotionKind = "sale"
+    discount_type: DiscountType | None = None
+    discount_value: int = Field(ge=1)
     starts_at: datetime
     ends_at: datetime
     is_active: bool = True
     product_ids: list[int] = Field(min_length=1)
+    min_quantity: int = Field(default=1, ge=1, le=MAX_MIN_QUANTITY)
 
     @model_validator(mode="after")
     def validate_payload(self) -> Self:
+        self.discount_type = self.discount_type or ("fixed" if self.kind == "combo" else "percent")
         message = window_error(self.starts_at, self.ends_at)
         if message:
             raise ValueError(message)
         if len(set(self.product_ids)) != len(self.product_ids):
             raise ValueError("product_ids must be unique")
+        if self.kind == "combo" and len(self.product_ids) < MIN_COMBO_PRODUCTS:
+            raise ValueError("combo needs at least 2 products")
+        message = discount_error(self.kind, self.discount_type, self.discount_value)
+        if message:
+            raise ValueError(message)
         return self
 
 
 class PromotionPatch(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
-    discount_value: int | None = Field(default=None, ge=1, le=MAX_BASIS_POINTS)
+    discount_value: int | None = Field(default=None, ge=1)
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     is_active: bool | None = None
     product_ids: list[int] | None = Field(default=None, min_length=1)
+    min_quantity: int | None = Field(default=None, ge=1, le=MAX_MIN_QUANTITY)
 
     @model_validator(mode="after")
     def validate_payload(self) -> Self:
@@ -54,13 +79,14 @@ class PromotionPatch(BaseModel):
 class PromotionAdminInfo(BaseModel):
     id: int
     name: str
-    kind: Literal["sale"] = "sale"
-    discount_type: Literal["percent"]
+    kind: PromotionKind
+    discount_type: DiscountType
     discount_value: int
     starts_at: datetime
     ends_at: datetime
     is_active: bool
     product_ids: list[int]
+    min_quantity: int
     status: PromotionStatus
 
 

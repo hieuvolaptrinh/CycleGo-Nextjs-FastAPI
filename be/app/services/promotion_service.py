@@ -6,6 +6,7 @@ from app.model.promotion import Promotion
 from app.model.product_variant import ProductVariant
 from app.repository.promotion_repository import PromotionRepository
 from app.schema.promotion_schema import (
+    MIN_COMBO_PRODUCTS,
     PromotionAdminInfo,
     PromotionAdminPage,
     PromotionCreate,
@@ -13,6 +14,7 @@ from app.schema.promotion_schema import (
     PromotionStatus,
     PublicPromotion,
     VariantPrice,
+    discount_error,
     window_error,
 )
 
@@ -55,17 +57,20 @@ def promotion_status(promotion: Promotion, now: datetime) -> PromotionStatus:
 
 
 def to_admin_info(
-    promotion: Promotion, product_ids: list[int], now: datetime
+    promotion: Promotion, links: list[tuple[int, int]], now: datetime
 ) -> PromotionAdminInfo:
+    # One min_quantity is shared by all products of a promotion (set on create/patch).
     return PromotionAdminInfo(
         id=promotion.id,
         name=promotion.name,
+        kind=promotion.kind,
         discount_type=promotion.discount_type,
         discount_value=promotion.discount_value,
         starts_at=promotion.starts_at,
         ends_at=promotion.ends_at,
         is_active=promotion.is_active,
-        product_ids=product_ids,
+        product_ids=[product_id for product_id, _ in links],
+        min_quantity=links[0][1] if links else 1,
         status=promotion_status(promotion, now),
     )
 
@@ -123,31 +128,34 @@ class PromotionService:
             )
         return result
 
-    def list_admin(self, page: int, page_size: int, now: datetime) -> PromotionAdminPage:
-        promotions, product_map, total = self.repository.list_admin(page, page_size)
-        items = [to_admin_info(p, product_map.get(p.id, []), now) for p in promotions]
+    def list_admin(
+        self, page: int, page_size: int, now: datetime, kind: str | None = None
+    ) -> PromotionAdminPage:
+        promotions, links, total = self.repository.list_admin(page, page_size, kind)
+        items = [to_admin_info(p, links.get(p.id, []), now) for p in promotions]
         return PromotionAdminPage(items=items, page=page, page_size=page_size, total=total)
 
     def get_admin(self, promotion_id: int, now: datetime) -> PromotionAdminInfo:
         found = self.repository.get(promotion_id)
         if found is None:
             raise NotFoundError(detail=f"Promotion {promotion_id} not found")
-        promotion, product_ids = found
-        return to_admin_info(promotion, product_ids, now)
+        promotion, links = found
+        return to_admin_info(promotion, links, now)
 
     def create(self, payload: PromotionCreate, now: datetime) -> PromotionAdminInfo:
         self._ensure_products_exist(payload.product_ids)
-        values = payload.model_dump(exclude={"product_ids"})
-        promotion_id = self.repository.create(values, payload.product_ids)
+        values = payload.model_dump(exclude={"product_ids", "min_quantity"})
+        promotion_id = self.repository.create(values, payload.product_ids, payload.min_quantity)
         return self.get_admin(promotion_id, now)
 
     def update(self, promotion_id: int, patch: PromotionPatch, now: datetime) -> PromotionAdminInfo:
         found = self.repository.get(promotion_id)
         if found is None:
             raise NotFoundError(detail=f"Promotion {promotion_id} not found")
-        current, _ = found
+        current, links = found
         changes = patch.model_dump(exclude_unset=True, exclude_none=True)
         product_ids = changes.pop("product_ids", None)
+        min_quantity = changes.pop("min_quantity", None)
 
         starts_at = changes.get("starts_at", current.starts_at)
         ends_at = changes.get("ends_at", current.ends_at)
@@ -157,10 +165,33 @@ class PromotionService:
                 detail="Invalid request data",
                 errors=[{"field": "ends_at", "message": message}],
             )
+        message = discount_error(
+            current.kind,
+            current.discount_type,
+            changes.get("discount_value", current.discount_value),
+        )
+        if message:
+            raise ValidationError(
+                detail="Invalid request data",
+                errors=[{"field": "discount_value", "message": message}],
+            )
+        if min_quantity is not None and product_ids is None:
+            raise ValidationError(
+                detail="Invalid request data",
+                errors=[{"field": "min_quantity", "message": "min_quantity requires product_ids"}],
+            )
         if product_ids is not None:
             self._ensure_products_exist(product_ids)
+            if current.kind == "combo" and len(product_ids) < MIN_COMBO_PRODUCTS:
+                raise ValidationError(
+                    detail="Invalid request data",
+                    errors=[{"field": "product_ids", "message": "combo needs at least 2 products"}],
+                )
 
-        self.repository.update(promotion_id, changes, product_ids)
+        current_min = links[0][1] if links else 1
+        self.repository.update(
+            promotion_id, changes, product_ids, min_quantity or current_min
+        )
         return self.get_admin(promotion_id, now)
 
     def delete(self, promotion_id: int) -> None:

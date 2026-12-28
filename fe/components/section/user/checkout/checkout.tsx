@@ -11,6 +11,7 @@ import { persistAddress } from "@/lib/api/profile";
 import { readStockConflicts, type StockConflict } from "@/lib/checkout-stock";
 import { formatVnd as formatPrice } from "@/lib/format";
 import { prepareCheckoutAttempt, rememberCheckoutOrder, clearCheckoutAttempt, readExistingOrderCode } from "@/lib/checkout-attempt";
+import { orderHref } from "@/lib/payment";
 import { checkoutPaymentState } from "@/lib/checkout-payment-state";
 import { addressLabel, customerMessage } from "@/lib/storefront/display-text";
 import { clearSession, useShop, type Address } from "@/lib/storefront/store";
@@ -157,7 +158,7 @@ function CheckoutForm() {
           clearCheckoutAttempt(attempt.orderCode);
           attempt = prepareCheckoutAttempt(state.userId, context, crypto.randomUUID());
         } else {
-          router.push(`/checkout/payment?order_code=${encodeURIComponent(attempt.orderCode)}`);
+          router.push(orderHref(attempt.orderCode));
           return;
         }
       }
@@ -165,7 +166,7 @@ function CheckoutForm() {
         deliveryMethod, quote.shipping_fee_minor, quote.total_minor, quote.quote_fingerprint);
       if (!isCurrentSession(token)) return;
       rememberCheckoutOrder(attempt, order.order_code);
-      if (mounted.current) router.push(`/checkout/payment?order_code=${encodeURIComponent(order.order_code)}`);
+      if (mounted.current) router.push(orderHref(order.order_code));
     } catch (requestError) {
       if (!mounted.current || !isCurrentSession(token)) return;
       if (requestError instanceof ApiRequestError && requestError.status === 401) {
@@ -175,7 +176,7 @@ function CheckoutForm() {
       const existingCode = requestError instanceof ApiRequestError ? readExistingOrderCode(requestError.errors) : null;
       if (existingCode && attempt) {
         rememberCheckoutOrder(attempt, existingCode);
-        router.push(`/checkout/payment?order_code=${encodeURIComponent(existingCode)}`);
+        router.push(orderHref(existingCode));
         return;
       }
       if (requestError instanceof ApiRequestError && ["shipping_quote_changed", "checkout_quote_changed"].includes(requestError.message)) {

@@ -23,7 +23,7 @@ async function verify(width) {
     ...address, order_code: code, status: "PENDING_PAYMENT", payment_status: null, currency: "VND",
     quote_fingerprint: "test-quote", delivery_method: "standard", reservation_status: "held", payment_needs_review: false,
     shipping_address_text: address.address_text + ", " + address.city,
-    created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 900000).toISOString(),
+    created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 35 * 60_000).toISOString(),
     subtotal_minor: 300000, discount_minor: 30000, shipping_fee_minor: 60000, total_minor: 330000,
     discounts: [{ promotion_id: 1, promotion_name: "Ưu đãi phụ kiện", amount_minor: 30000 }],
     items: [{ ...item, sku_at_purchase: item.sku, product_name_at_purchase: item.product_name, size_at_purchase: "M", color_at_purchase: "Đen" }],
@@ -44,14 +44,17 @@ async function verify(width) {
     switch (path) {
       case "/auth/me": return respond(route, user);
       case "/user/me/addresses": return respond(route, [address]);
-      case "/cart": return respond(route, { id: 1, items: [item], subtotal_minor: 300000 });
+      case "/cart": return respond(route, order.status === "PAID"
+        ? { id: 1, items: [], subtotal_minor: 0 }
+        : { id: 1, items: [item], subtotal_minor: 300000 });
       case "/orders/quote": return respond(route, { ...order, items: [item] });
       case "/orders":
         if (request.method() === "POST") {
           assert.equal(request.postDataJSON().expected_quote_fingerprint, order.quote_fingerprint);
           orders++;
+          return respond(route, order);
         }
-        return respond(route, order);
+        return respond(route, { items: [{ ...order, item_count: 1 }], page: 1, page_size: 12, total: 1 });
       case "/orders/" + code: return missing ? respond(route, null, 404) : respond(route, order);
       case "/orders/" + code + "/resend-email":
         assert.equal(request.method(), "POST");
@@ -83,70 +86,69 @@ async function verify(width) {
   };
   const button = name => page.getByRole("button", { name });
   const heading = name => page.getByRole("heading", { name, exact: true }).waitFor();
-  const layout = () => page.getByRole("main").evaluate(main => {
-    const title = main.querySelector("h1");
-    const summary = main.querySelector("aside");
-    const action = summary.querySelector("a,button");
-    const style = getComputedStyle(title);
-    return {
-      left: title.getBoundingClientRect().left,
-      font: [style.fontFamily, style.fontSize, style.fontWeight],
-      background: getComputedStyle(main).backgroundColor,
-      summaryLeft: summary.getBoundingClientRect().left,
-      summaryWidth: summary.getBoundingClientRect().width,
-      actionColor: getComputedStyle(action).backgroundColor,
-      actionHeight: action.getBoundingClientRect().height,
-    };
-  });
+  const detail = origin + "/account/orders/" + code;
+  const result = origin + "/account/orders?order_code=" + code;
+  const pay = button(/^Thanh toán$/);
+  const retry = button("Thử thanh toán lại");
+  const banner = page.getByRole("region", { name: "Kết quả thanh toán" });
   try {
     await page.goto(origin + "/cart");
     const checkout = page.getByRole("link", { name: "Tiếp tục xác nhận đơn" });
     await checkout.waitFor();
     await page.evaluate(() => document.fonts.ready);
-    const reference = await layout();
-    const checkLayout = async () => {
-      await page.mouse.move(0, 0);
-      await page.locator("main:visible aside:visible").evaluate(async el => {
-        const transitions = el.getAnimations({ subtree: true }).filter(a => a instanceof CSSTransition);
-        await Promise.allSettled(transitions.map(a => a.finished));
-      });
-      assert.deepEqual(await layout(), reference);
-    };
     await shot("cart");
     await checkout.click();
     await button("Xác nhận và giữ hàng").waitFor();
     await shot("checkout");
     await button("Xác nhận và giữ hàng").click();
-    await heading("Thanh toán qua Stripe");
-    assert.equal(new URL(page.url()).searchParams.get("order_code"), code);
-    await checkLayout();
-    await page.getByRole("timer").filter({ hasText: "Thời gian giữ hàng còn lại" }).waitFor();
-    await shot("payment");
-    await button("Mở trợ lý tư vấn CycleGo").click();
-    await heading("Trợ lý CycleGo");
-    await page.keyboard.press("Escape");
-    await button("Mở trợ lý tư vấn CycleGo").waitFor();
-    await button(/^Thanh toán ·/).click();
+    await page.waitForURL(detail);
+    await heading(code);
+    await pay.waitFor();
+    await page.getByRole("timer").waitFor();
+    await page.mouse.move(0, 0);
+    const amount = page.getByRole("region", { name: "Giữ hàng" }).getByText(/330.000/);
+    const price = await amount.boundingBox();
+    const chat = await button("Mở trợ lý tư vấn CycleGo").boundingBox();
+    assert.ok(price && (!chat || price.x + price.width <= chat.x || price.y >= chat.y + chat.height ||
+      price.y + price.height <= chat.y), "Chat must not cover the amount");
+    await shot("order");
+    await pay.click();
     await page.getByText(/Không thể mở Stripe/).waitFor();
     await shot("error");
     fail = false;
-    await button(/^Thanh toán ·/).dblclick();
+    await pay.dblclick();
     await page.waitForURL("https://checkout.stripe.com/**");
-    await page.goto(origin + "/checkout/payment?order_code=" + code + "&cancelled=1");
-    await page.getByText(/Bạn đã rời trang thanh toán/).waitFor();
-    await page.goto(origin + "/?payment=cancel");
-    await heading("Bạn đã rời trang thanh toán");
-    await checkLayout();
+    assert.equal(sessions.length, 2);
+    await page.goBack();
+    await pay.waitFor();
+    assert.ok(await pay.isEnabled());
+    await pay.click();
+    await page.waitForURL("https://checkout.stripe.com/**");
+    await page.goto(detail + "?cancelled=1");
+    await page.getByText(/Bạn đã rời Stripe/).waitFor();
     await shot("cancel");
-    await button("Thử thanh toán lại").click();
+    order.payment_status = "FAILED";
+    await page.goto(result);
+    await banner.getByText(/Thanh toán chưa thành công/).waitFor();
+    await shot("failed");
+    await banner.getByRole("link", { name: "Xem đơn hàng" }).click();
+    await retry.waitFor();
+    await page.route("**/payments/stripe/checkout-session", route => route.fulfill({
+      status: 409, json: { success: false, message: "order_hold_too_short", data: null },
+    }), { times: 1 });
+    await retry.click();
+    await page.getByText(/không đủ để mở phiên Stripe mới/).waitFor();
+    await retry.click();
     await page.waitForURL("https://checkout.stripe.com/**");
-    await page.goto(origin + "/checkout/result/" + code);
-    await heading("Đang xác nhận thanh toán");
+    await page.goto(result);
+    await banner.getByText(/Đang chờ xác nhận thanh toán/).waitFor();
     await shot("waiting");
     Object.assign(order, { status: "PAID", payment_status: "PAID", reservation_status: "captured" });
-    await heading("Đã thanh toán");
-    await checkLayout();
+    await banner.getByText("Thanh toán thành công.").waitFor();
+    await page.getByText("Thanh toán: Đã thanh toán").waitFor();
     await shot("paid");
+    await page.reload();
+    await banner.getByText("Thanh toán thành công.").waitFor();
     Object.assign(order, { email_status: "FAILED", can_resend_email: true });
     await page.reload();
     await button("Gửi lại email").waitFor();
@@ -158,55 +160,30 @@ async function verify(width) {
     assert.equal(resends, 1);
     assert.equal(await button("Gửi lại email").count(), 0);
     await shot("email-sent");
-    await page.reload();
-    await heading("Đã thanh toán");
-    await page.goto(origin + "/checkout/result/" + code + "?payment=cancel");
-    await heading("Đã thanh toán");
-    assert.equal(await button("Thử thanh toán lại").count(), 0);
-    Object.assign(order, { status: "PENDING_PAYMENT", payment_status: "FAILED", reservation_status: "held" });
     await page.goto(origin + "/checkout/result/" + code);
-    await heading("Thanh toán chưa thành công");
-    await shot("failed");
-    await page.route("**/payments/stripe/checkout-session", route => route.fulfill({
-      status: 409, json: { success: false, message: "order_hold_too_short", data: null },
-    }), { times: 1 });
-    await button("Thử thanh toán lại").click();
-    await page.getByText(/không đủ để mở phiên Stripe mới/).waitFor();
-    assert.ok(await button("Thử thanh toán lại").isVisible());
-    await page.getByRole("link", { name: "Xem đơn hàng", exact: true }).click();
-    await page.getByRole("link", { name: "Thử thanh toán lại" }).waitFor();
-    await page.getByRole("timer").waitFor();
-    await shot("order");
-    await page.getByRole("link", { name: "Thử thanh toán lại" }).click();
-    await heading("Thanh toán qua Stripe");
-    await button(/^Thử lại ·/).click();
-    await page.waitForURL("https://checkout.stripe.com/**");
-    Object.assign(order, { status: "PAID", payment_status: "PAID", reservation_status: "captured" });
-    await page.goto(origin + "/checkout/result?payment=success");
-    await heading("Đã thanh toán");
-    Object.assign(order, { status: "PENDING_PAYMENT", payment_status: "PENDING", reservation_status: "held" });
-    order.payment_needs_review = true;
-    await page.reload();
-    await heading("Cần kiểm tra giao dịch");
-    assert.equal(await button("Thử thanh toán lại").count(), 0);
+    await page.waitForURL(result);
+    await banner.getByText("Thanh toán thành công.").waitFor();
+    await page.goto(origin + "/checkout/payment?order_code=" + code + "&cancelled=1");
+    await heading(code);
+    assert.equal(new URL(page.url()).pathname, "/account/orders/" + code);
+    assert.equal(await pay.count() + await retry.count(), 0);
+    Object.assign(order, { status: "PENDING_PAYMENT", payment_status: "PENDING", reservation_status: "held", payment_needs_review: true });
+    await page.goto(detail);
+    await page.getByText(/CycleGo đang kiểm tra khoản thanh toán/).waitFor();
+    assert.equal(await pay.count(), 0);
     Object.assign(order, { payment_needs_review: false, expires_at: new Date(Date.now() + 3500).toISOString() });
-    await page.goto(origin + "/checkout/payment?order_code=" + code);
+    await page.reload();
     await page.getByRole("timer").filter({ hasText: "Sắp hết hạn giữ hàng" }).waitFor();
-    await heading("Đơn hàng không thể thanh toán");
-    assert.equal(await button(/^Thanh toán ·/).count(), 0);
-    await page.goto(origin + "/checkout/result/" + code);
-    Object.assign(order, { payment_needs_review: false, reservation_status: "expired" });
-    await page.reload();
-    await heading("Đã hết thời gian giữ hàng");
-    assert.equal(await button("Thử thanh toán lại").count(), 0);
-    await page.goto(origin + "/checkout/payment?order_code=" + code);
-    await heading("Đơn hàng không thể thanh toán");
+    await pay.waitFor({ state: "hidden" });
+    order.reservation_status = "expired";
+    await page.goto(result);
+    await banner.getByText("Đã hết thời gian giữ hàng.").waitFor();
     missing = true;
-    await page.reload();
-    await heading("Không thể tải đơn hàng");
-    await page.evaluate(() => sessionStorage.clear());
-    await page.goto(origin + "/checkout/result?payment=success");
-    await heading("Chưa xác định được đơn hàng");
+    await page.goto(detail);
+    await page.getByText(/Không tìm thấy đơn hàng/).first().waitFor();
+    await page.goto(origin + "/account/orders?payment=success&order_code=invalid");
+    await heading("Lịch sử đơn hàng");
+    assert.equal(await banner.count(), 0);
     assert.equal(orders, 1);
     assert.deepEqual(sessions, Array(4).fill(["POST", "Bearer test-token", { order_code: code }]));
     assert.deepEqual(errors, []);

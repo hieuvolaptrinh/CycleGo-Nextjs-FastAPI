@@ -155,11 +155,11 @@ def test_hold_expires_during_stripe_lookup(checkout, stripe_status):
 
 def test_return_url_templates_use_the_order_code(checkout, monkeypatch):
     client, sdk, _, _, _ = checkout
-    monkeypatch.setattr(configs, "STRIPE_SUCCESS_URL", "https://example.test/checkout/result/{order_code}")
-    monkeypatch.setattr(configs, "STRIPE_CANCEL_URL", "https://example.test/checkout/payment?order_code={order_code}&cancelled=1")
+    monkeypatch.setattr(configs, "STRIPE_SUCCESS_URL", "https://example.test/account/orders?order_code={order_code}")
+    monkeypatch.setattr(configs, "STRIPE_CANCEL_URL", "https://example.test/account/orders/{order_code}?cancelled=1")
     assert client.post(PATH, json=BODY).status_code == 200
-    assert sdk.create.call_args.kwargs["success_url"] == f"https://example.test/checkout/result/{CODE}"
-    assert sdk.create.call_args.kwargs["cancel_url"] == f"https://example.test/checkout/payment?order_code={CODE}&cancelled=1"
+    assert sdk.create.call_args.kwargs["success_url"] == f"https://example.test/account/orders?order_code={CODE}"
+    assert sdk.create.call_args.kwargs["cancel_url"] == f"https://example.test/account/orders/{CODE}?cancelled=1"
 
 
 def test_paid_attempt_blocks_before_webhook_updates_order(checkout):

@@ -17,6 +17,8 @@ from app.model.shop import (
     InventoryReservation,
     Order,
     OrderItem,
+    Payment,
+    PaymentEvent,
     Product,
     ProductVariant,
     User,
@@ -52,6 +54,8 @@ def sessions():
                 Order,
                 OrderItem,
                 InventoryReservation,
+                Payment,
+                PaymentEvent,
             )
             SQLModel.metadata.create_all(
                 conn, tables=[model.__table__ for model in models]

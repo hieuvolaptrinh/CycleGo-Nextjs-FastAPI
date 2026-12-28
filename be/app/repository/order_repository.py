@@ -17,6 +17,7 @@ from app.model.order_status_history import OrderStatusHistory
 from app.model.payment import Payment
 from app.model.payment_event import PaymentEvent
 from app.model.product import Product
+from app.model.product_image import ProductImage
 from app.model.product_variant import ProductVariant
 
 
@@ -29,6 +30,20 @@ class SnapshotSource:
 class OrderRepository:
     def __init__(self, session_factory: Callable[[], AbstractContextManager[Session]]):
         self.session_factory = session_factory
+
+    @staticmethod
+    def item_media(session: Session, variant_ids: list[int]) -> dict[int, dict]:
+        image = (select(ProductImage.url)
+                 .where(ProductImage.product_id == Product.id,
+                        (ProductImage.variant_id == ProductVariant.id) | ProductImage.variant_id.is_(None))
+                 .order_by(ProductImage.variant_id.is_not(None).desc(), ProductImage.sort_order, ProductImage.id)
+                 .correlate(ProductVariant, Product).limit(1).scalar_subquery())
+        rows = session.execute(
+            select(ProductVariant.id, Product.slug, image)
+            .join(Product, Product.id == ProductVariant.product_id)
+            .where(ProductVariant.id.in_(variant_ids), Product.is_active.is_(True))
+        )
+        return {variant: {"product_slug": slug, "image_url": url} for variant, slug, url in rows}
 
     @staticmethod
     def order_discounts(session: Session, order_id: int) -> list[OrderDiscount]:

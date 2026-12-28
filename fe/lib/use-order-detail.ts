@@ -12,10 +12,11 @@ type DetailState = {
   data: CustomerOrderDetail | null;
   error: string | null;
   status: "loading" | "ready" | "unauthenticated" | "error";
+  deadline: number | null;
   payment: ReturnType<typeof paymentState> | null;
 };
 
-const initial: DetailState = { data: null, error: null, status: "loading", payment: null };
+const initial: DetailState = { deadline: null, data: null, error: null, status: "loading", payment: null };
 
 export function useOrderDetail(code: string) {
   const [state, setState] = useState(initial);
@@ -38,10 +39,14 @@ export function useOrderDetail(code: string) {
       const data = await getOrder(token, code, AbortSignal.any([signal, AbortSignal.timeout(15_000)]));
       if (signal.aborted || !isCurrentSession(token)) return;
       if (data.order_code !== code) throw new Error("Order mismatch");
-      if (checkoutPaymentState(data) !== "pending") {
+      if (data.payment_status !== "PENDING" && checkoutPaymentState(data) !== "pending") {
         try { clearCheckoutAttempt(code); } catch { /* Order state remains available if browser storage is blocked. */ }
       }
-      setState({ data, error: null, status: "ready", payment: paymentState(data, Date.now()) });
+      const serverNow = Date.parse(data.server_time);
+      if (!Number.isFinite(serverNow)) throw new Error("Missing server time");
+      const remaining = data.expires_at ? Date.parse(data.expires_at) - serverNow : 0;
+      const deadline = remaining > 0 ? performance.now() + remaining : null;
+      setState({ data, error: null, status: "ready", deadline, payment: paymentState(data, serverNow) });
     } catch (error) {
       if (signal.aborted) return;
       if (error instanceof ApiRequestError && (error.status === 401 || error.code === "SESSION_INVALID")) {
@@ -50,7 +55,8 @@ export function useOrderDetail(code: string) {
       }
       const message = error instanceof ApiRequestError && error.status === 404
         ? "Không tìm thấy đơn hàng." : "Chưa tải được đơn hàng. Vui lòng thử lại.";
-      setState({ ...initial, status: "error", error: message });
+      setState(current => background && current.data && !(error instanceof ApiRequestError && error.status === 404)
+        ? { ...current, error: message } : { ...initial, status: "error", error: message });
     }
   }, [code, cancel]);
 
@@ -73,13 +79,22 @@ export function useOrderDetail(code: string) {
   }, [refresh, cancel]);
 
   useEffect(() => {
-    if (state.data?.reservation_status !== "held" || !state.data.expires_at || state.payment === "expired") return;
-    const delay = Date.parse(state.data.expires_at) - Date.now();
-    if (delay > 0) {
-      const timer = window.setTimeout(() => void refresh(), delay + 100);
-      return () => window.clearTimeout(timer);
-    }
-  }, [state.data?.reservation_status, state.data?.expires_at, state.payment, refresh]);
+    const { payment, deadline } = state;
+    if (!payment || !["pending", "open", "unpaid", "failed"].includes(payment)) return;
+    const delay = payment === "pending" ? 3000 : 15000;
+    const poll = window.setTimeout(() => {
+      if (!document.hidden && !active.current?.signal.aborted) void refresh(true);
+    }, delay);
+    const expiry = deadline === null ? undefined : window.setTimeout(() => {
+      // Lock actions immediately. Only the fresh server response may declare expiry.
+      setState(current => ({ ...current, payment: "pending", deadline: null }));
+      void refresh(true);
+    }, Math.max(0, deadline - performance.now()));
+    return () => {
+      window.clearTimeout(poll);
+      window.clearTimeout(expiry);
+    };
+  }, [state, refresh]);
 
   return { ...state, refresh };
 }

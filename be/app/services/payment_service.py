@@ -8,18 +8,18 @@ from sqlalchemy.orm import Session
 
 from app.core.config import configs
 from app.core.exceptions_handler import AppError, ConflictError, NotFoundError, ValidationError
+from app.model.order import Order
 from app.model.payment import Payment
 from app.model.payment_event import PaymentEvent
 from app.repository.order_repository import OrderRepository
 from app.repository.payment_repository import PaymentRepository
 from app.schema.payment_schema import CheckoutSessionResponse
 from app.services.cart_service import CartService
-from app.services.inventory_service import InventoryService, ReservationConflict
-from app.services.order_service import PENDING_PAYMENT, VND
+from app.services.inventory_service import InventoryService, PENDING_PAYMENT, ReservationConflict
 
 # Allow time for the request to reach Stripe before its 30-minute minimum.
 SESSION_TTL = timedelta(minutes=31)
-WEBHOOK_BUFFER = timedelta(minutes=4)
+VND = "VND"
 
 
 class PaymentService:
@@ -141,6 +141,10 @@ class PaymentService:
             or not (obj.get("currency") == payment.currency.lower() == order.currency.lower())
         ):
             return "needs_review"
+        return self._settle(db, order, payment, intent_id)
+
+    @staticmethod
+    def _settle(db: Session, order: Order, payment: Payment, intent_id: str) -> str:
         if payment.status == "PAID":
             return "already_processed"
         if (
@@ -151,16 +155,80 @@ class PaymentService:
             return "needs_review"
 
         try:
-            if not InventoryService(db).capture(order.id):
+            if not InventoryService(db).capture(order.id, stripe_verified=True):
                 return "needs_review"
         except ReservationConflict:
-            # A late payment cannot consume expired or released stock.
+            # A verified payment cannot reclaim stock after physical release.
             return "needs_review"
         CartService.clear_purchased(db, order.user_id, order.id)
         payment.external_transaction_id = intent_id
         payment.status = order.payment_status = order.status = "PAID"
         OrderRepository.queue_confirmation(db, order)
         return "processed"
+
+    @staticmethod
+    def checkout_open(db: Session, order: Order) -> bool:
+        """Only an open unpaid Checkout may be resumed. Fail closed on uncertainty."""
+        key = configs.STRIPE_SECRET_KEY
+        attempts = PaymentRepository.stripe_attempts(db, order.id)
+        if not attempts or not key.startswith(("sk_test_", "rk_test_")):
+            return False
+        sid = attempts[0].external_session_id
+        if not sid:
+            return False
+        try:
+            checkout = stripe.checkout.Session.retrieve(sid, api_key=key)
+        except stripe.StripeError:
+            return False
+        return (checkout.status == "open" and checkout.payment_status == "unpaid"
+                and checkout.client_reference_id == order.order_code
+                and checkout.amount_total == order.total_minor and checkout.currency == "vnd")
+
+    @staticmethod
+    def close_before_release(db: Session, order: Order) -> bool:
+        """Caller holds the order lock. False means a payment won the race."""
+        attempts = PaymentRepository.stripe_attempts(db, order.id)
+        if (order.status != PENDING_PAYMENT or order.payment_status in ("PAID", "REFUNDED")
+                or any(p.status in ("PAID", "REFUNDED") for p in attempts)
+                or OrderRepository.payment_needs_review(db, order.id)):
+            raise ConflictError("order_not_cancellable")
+        for payment in attempts:
+            if payment.status == "EXPIRED":
+                continue
+            sid = payment.external_session_id
+            key = configs.STRIPE_SECRET_KEY
+            if not sid or not key.startswith(("sk_test_", "rk_test_")):
+                raise AppError(503, "STRIPE_NOT_CONFIGURED", "stripe_session_unverified")
+            try:
+                # Expire atomically. On a race (already complete/expired), read
+                # Stripe's final state instead of inferring it from an error.
+                try:
+                    checkout = stripe.checkout.Session.expire(sid, api_key=key)
+                except stripe.InvalidRequestError:
+                    checkout = stripe.checkout.Session.retrieve(sid, api_key=key)
+            except stripe.StripeError:
+                logger.warning("order_code={} stripe_close_failed", order.order_code)
+                raise AppError(503, "STRIPE_UNAVAILABLE", "stripe_session_unverified") from None
+            if (checkout.id != sid or checkout.livemode
+                    or checkout.client_reference_id != order.order_code
+                    or (checkout.metadata or {}).get("order_code") != order.order_code
+                    or not (checkout.amount_total == payment.amount_minor == order.total_minor)
+                    or not (checkout.currency == payment.currency.lower() == order.currency.lower())):
+                raise ConflictError("stripe_session_mismatch")
+            if checkout.status == "expired" and checkout.payment_status == "unpaid":
+                payment.status = "EXPIRED"
+                db.flush()
+                continue
+            if checkout.status == "complete" and checkout.payment_status == "paid":
+                intent = checkout.payment_intent
+                if not intent or payment.external_transaction_id not in (None, intent):
+                    raise ConflictError("stripe_session_mismatch")
+                if PaymentService._settle(db, order, payment, intent) != "processed":
+                    raise ConflictError("payment_needs_review")
+                logger.info("order_code={} stripe_payment_reconciled", order.order_code)
+                return False
+            raise ConflictError("payment_confirmation_pending")
+        return True
 
     def create_checkout_session(
         self, user_id: int, order_code: str, *, session: Session | None = None
@@ -220,9 +288,9 @@ class PaymentService:
             now = OrderRepository.database_time(session)
             if now >= hold_deadline:
                 raise ConflictError("order_reservation_expired")
-            expires_at = now.replace(microsecond=0) + SESSION_TTL
-            if attempts and expires_at > hold_deadline:
-                raise ConflictError("order_hold_too_short")
+            # A late click must never extend the stock hold. The worker closes
+            # any still-open Checkout when the original deadline passes.
+            expires_at = min(max(hold_deadline, now + SESSION_TTL), now + timedelta(hours=24))
             metadata = {"order_code": order_code}
             checkout = stripe.checkout.Session.create(
                 api_key=key,
@@ -251,10 +319,6 @@ class PaymentService:
             raise AppError(502, "STRIPE_ERROR", "stripe_checkout_failed") from None
 
         result = self._response(checkout)
-        # The first successful session and its hold extension commit together.
-        required_deadline = expires_at + WEBHOOK_BUFFER
-        if not attempts and hold_deadline < required_deadline:
-            self.repository.extend_holds(session, order.id, required_deadline)
         order.payment_status = "UNPAID"
         session.add(Payment(
             order_id=order.id,

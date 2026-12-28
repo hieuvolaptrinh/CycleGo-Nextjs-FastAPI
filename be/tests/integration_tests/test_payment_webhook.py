@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pytest
+import stripe
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlmodel import SQLModel
@@ -229,12 +230,71 @@ def test_payment_during_checkout_window(webhook, sessions, minutes):
     assert assert_state(sessions, True) == {"evt_1": "processed"}
 
 
-def test_expired_hold(webhook, sessions):
+def checkout_state(*, paid=False):
+    return SimpleNamespace(id="cs_test", livemode=False, client_reference_id=CODE,
+                           metadata={"order_code": CODE}, currency="vnd", amount_total=2,
+                           payment_intent="pi_test" if paid else None,
+                           status="complete" if paid else "expired",
+                           payment_status="paid" if paid else "unpaid")
+
+
+def overdue(sessions):
     with sessions.begin() as db:
         for hold in db.scalars(select(InventoryReservation)):
             hold.expires_at -= timedelta(hours=1)
+
+
+def test_paid_before_session_closed_late_webhook_captures_once(webhook, sessions):
+    overdue(sessions)
     assert send(webhook).status_code == 200
-    assert assert_state(sessions, False) == {"evt_1": "needs_review"}
+    assert send(webhook).status_code == 200
+    assert assert_state(sessions, True) == {"evt_1": "processed"}
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+def test_complete_session_wins_before_release(webhook, sessions, cancel):
+    if not cancel:
+        overdue(sessions)
+    with (patch("stripe.checkout.Session.expire", side_effect=stripe.InvalidRequestError("closed", "id")),
+          patch("stripe.checkout.Session.retrieve", return_value=checkout_state(paid=True))):
+        if cancel:
+            service = CheckoutOrderService(OrderSnapshotService(OrderRepository(sessions)), sessions)
+            assert service.cancel_order(1, CODE).status == "PAID"
+        else:
+            with sessions.begin() as db:
+                assert InventoryService(db).expire_next() is not None
+    assert assert_state(sessions, True) == {}
+    assert send(webhook).status_code == 200
+    assert assert_state(sessions, True) == {"evt_1": "already_processed"}
+    with sessions() as db:
+        assert len(db.scalars(select(OrderEmail)).all()) == 1
+
+
+def test_cancel_cannot_release_during_confirmation_or_network_error(webhook, sessions):
+    service = CheckoutOrderService(OrderSnapshotService(OrderRepository(sessions)), sessions)
+    pending = checkout_state()
+    pending.status = "complete"
+    with patch("stripe.checkout.Session.expire", return_value=pending):
+        with pytest.raises(HTTPException) as failure:
+            service.cancel_order(1, CODE)
+        assert failure.value.status_code == 409
+    with patch("stripe.checkout.Session.expire", side_effect=stripe.APIConnectionError("offline")):
+        with pytest.raises(HTTPException) as failure:
+            service.cancel_order(1, CODE)
+        assert failure.value.status_code == 503
+    assert assert_state(sessions, False) == {}
+
+
+def test_expire_outage_preserves_holds_until_retry(webhook, sessions):
+    overdue(sessions)
+    with patch("stripe.checkout.Session.expire", side_effect=stripe.APIConnectionError("offline")):
+        with pytest.raises(HTTPException) as failure, sessions.begin() as db:
+            InventoryService(db).expire_next()
+        assert failure.value.status_code == 503
+    assert assert_state(sessions, False) == {}
+    with patch("stripe.checkout.Session.expire", return_value=checkout_state()), sessions.begin() as db:
+        assert InventoryService(db).expire_next() is not None
+        assert all(stock.reserved == 0 for stock in db.scalars(select(Inventory)))
 
 
 def test_payment_after_expiry_worker_preserves_stock_and_cart(webhook, sessions):
@@ -242,13 +302,14 @@ def test_payment_after_expiry_worker_preserves_stock_and_cart(webhook, sessions)
         for hold in db.scalars(select(InventoryReservation)):
             hold.expires_at -= timedelta(hours=1)
         db.flush()
-        assert InventoryService(db).expire_next() is not None
+        with patch("stripe.checkout.Session.expire", return_value=checkout_state()):
+            assert InventoryService(db).expire_next() is not None
     assert send(webhook).status_code == 200
     assert send(webhook).status_code == 200
     with sessions() as db:
         order = db.scalar(select(Order))
         assert (order.status, order.payment_status) == ("PENDING_PAYMENT", "UNPAID")
-        assert db.scalar(select(Payment)).status == "PENDING"
+        assert db.scalar(select(Payment)).status == "EXPIRED"
         assert [(stock.on_hand, stock.reserved) for stock in db.scalars(select(Inventory))] == [(1, 0)] * 2
         assert len(db.scalars(select(CartItem)).all()) == 3
         events = db.scalars(select(PaymentEvent)).all()
@@ -287,7 +348,7 @@ def test_cancel_competes_with_successful_payment(webhook, sessions):
         barrier.wait(timeout=10)
         return send(webhook)
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with patch("stripe.checkout.Session.expire", return_value=checkout_state(paid=True)), ThreadPoolExecutor(max_workers=2) as pool:
         cancelled = pool.submit(cancel)
         paid = pool.submit(pay)
         cancellation = cancelled.result(timeout=20)
@@ -296,12 +357,7 @@ def test_cancel_competes_with_successful_payment(webhook, sessions):
         order = db.scalar(select(Order))
         event = db.scalar(select(PaymentEvent))
         stocks = [(s.on_hand, s.reserved) for s in db.scalars(select(Inventory))]
-        if cancellation == "CANCELLED":
-            assert order.status == "CANCELLED"
-            assert stocks == [(1, 0)] * 2
-            assert event.processing_status == "needs_review"
-            assert db.scalar(select(Payment)).status == "PENDING"
-        else:
-            assert order.status == "PAID"
-            assert stocks == [(0, 0)] * 2
-            assert event.processing_status == "processed"
+        assert cancellation in ("PAID", "payment_won")
+        assert order.status == "PAID"
+        assert stocks == [(0, 0)] * 2
+        assert event.processing_status in ("processed", "already_processed")

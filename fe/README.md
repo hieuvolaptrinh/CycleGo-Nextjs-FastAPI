@@ -74,7 +74,7 @@ FastAPI is exposed on 127.0.0.1:8888, matching the frontend default NEXT_PUBLIC_
 
 ## Checkout và thanh toán Stripe test
 
-Checkout lưu khóa thử lại theo tài khoản và nội dung giỏ trong sessionStorage trước khi tạo đơn. Sau khi có mã đơn, Checkout mở chi tiết đơn tại `/account/orders/[code]`. Nút “Thanh toán” mở phiên Stripe qua backend. Khi quay về `/account/orders?order_code={order_code}`, web đọc trạng thái từ API đơn hàng, tự kiểm tra tối đa 15 lần cách nhau 2 giây và cho cập nhật thủ công. Quay lại từ Stripe bằng URL hủy không tự hủy đơn hoặc nhả hàng. Cấu hình các URL trả về có `{order_code}` theo hướng dẫn backend khi triển khai.
+Checkout lưu khóa thử lại theo tài khoản và nội dung giỏ trong sessionStorage trước khi tạo đơn. Sau khi có mã đơn, Checkout mở chi tiết đơn tại `/account/orders/[code]`. Nút “Thanh toán” mở phiên Stripe qua backend. Khi quay về `/account/orders?order_code={order_code}`, web đọc trạng thái từ API đơn hàng, đồng bộ theo giờ máy chủ và tự kiểm tra đến khi giao dịch được xác nhận hoặc kết thúc. Quay lại từ Stripe bằng URL hủy không tự hủy đơn hoặc nhả hàng. Cấu hình các URL trả về có `{order_code}` theo hướng dẫn backend khi triển khai.
 
 ## Email verification and forgotten passwords
 

@@ -74,7 +74,7 @@ def test_session_from_pending_order(checkout):
     assert params["metadata"] == params["payment_intent_data"]["metadata"] == BODY
     assert params["success_url"] == configs.STRIPE_SUCCESS_URL
     assert params["cancel_url"] == configs.STRIPE_CANCEL_URL
-    assert params["expires_at"] == int(NOW.timestamp()) + 31 * 60
+    assert params["expires_at"] == int(NOW.timestamp()) + 35 * 60
     assert params["idempotency_key"] == f"checkout:{CODE}:1"
     payment = db.add.call_args.args[0]
     assert (payment.order_id, payment.method, payment.status) == (1, "stripe", "PENDING")
@@ -103,32 +103,15 @@ def test_hidden_order(checkout):
     assert not sdk.mock_calls
 
 
-@pytest.mark.parametrize("remaining", [5, 35, 45])
-def test_first_session_only_extends_short_holds(checkout, remaining):
-    client, sdk, db, repo, _ = checkout
-    repo.live_hold_deadline.return_value = NOW + timedelta(minutes=remaining)
-    assert client.post(PATH, json=BODY).status_code == 200
-    assert sdk.create.call_args.kwargs["expires_at"] == int(NOW.timestamp()) + 31 * 60
-    if remaining < 35:
-        repo.extend_holds.assert_called_once_with(db, 1, NOW + timedelta(minutes=35))
-    else:
-        repo.extend_holds.assert_not_called()
-
-
-@pytest.mark.parametrize("remaining", [30, 31, 32])
-def test_replacement_must_fit_without_extending_hold(checkout, remaining):
+@pytest.mark.parametrize("remaining", [5, 30, 31, 35, 45, 1500])
+@pytest.mark.parametrize("retry", [True, False])
+def test_session_deadline_preserves_original_hold(checkout, remaining, retry):
     client, sdk, _, repo, _ = checkout
     repo.live_hold_deadline.return_value = NOW + timedelta(minutes=remaining)
-    repo.stripe_attempts.return_value = [Payment(status="EXPIRED", external_session_id="cs_old")]
-    response = client.post(PATH, json=BODY)
-    repo.extend_holds.assert_not_called()
-    if remaining < 31:
-        assert response.status_code == 409
-        assert response.json()["message"] == "order_hold_too_short"
-        sdk.create.assert_not_called()
-    else:
-        assert response.status_code == 200
-        sdk.create.assert_called_once()
+    if retry:
+        repo.stripe_attempts.return_value = [Payment(status="EXPIRED", external_session_id="cs_old")]
+    assert client.post(PATH, json=BODY).status_code == 200
+    assert sdk.create.call_args.kwargs["expires_at"] == int(NOW.timestamp()) + min(1440, max(remaining, 31)) * 60
 
 
 def test_expired_reservation_blocks_stripe(checkout):

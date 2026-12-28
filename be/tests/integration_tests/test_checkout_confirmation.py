@@ -113,8 +113,8 @@ def test_stock_is_checked_again_and_retry_reuses_created_order(client, shipping)
 def test_one_order_opens_one_session_and_expiry_prevents_reopening(client, shipping, monkeypatch):
     order = place(client, shipping, quote(client, shipping)).json()["data"]
     monkeypatch.setattr(configs, "STRIPE_SECRET_KEY", "sk_test_confirmation")
-    monkeypatch.setattr(configs, "STRIPE_SUCCESS_URL", "https://example.test/checkout/result/{order_code}")
-    monkeypatch.setattr(configs, "STRIPE_CANCEL_URL", "https://example.test/checkout/payment?order_code={order_code}")
+    monkeypatch.setattr(configs, "STRIPE_SUCCESS_URL", "https://example.test/account/orders?order_code={order_code}")
+    monkeypatch.setattr(configs, "STRIPE_CANCEL_URL", "https://example.test/account/orders/{order_code}?cancelled=1")
     session_result = SimpleNamespace(
         id="cs_confirmation", url="https://example.test/stripe", status="open", payment_status="unpaid",
         amount_total=order["total_minor"], currency="vnd", client_reference_id=order["order_code"],

@@ -23,10 +23,11 @@ from app.schema.order_schema import (
     AdminOrderStatus,
     CheckoutOrderCreate,
     CheckoutOrderResponse,
-    CustomerOrderDetailResponse,
+    StorefrontOrderDetailResponse,
     OrderPage,
     OrderSnapshotCreate,
     OrderSnapshotItemCreate,
+    CustomerOrderItemResponse,
     OrderSnapshotItemResponse,
     OrderSnapshotResponse,
     OrderSummaryResponse,
@@ -38,6 +39,7 @@ from app.schema.order_schema import (
     OrderDiscountInfo,
 )
 from app.services.inventory_service import InventoryService, ReservationConflict
+from app.services.payment_service import PaymentService
 from app.services.checkout_pricing import CheckoutPrice, price_checkout
 
 
@@ -410,6 +412,8 @@ class CheckoutOrderService:
                 )
             if order.status != PENDING_PAYMENT or order.payment_status in ("PAID", "REFUNDED"):
                 raise ConflictError("order_not_cancellable")
+            if not PaymentService.close_before_release(session, order):
+                return OrderStatusResponse(order_code=order.order_code, status=order.status, completed_at=None)
             try:
                 InventoryService(session).release(order.id)
             except ReservationConflict as error:
@@ -471,6 +475,8 @@ class OrderStatusService:
                         session, order, payment_needs_review=self.repository.payment_needs_review(session, order_id)
                     ):
                         raise ConflictError("order_not_cancellable")
+                    if not PaymentService.close_before_release(session, order):
+                        return OrderStatusResponse(order_code=order.order_code, status=order.status, completed_at=None)
                     try:
                         InventoryService(session).release(order_id)
                     except ReservationConflict as error:
@@ -543,7 +549,7 @@ class OrderReadService:
                 total=total,
             )
 
-    def get_order(self, user_id: int, order_code: str) -> CustomerOrderDetailResponse:
+    def get_order(self, user_id: int, order_code: str) -> StorefrontOrderDetailResponse:
         with self.repository.session_factory() as session:
             order = self.repository.find_for_user(session, user_id, order_code)
             # Deliberately return 404 for a different owner's code as well.
@@ -558,7 +564,16 @@ class OrderReadService:
             summary = self._summary(order, len(items), payment_status)
             delivery = order_delivery_info(session, order)
             email = self.repository.confirmation(session, order_id) if order.payment_status == "PAID" else None
-            return CustomerOrderDetailResponse(
+            media = self.repository.item_media(session, [item.variant_id for item in items])
+            checkout_open = (
+                order.status == PENDING_PAYMENT and payment_status == "PENDING"
+                and delivery["reservation_status"] == "held" and not delivery["payment_needs_review"]
+                and PaymentService.checkout_open(session, order)
+            )
+            server_time = self.repository.database_time(session)
+            return StorefrontOrderDetailResponse(
+                server_time=server_time,
+                checkout_open=checkout_open,
                 **summary.model_dump(),
                 email_status=email.status if email else None,
                 email_sent_at=email.sent_at if email else None,
@@ -572,7 +587,8 @@ class OrderReadService:
                 discount_minor=order.discount_minor,
                 shipping_fee_minor=order.shipping_fee_minor,
                 items=[
-                    OrderSnapshotItemResponse(
+                    CustomerOrderItemResponse(
+                        **media.get(item.variant_id, {}),
                         variant_id=item.variant_id,
                         sku_at_purchase=item.sku_at_purchase,
                         product_name_at_purchase=item.product_name_at_purchase,

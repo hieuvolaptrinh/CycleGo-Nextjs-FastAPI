@@ -55,7 +55,7 @@ class InventoryRepository:
         self.session.add_all(reservations)
         self.session.flush()
 
-    def lock_expiring_order(self, held_status: str) -> int | None:
+    def lock_expiring_order(self, held_status: str, after_id: int = 0) -> int | None:
         self.session.flush()
         has_expired_hold = (
             select(InventoryReservation.id)
@@ -68,7 +68,7 @@ class InventoryRepository:
         )
         statement = (
             select(Order.id)
-            .where(has_expired_hold)
+            .where(has_expired_hold, Order.id > after_id)
             .order_by(Order.id)
             .limit(1)
             .with_for_update(skip_locked=True)

@@ -56,6 +56,8 @@ export type CustomerOrderPage = {
 }
 
 export type CustomerOrderItem = {
+  product_slug?: string | null
+  image_url?: string | null
   variant_id: number
   sku_at_purchase: string
   product_name_at_purchase: string
@@ -67,6 +69,8 @@ export type CustomerOrderItem = {
 }
 
 export type CustomerOrderDetail = CustomerOrderSummary & {
+  server_time: string
+  checkout_open: boolean
   discounts: OrderDiscount[]
   delivery_method: DeliveryMethod
   reservation_status: "held" | "captured" | "released" | "expired" | null

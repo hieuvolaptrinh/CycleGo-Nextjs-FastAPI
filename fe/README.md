@@ -16,11 +16,11 @@ Open `http://localhost:3333` for the storefront or `http://localhost:3333/admin`
 Configure the Stripe test key and webhook on the backend only. Set the two backend return URLs to match the exact origin used to open the storefront, including the port. For local development use
 
 ```dotenv
-STRIPE_SUCCESS_URL=http://localhost:3333/checkout/result/{order_code}
-STRIPE_CANCEL_URL=http://localhost:3333/checkout/payment?order_code={order_code}&cancelled=1
+STRIPE_SUCCESS_URL=http://localhost:3333/account/orders?order_code={order_code}
+STRIPE_CANCEL_URL=http://localhost:3333/account/orders/{order_code}?cancelled=1
 ```
 
-Checkout opens Stripe in the same tab. The return page uses the order code in the return URL to fetch the authenticated order from FastAPI. Only the server can confirm payment. If the code is unavailable, open the order from `/account/orders`. Leaving Stripe does not cancel the order. Retry with the existing order while its stock hold is active.
+The order detail button opens Stripe in the same tab. The order history reads the returned order code and fetches the authenticated order from FastAPI. Only the server can confirm payment. If the code is unavailable, open the order from `/account/orders`. Leaving Stripe does not cancel the order. Retry with the existing order while its stock hold is active.
 
 To check the production UI with simulated API and Stripe responses, run `npm.cmd run build` and `npm.cmd start` in `fe`. From another terminal in `fe`, run `node scripts/verify-mh-payment.mjs`. The check uses Edge and Playwright. If Playwright is installed separately, set `MH_PLAYWRIGHT_MODULE` to the absolute path to its `playwright-core/index.mjs`. Optional variables are `MH_FRONTEND_URL` for a different storefront origin and `MH_OUTPUT` for screenshots. This check does not exercise a live webhook.
 
@@ -74,7 +74,7 @@ FastAPI is exposed on 127.0.0.1:8888, matching the frontend default NEXT_PUBLIC_
 
 ## Checkout và thanh toán Stripe test
 
-Checkout lưu khóa thử lại theo tài khoản và nội dung giỏ trong sessionStorage trước khi tạo đơn. Sau khi có mã đơn, `/checkout/payment?order_code=...` mở phiên Stripe test qua backend; reload hoặc lỗi mạng tiếp tục trên cùng đơn. Trang `/checkout/result/[code]` đọc trạng thái thật từ backend, tự tải lại tối đa 15 lần cách nhau 2 giây và có nút cập nhật thủ công. Quay lại từ Stripe bằng URL hủy không tự hủy đơn hoặc nhả hàng. Cấu hình các URL trả về có `{order_code}` theo hướng dẫn backend khi triển khai.
+Checkout lưu khóa thử lại theo tài khoản và nội dung giỏ trong sessionStorage trước khi tạo đơn. Sau khi có mã đơn, Checkout mở chi tiết đơn tại `/account/orders/[code]`. Nút “Thanh toán” mở phiên Stripe qua backend. Khi quay về `/account/orders?order_code={order_code}`, web đọc trạng thái từ API đơn hàng, đồng bộ theo giờ máy chủ và tự kiểm tra đến khi giao dịch được xác nhận hoặc kết thúc. Quay lại từ Stripe bằng URL hủy không tự hủy đơn hoặc nhả hàng. Cấu hình các URL trả về có `{order_code}` theo hướng dẫn backend khi triển khai.
 
 ## Email verification and forgotten passwords
 

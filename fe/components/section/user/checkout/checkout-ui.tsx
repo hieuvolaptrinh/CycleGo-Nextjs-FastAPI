@@ -1,18 +1,14 @@
 import { cn } from "cn";
-import { ArrowLeft, Check, LockKeyhole } from "lucide-react";
+import { Check, LockKeyhole } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { CustomerOrderDetail } from "@/lib/api/orders";
 import type { Address } from "@/lib/storefront/store";
-import { OrderItems, OrderTotals } from "../order-summary";
 
 export const primary = "h-12 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700";
 export const primaryLink = cn(buttonVariants({ size: "lg" }), primary);
-export const outlineLink = cn(buttonVariants({ variant: "outline", size: "lg" }),
-  "h-11 border-navy-200 bg-white px-4 text-navy-700 hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700");
 export const textLink = "inline-flex min-h-11 items-center gap-2 text-body-sm font-semibold text-brand-700 hover:underline";
 
 export function CheckoutFrame({ step, title, description, children }: {
@@ -105,47 +101,4 @@ export function AddressDetails({ address }: { address: Address }) {
       <span className="block">{address.phone}</span>
     </span>
   );
-}
-
-export function PaymentLayout({ order, children, actions }: {
-  order: CustomerOrderDetail;
-  children: ReactNode;
-  actions: ReactNode;
-}) {
-  return (
-    <div className="grid items-start gap-6 lg:grid-cols-12">
-      <div className="min-w-0 lg:col-span-8">
-        {children}
-      </div>
-      <aside className="min-w-0 lg:sticky lg:top-24 lg:col-span-4 lg:row-span-2 lg:col-start-9 lg:row-start-1">
-        <Card className="border-navy-100 bg-white shadow-sm">
-          <CardHeader className="border-b border-navy-100 pb-4">
-            <CardTitle className="text-h3 text-navy-900">Tóm tắt đơn hàng</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4 pt-5">
-            <OrderTotals order={order} />
-            <div className="grid gap-3">{actions}</div>
-          </CardContent>
-        </Card>
-      </aside>
-      <div className="min-w-0 space-y-5 lg:col-span-8">
-        <OrderItems order={order} title="Sản phẩm trong đơn" />
-        <Card className="border-navy-100 bg-white shadow-sm">
-          <CardHeader><CardTitle className="text-h3 text-navy-900">Thông tin giao hàng</CardTitle></CardHeader>
-          <CardContent className="flex flex-wrap justify-between gap-3 text-body-sm leading-6 text-fg-muted">
-            <div className="min-w-0 space-y-1 wrap-anywhere">
-              <p className="font-semibold text-navy-900">{order.recipient_name}</p>
-              <p>{order.recipient_phone}</p>
-              <p>{order.shipping_address_text}</p>
-            </div>
-            <p className="font-medium text-navy-700">{order.delivery_method === "express" ? "Giao nhanh" : "Giao thường"}</p>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
-}
-
-export function CartLink() {
-  return <Link href="/cart" className={outlineLink}><ArrowLeft aria-hidden="true" className="size-4" /> Về giỏ hàng</Link>;
 }

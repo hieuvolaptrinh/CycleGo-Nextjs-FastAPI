@@ -4,6 +4,8 @@ import * as React from "react"
 import { HoldCountdown } from "../hold-countdown";
 import { OrderEmailStatus } from "../order-email-status";
 import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
+import { createStripeSession } from "@/lib/api/payments"
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,6 +19,10 @@ import {
 } from "lucide-react"
 import { cn } from "cn"
 
+import {
+  AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogCancel, AlertDialogAction, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -33,7 +39,7 @@ import {
 import { ensureAccessToken, getAccessToken, isCurrentSession, subscribeToAuthChanges } from "@/lib/auth-session"
 import { formatVnd as formatPrice } from "@/lib/format"
 import { useOrderDetail } from "@/lib/use-order-detail"
-import { awaitingConfirmation, canPay, newlyPaid, paymentPath } from "@/lib/payment"
+import { awaitingConfirmation, canPay, newlyPaid, isOrderCode, orderHref, paymentState, stripeDestination } from "@/lib/payment"
 import { useCart } from "@/components/section/user/cart/cart-provider"
 import { clearCheckoutAttempt } from "@/lib/checkout-attempt"
 
@@ -45,7 +51,7 @@ type LoadState<T> = {
 
 const pageSize = 12
 const dateFormat = new Intl.DateTimeFormat("vi-VN", {
-  dateStyle: "medium",
+  day: "2-digit", month: "2-digit", year: "numeric",
   timeZone: "Asia/Ho_Chi_Minh",
 })
 
@@ -84,10 +90,6 @@ function formatDate(value: string) {
   return Number.isNaN(date.getTime()) ? value : dateFormat.format(date)
 }
 
-function orderHref(code: string) {
-  return `/account/orders/${encodeURIComponent(code)}`
-}
-
 function usePaymentSync(
   data: CustomerOrderDetail | CustomerOrderPage | null,
   waiting: boolean,
@@ -106,8 +108,7 @@ function usePaymentSync(
       return
     }
 
-    // Match the receipt page's short polling window. Schedule the next check
-    // only after a fresh response, so a slow API never builds up requests.
+    // Wait for the previous response so a slow API never builds up requests.
     if (checks.current >= 15) return
     const timer = window.setTimeout(() => {
       if (document.hidden) return
@@ -171,10 +172,45 @@ function useOrderPage(page: number) {
   return { ...state, refresh }
 }
 
+const paymentMessages = {
+  pending: "Đang chờ xác nhận thanh toán. Nếu đã trả tiền, bạn không cần thanh toán lại.",
+  paid: "Thanh toán thành công.",
+  failed: "Thanh toán chưa thành công. Mở chi tiết đơn để thử lại nếu còn thời gian giữ hàng.",
+  open: "Phiên thanh toán còn mở. Bạn có thể tiếp tục từ chi tiết đơn.",
+  unpaid: "Bạn có thể thanh toán từ chi tiết đơn.",
+  expired: "Đã hết thời gian giữ hàng.",
+  cancelled: "Đơn hàng đã hủy.",
+  refunded: "Đã hoàn tiền.",
+  review: "CycleGo đang kiểm tra giao dịch. Vui lòng không thanh toán lại.",
+}
+
+function PaymentReturn({ code, refreshHistory }: { code: string; refreshHistory: (background?: boolean) => Promise<void> }) {
+  const { data, payment, refresh, error, status } = useOrderDetail(code)
+  usePaymentSync(data, false, refresh)
+  React.useEffect(() => {
+    if (payment && payment !== "pending") void refreshHistory(true)
+  }, [payment, refreshHistory])
+
+  if (status === "loading") return <p role="status">Đang kiểm tra thanh toán…</p>
+  if (!data || !payment) return <LoadFailure message={error || "Chưa xác minh được đơn hàng."} onRetry={() => void refresh()} />
+  return <section aria-label="Kết quả thanh toán" className="space-y-3 rounded-xl border border-navy-100 bg-navy-50 p-4 text-body-sm">
+    <p className="font-semibold break-all text-navy-900">{code} · {formatPrice(data.total_minor)}</p>
+    <p role="status" className={cn("font-medium", payment === "paid" ? "text-success-600" : payment === "failed" ? "text-danger-600" : "text-navy-900")}>
+      {paymentMessages[payment]}
+    </p>
+    {payment === "paid" && <OrderEmailStatus order={data} refresh={refresh} />}
+    <div className="flex flex-wrap gap-3">
+      <Link className={cn(buttonVariants(), "min-h-11")} href={orderHref(code)}>Xem đơn hàng</Link>
+      {payment === "pending" && <Button variant="outline" className="min-h-11" onClick={() => void refresh(true)}>Kiểm tra lại</Button>}
+    </div>
+  </section>
+}
+
 export function OrderHistory() {
+  const code = useSearchParams().get("order_code")
   const [page, setPage] = React.useState(1)
   const { data, error, status, refresh } = useOrderPage(page)
-  const waiting = !!data?.items.some(awaitingConfirmation)
+  const waiting = !!data?.items.some(order => order.order_code !== code && awaitingConfirmation(order))
   usePaymentSync(data, waiting, refresh)
 
   return (
@@ -184,6 +220,7 @@ export function OrderHistory() {
         <p className="mt-2 text-body-sm leading-6 text-fg-muted">Theo dõi tiến độ giao hàng và xem chi tiết từng đơn đã đặt.</p>
       </header>
 
+      {isOrderCode(code) && <PaymentReturn key={code} code={code} refreshHistory={refresh} />}
       {status === "loading" && <OrderListLoading />}
       {status === "unauthenticated" && <SignInRequired next="/account/orders" />}
       {status === "error" && <LoadFailure message={error} onRetry={() => void refresh()} />}
@@ -251,8 +288,9 @@ function OrderRow({ order }: { order: CustomerOrderSummary }) {
 }
 
 export function OrderDetail({ code, invoice = false }: { code: string; invoice?: boolean }) {
-  const { data, error, status, refresh, payment } = useOrderDetail(code)
-  usePaymentSync(data, payment === "pending", refresh)
+  const { data, error, status, refresh, payment, deadline } = useOrderDetail(code)
+  usePaymentSync(data, false, refresh)
+  const cancelled = useSearchParams().get("cancelled") === "1"
   const next = invoice ? `${orderHref(code)}/invoice` : orderHref(code)
 
   if (status === "loading") return <OrderDetailLoading />
@@ -260,25 +298,113 @@ export function OrderDetail({ code, invoice = false }: { code: string; invoice?:
   if (status === "error" || !data) return <LoadFailure message={error || "Không tìm thấy đơn hàng này."} onRetry={() => void refresh()} backToOrders />
   if (invoice) return <Invoice order={data} />
 
-  return <>
-    {payment === "pending" && <p role="status" className="mb-4 text-body-sm text-fg-muted">
-      Đang chờ xác nhận thanh toán. Nếu đã trả tiền, bạn không cần thanh toán lại.
-    </p>}
-    <OrderDetailContent order={data} onRefresh={refresh} payable={!!payment && canPay(payment)} />
-  </>
+  if (!payment) return <OrderDetailLoading />
+  const closed = payment === "expired" || payment === "cancelled"
+  const badges: Partial<Record<typeof payment, string>> = {
+    pending: "Đang xác nhận", failed: "Thanh toán thất bại", expired: "Đã hết hạn",
+    review: "Cần đối soát", refunded: "Đã hoàn tiền",
+  }
+  const badge = badges[payment]
+
+  return <div className="min-w-0 space-y-5">
+    <Link href="/account/orders" className="inline-flex min-h-11 items-center gap-2 text-body-sm font-semibold text-brand-700 hover:underline">
+      <ArrowLeft className="size-4" aria-hidden="true" /> Quay lại lịch sử đơn
+    </Link>
+    <section>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="break-all text-xl font-semibold tracking-tight text-navy-900 sm:text-2xl">{data.order_code}</h2>
+        {badge ? <Badge className={cn("rounded-full", payment === "pending" ? "bg-amber-50 text-amber-800" : "bg-danger-50 text-danger-600")}>{badge}</Badge>
+          : <OrderStatusBadge status={data.status} />}
+      </div>
+      <p className="mt-1 text-body-sm text-fg-muted">Đặt ngày {formatDate(data.created_at)}</p>
+    </section>
+    {error && <p role="alert" className="text-body-sm text-danger-600">{error}</p>}
+    {closed ? <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-navy-100 bg-white p-5">
+      <p role="status" className="text-body-sm text-navy-900">{paymentMessages[payment]} Hãy kiểm tra giỏ hàng trước khi đặt lại.</p>
+      <Link className={cn(buttonVariants(), "min-h-11")} href="/cart">Đặt lại</Link>
+    </section> : <>
+      <OrderPayment order={data} payment={payment} deadline={deadline} onRefresh={refresh} cancelled={cancelled} />
+      <OrderEmailStatus order={data} refresh={refresh} />
+      {data.status !== "CANCELLED" && <Tracking order={data} />}
+    </>}
+    <OrderItems order={data} title="Sản phẩm trong đơn" />
+    <Card className="border-navy-100 bg-white shadow-sm">
+      <CardHeader><CardTitle className="text-h3 text-navy-900">Thông tin giao hàng</CardTitle></CardHeader>
+      <CardContent className="space-y-1 wrap-anywhere text-body-sm text-fg-muted">
+        <p className="font-semibold text-navy-900">{data.recipient_name}</p>
+        <p>{data.recipient_phone}</p><p>{data.shipping_address_text}</p>
+        <p className="mt-3 border-t border-navy-100 pt-3">Phương thức giao hàng · {data.delivery_method === "express" ? "Giao nhanh" : "Giao thường"}</p>
+      </CardContent>
+    </Card>
+    {isPaid(data.payment_status) && <Link href={`${orderHref(data.order_code)}/invoice`} className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>
+      <ReceiptText className="size-4" aria-hidden="true" /> Xem hóa đơn
+    </Link>}
+  </div>
 }
 
-function OrderStockStatus({ order, onRefresh, payable }: { payable: boolean; order: CustomerOrderDetail; onRefresh: () => Promise<void> }) {
+function OrderPayment({ order, payment, deadline, onRefresh, cancelled }: {
+  order: CustomerOrderDetail
+  payment: ReturnType<typeof paymentState>
+  deadline: number | null
+  onRefresh: (background?: boolean) => Promise<void>
+  cancelled: boolean
+}) {
+  const [confirming, setConfirming] = React.useState(false)
+  const payable = canPay(payment) && deadline !== null
   const { refresh: refreshCart } = useCart()
-  const [pending, setPending] = React.useState(false)
+  const router = useRouter()
+  const [action, setAction] = React.useState<"pay" | "cancel" | null>(null)
+  const pending = action !== null
   const [error, setError] = React.useState("")
   const busy = React.useRef(false)
+  const payButton = React.useRef<HTMLButtonElement>(null)
+
+  React.useEffect(() => {
+    function restore(event: PageTransitionEvent) {
+      if (!event.persisted) return
+      busy.current = false
+      setAction(null)
+    }
+    window.addEventListener("pageshow", restore)
+    return () => window.removeEventListener("pageshow", restore)
+  }, [])
+
+  async function pay() {
+    if (busy.current) return
+    if (!payable || performance.now() >= deadline) return onRefresh()
+    const login = `/sign-in?next=${encodeURIComponent(orderHref(order.order_code))}`
+    const token = getAccessToken()
+    if (!token) return router.replace(login)
+    busy.current = true
+    setAction("pay")
+    setError("")
+    try {
+      const session = await createStripeSession(token, order.order_code)
+      if (isCurrentSession(token) && payButton.current?.isConnected) {
+        window.location.assign(stripeDestination(session.url))
+        return
+      }
+    } catch (cause) {
+      if (isUnauthenticated(cause)) router.replace(login)
+      else if (cause instanceof ApiRequestError && cause.message === "order_hold_too_short") {
+        setError("Thời gian giữ hàng còn lại không đủ để mở phiên Stripe mới.")
+      } else if (cause instanceof ApiRequestError && (cause.status === 422 || cause.message === "stripe_session_mismatch")) {
+        setError("Không thể xác nhận số tiền của đơn. Vui lòng liên hệ hỗ trợ.")
+      } else if (cause instanceof ApiRequestError && [403, 404, 409].includes(cause.status)) {
+        await onRefresh()
+      } else {
+        setError("Không thể mở Stripe. Kiểm tra kết nối và thử lại với đơn này.")
+      }
+    }
+    busy.current = false
+    setAction(null)
+  }
 
   async function cancel() {
     const token = getAccessToken()
-    if (!token || busy.current) return
+    if (!token || busy.current || !payable || performance.now() >= deadline) return
     busy.current = true
-    setPending(true)
+    setAction("cancel")
     setError("")
     try {
       await cancelOrder(token, order.order_code)
@@ -286,67 +412,75 @@ function OrderStockStatus({ order, onRefresh, payable }: { payable: boolean; ord
       try { clearCheckoutAttempt(order.order_code) } catch { /* Cancellation already succeeded on the server. */ }
       await Promise.all([refreshCart(), onRefresh()])
     } catch (requestError) {
-      if (isCurrentSession(token)) setError(errorMessage(requestError, "Chưa hủy được đơn hàng. Hãy thử lại sau ít phút."))
+      if (isCurrentSession(token)) {
+        setError(errorMessage(requestError, "Chưa thể xác nhận hủy đơn. Hàng vẫn được giữ trong lúc kiểm tra thanh toán."))
+        await onRefresh(true)
+      }
     } finally {
       busy.current = false
-      setPending(false)
+      setAction(null)
     }
   }
 
-  return <section className="space-y-3 rounded-xl border border-navy-100 bg-white p-5" aria-label="Giữ hàng">
-    {order.reservation_status === "held" && order.expires_at &&
-      <HoldCountdown expiresAt={order.expires_at} />}
-    {order.reservation_status === "expired" &&
-      <p>Đã hết thời gian giữ hàng. Hãy mở giỏ hàng để xem sản phẩm còn hàng không trước khi đặt lại.</p>}
-    {order.reservation_status === "released" && <p>CycleGo đã ngừng giữ sản phẩm cho đơn này.</p>}
-    {order.payment_needs_review && <p role="alert">CycleGo đang kiểm tra khoản thanh toán này. Trước khi trả tiền lần nữa, hãy gửi mã đơn hàng cho bộ phận hỗ trợ.</p>}
-    {payable && !pending && (
-      <Link href={paymentPath(order.order_code)} className={cn(buttonVariants({ size: "lg" }), "min-h-11")}>
-        {order.payment_status === "FAILED" || order.payment_status === "EXPIRED" ? "Thử thanh toán lại" : "Thanh toán qua Stripe"}
-      </Link>
-    )}
-    {order.status === "PENDING_PAYMENT" && !order.payment_needs_review &&
-      <Button type="button" variant="outline" disabled={pending} onClick={() => void cancel()}>
-        {pending ? "Đang hủy…" : "Hủy đơn và trả lại hàng"}
-      </Button>}
-    <Button type="button" variant="outline" disabled={pending} onClick={() => void onRefresh()}>Cập nhật trạng thái</Button>
-    {error && <p role="alert" className="text-danger-600">{error}</p>}
+  return <section className="space-y-4 rounded-xl border border-navy-100 bg-white p-4 shadow-sm sm:p-5" aria-label="Giữ hàng">
+    <div className="flex flex-wrap items-center justify-between gap-2 pr-10 sm:pr-0">
+      <h3 className="font-semibold text-navy-900">Thanh toán qua Stripe</h3>
+      <span className="text-2xl font-bold tabular-nums text-navy-900">{formatPrice(order.total_minor)}</span>
+    </div>
+    {payable && order.expires_at && <HoldCountdown expiresAt={order.expires_at} deadline={deadline} />}
+    {payment === "failed" ? <p role="alert" className="text-body-sm text-danger-600">Thanh toán chưa thành công. Bạn có thể thử lại với cùng mã đơn.</p>
+      : cancelled && payable ? <p role="status" className="text-body-sm">Bạn đã rời Stripe. Đơn chưa bị hủy.</p>
+      : !payable && <p role="status" className={cn("text-body-sm", payment === "paid" ? "text-success-600" : "text-navy-700")}>{paymentMessages[payment]}</p>}
+    {payable && <>
+      <Button ref={payButton} type="button" size="lg" disabled={pending} aria-busy={action === "pay"} onClick={pay}
+        className="min-h-12 w-[calc(100%-2.5rem)] sm:w-full bg-brand-600 font-semibold text-white hover:bg-brand-700">
+        {action === "pay" ? "Đang mở Stripe…" : payment === "failed" ? "Thử thanh toán lại" : "Thanh toán"}
+      </Button>
+      <div className="flex justify-start border-t border-navy-100 pt-1 sm:justify-end">
+        <AlertDialog open={confirming} onOpenChange={setConfirming}>
+          <AlertDialogTrigger disabled={pending} className="min-h-11 px-2 text-body-sm font-semibold text-danger-600 hover:underline disabled:opacity-50">
+            {action === "cancel" ? "Đang hủy…" : "Hủy đơn"}
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Hủy đơn {order.order_code}?</AlertDialogTitle>
+              <AlertDialogDescription>Phiên thanh toán sẽ đóng và sản phẩm sẽ không còn được giữ cho bạn. Nếu Stripe đã nhận tiền, đơn sẽ được ghi nhận thanh toán.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Giữ đơn</AlertDialogCancel>
+              <AlertDialogAction disabled={pending} className="bg-danger-600 text-white" onClick={() => { setConfirming(false); void cancel() }}>Xác nhận hủy</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    </>}
+    {error && payable && <p role="alert" className="text-danger-600">{error}</p>}
   </section>
 }
 
-function OrderDetailContent({ order, onRefresh, payable }: { payable: boolean; order: CustomerOrderDetail; onRefresh: () => Promise<void> }) {
-  return (
-    <div className="space-y-5">
-      <section>
-        <Link href="/account/orders" className="inline-flex items-center gap-2 text-body-sm font-semibold text-brand-700 hover:underline"><ArrowLeft className="size-4" aria-hidden="true" /> Quay lại lịch sử đơn</Link>
-        <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0"><p className="text-caption font-semibold tracking-wide text-brand-700 uppercase">Đơn hàng</p><h2 className="mt-1 text-h2 break-all text-navy-900">{order.order_code}</h2><p className="mt-2 text-body-sm text-fg-muted">Đặt ngày {formatDate(order.created_at)}</p></div>
-          <OrderStatusBadge status={order.status} />
-        </div>
-      </section>
-
-      <Tracking order={order} />
-      <OrderEmailStatus order={order} refresh={onRefresh} />
-      <p>Phương thức giao hàng: {order.delivery_method === "express" ? "Giao nhanh" : "Giao thường"}</p>
-      <OrderStockStatus payable={payable} order={order} onRefresh={onRefresh} />
-
-      <OrderItems order={order} title="Sản phẩm đã mua" />
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card className="border-navy-100 bg-white shadow-sm"><CardHeader><CardTitle className="text-h3 text-navy-900">Thông tin giao hàng</CardTitle></CardHeader><CardContent className="space-y-1 text-body-sm leading-6 text-fg-muted"><p className="font-semibold text-navy-900">{order.recipient_name}</p><p>{order.recipient_phone}</p><p>{order.shipping_address_text}</p></CardContent></Card>
-        <Card className="border-navy-100 bg-white shadow-sm"><CardHeader><CardTitle className="text-h3 text-navy-900">Thanh toán</CardTitle></CardHeader><CardContent><OrderTotals order={order} status={paymentLabel(order.payment_status)} /></CardContent></Card>
-      </div>
-
-      {isPaid(order.payment_status) && <Link href={`${orderHref(order.order_code)}/invoice`} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-11 border-navy-200 bg-white text-navy-700 hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700")}><ReceiptText className="size-4" aria-hidden="true" /> Xem hóa đơn</Link>}
-    </div>
-  )
-}
-
 function Tracking({ order }: { order: CustomerOrderDetail }) {
-  const currentStep = orderStatusMeta[order.status.toUpperCase()]?.step ?? 0
-  const labels = ["Thanh toán", "Đã thanh toán", "Đang xử lý", "Đang giao", "Hoàn tất"]
-  const isCancelled = order.status.toUpperCase() === "CANCELLED"
-  return <Card className="border-navy-100 bg-white shadow-sm"><CardHeader className="border-b border-navy-100 pb-4"><CardTitle className="text-h3 text-navy-900">Theo dõi đơn hàng</CardTitle></CardHeader><CardContent className="pt-5"><ol className="grid gap-3 sm:grid-cols-5">{labels.map((label, index) => { const active = index <= currentStep && !isCancelled; const current = index === currentStep; return <li key={label} aria-current={current ? "step" : undefined} className={cn("flex items-center gap-2 rounded-lg border p-3 text-caption font-semibold", active ? "border-brand-200 bg-brand-50 text-brand-800" : "border-navy-100 text-fg-muted")}><span className="grid size-6 shrink-0 place-items-center rounded-full bg-white text-xs">{index < currentStep ? <Check className="size-3.5" aria-hidden="true" /> : index + 1}</span>{label}</li> })}</ol>{isCancelled && <p className="mt-4 flex items-center gap-2 text-body-sm text-danger-600"><CircleAlert className="size-4 shrink-0" aria-hidden="true" /> Đơn hàng này đã hủy.</p>}</CardContent></Card>
+  const currentStep = orderStatusMeta[order.status]?.step ?? 0
+  return <Card className="border-navy-100 bg-white shadow-sm">
+    <CardHeader><CardTitle className="text-h3 text-navy-900">Theo dõi đơn hàng</CardTitle></CardHeader>
+    <CardContent>
+      <ol aria-label="Tiến độ đơn hàng" className="grid sm:grid-cols-5">
+        {["Đặt hàng", "Thanh toán", "Xử lý", "Giao hàng", "Hoàn tất"].map((label, index) => {
+          const active = index <= currentStep
+          return <li key={label} aria-current={index === currentStep ? "step" : undefined}
+            className="relative flex items-center gap-3 pb-4 last:pb-0 sm:flex-col sm:gap-2 sm:pb-0">
+            {index < 4 && <span aria-hidden="true" className={cn(
+              "absolute top-4 left-4 h-full w-0.5 sm:left-1/2 sm:h-0.5 sm:w-full",
+              index < currentStep ? "bg-brand-500" : "bg-navy-100")} />}
+            <span className={cn("relative grid size-8 place-items-center rounded-full text-sm font-semibold",
+              active ? "bg-navy-900 text-white" : "bg-navy-50 text-navy-700", index === currentStep && "ring-2 ring-brand-500 ring-offset-2")}>
+              {index < currentStep ? <Check className="size-4" aria-hidden="true" /> : index + 1}
+            </span>
+            <span className={cn("text-xs font-semibold whitespace-nowrap lg:text-sm", active ? "text-navy-900" : "text-fg-muted")}>{label}</span>
+          </li>
+        })}
+      </ol>
+    </CardContent>
+  </Card>
 }
 
 function Invoice({ order }: { order: CustomerOrderDetail }) {
@@ -365,7 +499,7 @@ function PaymentStatusBadge({ status }: { status: string | null }) {
 }
 
 function paymentLabel(status: string | null) {
-  return status ? paymentStatusLabels[status.toUpperCase()] || "Chưa rõ trạng thái" : "Chưa tạo thanh toán"
+  return status ? paymentStatusLabels[status.toUpperCase()] || "Chưa rõ trạng thái" : "Chờ thanh toán"
 }
 
 function isPaid(status: string | null) {

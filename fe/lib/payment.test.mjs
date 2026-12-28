@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { awaitingConfirmation, canPay, isOrderCode, newlyPaid, paymentPath, paymentState, receiptPath, stripeDestination } from "./payment.ts";
+import { awaitingConfirmation, canPay, isOrderCode, newlyPaid, orderHref, paymentState, stripeDestination } from "./payment.ts";
 
 const now = Date.parse("2026-12-26T00:00:00Z");
 const order = {
@@ -21,14 +21,13 @@ test("account polling follows pending transactions and recognizes settlement by 
   assert.equal(newlyPaid([paid], [paid]), false);
 });
 
-test("Stripe and receipt links use the server order code", () => {
+test("Order detail links use the server order code", () => {
   const code = "CG-26122026-K7M3QX";
   assert.ok(isOrderCode(code));
   for (const invalid of [null, "CG-FAKE", code + "/../", "CG-26122026-000000"]) {
     assert.equal(isOrderCode(invalid), false);
   }
-  assert.equal(paymentPath(code), "/checkout/payment?order_code=" + code);
-  assert.equal(receiptPath(code), "/checkout/result/" + code);
+  assert.equal(orderHref(code), "/account/orders/" + code);
 });
 
 test("allow only Stripe-hosted HTTPS checkout", () => {
@@ -41,7 +40,7 @@ test("allow only Stripe-hosted HTTPS checkout", () => {
 });
 
 test("payment retry requires an unpaid order with a live hold", () => {
-  for (const status of [null, "UNPAID", "FAILED", "EXPIRED", "PENDING"]) {
+  for (const status of [null, "UNPAID", "FAILED", "EXPIRED"]) {
     assert.ok(canPay(paymentState({ ...order, payment_status: status }, now)));
   }
   for (const change of [{ status: "CANCELLED" }, { payment_needs_review: true },
@@ -58,4 +57,12 @@ test("settled payments stay paid after the hold deadline", () => {
   assert.equal(paymentState(captured, Date.parse(order.expires_at) + 1), "paid");
   assert.equal(paymentState({ ...order, payment_status: "PENDING" }, now), "pending");
   assert.equal(paymentState({ ...order, payment_status: "FAILED" }, now), "failed");
+});
+
+test("only an explicitly open Checkout can be resumed, including after a browser back", () => {
+  const pending = { ...order, payment_status: "PENDING", checkout_open: false };
+  assert.equal(canPay(paymentState(pending, now)), false);
+  assert.equal(paymentState({ ...pending, reservation_status: "expired" }, Date.parse(order.expires_at)), "pending");
+  assert.equal(paymentState({ ...pending, checkout_open: true }, now), "open");
+  assert.equal(canPay(paymentState({ ...pending, checkout_open: true }, now)), true);
 });

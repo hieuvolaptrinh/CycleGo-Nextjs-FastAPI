@@ -1,5 +1,20 @@
 # Bàn giao HN01–HN04 · Cao Thị Hân
 
+## HN04 · Kiểm thử lại ngày 27/12/2026 trên main 5bc3b42
+
+Bản production [5bc3b42](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/tree/5bc3b429fd59a5ca87d0085d823e3768a306b4f3) chạy cùng FastAPI và PostgreSQL riêng trên máy. Edge 159.0.4402.78, cảm ứng giả lập 390 × 844 và desktop 1366 × 900. Kết quả dưới đây áp dụng cho cả hai lượt, chưa xác nhận trên môi trường nhóm.
+
+| Mã | Thao tác và kết quả | Đánh giá |
+|---|---|---|
+| HN-QA-01 | Bấm Mũ Trail từ trang chủ. Đường dẫn /products/demo-trail-helmet?variant_id=3 mở đúng DEMO-HELMET. Mở thêm /products/demo-invalid-reg15, giao diện báo Không tìm thấy sản phẩm. | Đạt |
+| HN-QA-02 | Mở danh mục với bốn sản phẩm thử. CSS thực tế có một cột 358 px ở 390 px và bốn cột 223,5 px ở 1366 px. | Đạt |
+
+Ảnh home, detail, 404 và grid ghi lại bốn bước trên.
+
+[Thư mục đợt kiểm thử](https://drive.google.com/drive/folders/1pPaE0OoveIpN-qhk9M4RS5ec34GMq3if) · [Ảnh HN04 (ZIP)](https://drive.google.com/file/d/1ivbVwIpBwBPK7V_hfVXmntbUQq-qh9RB/view) · [Video danh mục mobile](https://drive.google.com/file/d/1Y9weP-JgOgGM6_LQ93wtir4eOrKpnjRU/view) · [Video danh mục desktop](https://drive.google.com/file/d/1iR9x2Lvi974e9by6D7zSwkg1ZZuzplNo/view)
+
+---
+
 Bốn dòng trên tab của Hân đang ở trạng thái **Hoàn tất**. Khi rà soát, cột hồ sơ hiển thị **Thiếu hồ sơ**. Các mục dưới đây là minh chứng để nhóm duyệt. [Tab phân công](https://docs.google.com/spreadsheets/d/10JQLNPoqo7M8GFLemMO2iW3Emdh7SjEia1h3Z7O6CgY/edit?gid=1578011523#gid=1578011523) · [File Figma Hân cung cấp](https://www.figma.com/design/Ciq91eTuCyaTRGcrWZGBGS/CycleGo?node-id=0-1)
 
 ## HN01

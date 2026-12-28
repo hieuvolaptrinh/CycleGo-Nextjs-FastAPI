@@ -1,5 +1,30 @@
 # HN07 · Cao Thị Hân · Kiểm thử sale và combo
 
+## HN07 · Kiểm thử lại ngày 27/12/2026 trên main 5bc3b42
+
+Bản production [5bc3b42](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/tree/5bc3b429fd59a5ca87d0085d823e3768a306b4f3) chạy cùng FastAPI và PostgreSQL riêng trên máy. Edge 159.0.4402.78, cảm ứng giả lập 390 × 844 và desktop 1366 × 900. Kết quả dưới đây áp dụng cho cả hai lượt, chưa xác nhận trên môi trường nhóm.
+
+**HN-QA-06 và HN-QA-07 vẫn tái hiện.** Cần Mạnh Huy đối chiếu BS-08, BS-09.
+
+- **HN-QA-06 · BS-08.** Dữ liệu seed có sale, combo giảm cố định và VIP. Với tài khoản quản trị thử, GET /api/v1/admin/promotions?page=1&page_size=100 trả 500. Trang Ưu đãi báo không thể kết nối đồng thời hiện danh sách rỗng. Log FastAPI ghi PromotionAdminInfo.discount_type chỉ nhận percent trong khi dữ liệu trả fixed. Xem ảnh admin-local.
+- **HN-QA-07 · BS-09.** Khi sale 10% đang hoạt động, GET /api/v1/promotions trả giá gốc 4.500.000 ₫ và giá sau giảm 4.050.000 ₫ cho DEMO-X1-M-BLK. Thẻ danh mục vẫn ghi từ 4.500.000 ₫, chi tiết vẫn là 4.500.000 ₫. Cả hai thiếu giá giảm và giá gạch ngang. Xem ảnh active-list và active-detail.
+
+Đối chiếu POST /api/v1/orders/quote với giao diện, phí giao 60.000 ₫. Các ca dưới đây đều khớp ở hai kích thước.
+
+| Ảnh | Giỏ và điều kiện | Giảm | Phải trả |
+|---|---|---:|---:|
+| 01-sale | Xe M đen, sale còn hiệu lực | 450.000 ₫ | 4.110.000 ₫ |
+| 02-expired | Cùng xe khi sale tự hết hạn | 0 ₫ | 4.560.000 ₫ |
+| 03-combo | Thêm một Mũ Trail | 200.000 ₫ | 4.660.000 ₫ |
+| 04-two-helmets | Một xe, hai mũ | 200.000 ₫ | 4.960.000 ₫ |
+| 05-no-helmet | Xóa mũ, chỉ còn xe | 0 ₫ | 4.560.000 ₫ |
+
+Khi có bản sửa, thử lại danh sách admin với nhiều loại ưu đãi và kiểm tra giá thẻ, chi tiết theo cùng SKU trước và sau khi hết hạn.
+
+[Thư mục đợt kiểm thử](https://drive.google.com/drive/folders/1pPaE0OoveIpN-qhk9M4RS5ec34GMq3if) · [Ảnh HN07 (ZIP)](https://drive.google.com/file/d/1vftTGBFZ14_e1txEfRYVLGTGIf9-rMUR/view) · [Video quản trị mobile](https://drive.google.com/file/d/1bZfBeDPLMdTqVizOpuk2jyAHyCLyi_JZ/view) · [Video quản trị desktop](https://drive.google.com/file/d/1CFlbh4TU8X1PTpFRXbbrQ7YcPLFR4wF4/view) · [Video Checkout mobile](https://drive.google.com/file/d/1or7coO_Di3Lz-FnfEC84Inyy05go2ynl/view) · [Video Checkout desktop](https://drive.google.com/file/d/1IuLk-V7_2-3-VxzjvL1dJzl72fUIQTvX/view)
+
+---
+
 ## Kiểm thử lại ngày 27/12/2026
 
 **Giữ HN07 ở trạng thái Đang làm.** Trên [bản 5605876](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/tree/5605876), Checkout local tính đúng cả 5 ca ở 390 và 1366 px. Hai lỗi cũ vẫn tái hiện khi có dữ liệu ưu đãi. Hệ thống nhóm đã có sản phẩm nhưng chưa có đợt sale để đối chiếu và chưa có form thiết lập combo.

@@ -1,5 +1,23 @@
 # HN08 · Rà soát mobile và desktop · Cao Thị Hân
 
+## HN08 · Kiểm thử lại ngày 27/12/2026 trên main 5bc3b42
+
+Bản production [5bc3b42](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/tree/5bc3b429fd59a5ca87d0085d823e3768a306b4f3) chạy cùng FastAPI và PostgreSQL riêng trên máy. Edge 159.0.4402.78, cảm ứng giả lập 390 × 844 và desktop 1366 × 900. Kết quả dưới đây áp dụng cho cả hai lượt, chưa xác nhận trên môi trường nhóm.
+
+| Mã | Kết quả sau khi tải lại giỏ | Đánh giá |
+|---|---|---|
+| HN-QA-08 | Nút mua cao 44 px, lựa chọn phiên bản cao 50 px. Đã thêm được xe. | Đạt |
+| HN-QA-09 | Nút tăng, giảm và xóa của Trail X1 đều cao 44 px. Ảnh thu gọn cạnh thông tin. Đã bấm tăng số lượng. | Đạt về bố cục |
+| HN-QA-10 | Liên kết Sửa số lượng trong giỏ cao 44 px. Bấm quay lại đúng giỏ giữ cả hai SKU. | Đạt |
+| HN-QA-11 | Checkout có DEMO-X1-M-BLK và DEMO-HELMET sau khi điều chỉnh tồn. Nút xác nhận cao 48 px. | Không tái hiện giỏ trống |
+
+Đối chiếu ảnh buy, cart, lines và standard. Tổng 4.410.000 ₫ gồm xe, mũ, sale 450.000 ₫ và phí giao 60.000 ₫. Ca vượt tồn được ghi ở [HN06](../hn06/README.md).
+
+[Thư mục đợt kiểm thử](https://drive.google.com/drive/folders/1pPaE0OoveIpN-qhk9M4RS5ec34GMq3if) · [Ảnh HN08 (ZIP)](https://drive.google.com/file/d/17j6Xg5ZcL3Z0uT1A-O6x-yG38slkaP3J/view) · [Video luồng mua mobile](https://drive.google.com/file/d/1UrVDOGtt3HGgfeE8zRQtbb0m9xve-32z/view) · [Video luồng mua desktop](https://drive.google.com/file/d/1q4uWOpNVNXl-vuwezKdeqZUSYWAwZ1mO/view)
+
+---
+
+
 ## Kiểm tra lại ngày 26/12/2026
 
 [Ảnh và video HN08 trên Drive](https://drive.google.com/drive/folders/1zIkiQlQkiA7SurQuwBJC6kJjJMfymJOy) · Edge 159.0.4402.78 · Cảm ứng giả lập 390 × 844 và desktop 1366 × 900. Hậu tố tên tệp chỉ chiều rộng. Bản production từ `e2e0311`, kiểm tra lại với thay đổi HN08 ở `d7a3f17`. Dùng FastAPI và PostgreSQL riêng vì API nhóm trả 0 sản phẩm.

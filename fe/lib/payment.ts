@@ -9,9 +9,7 @@ export function newlyPaid(previous: CustomerOrderSummary[], current: CustomerOrd
     previous.some(before => before.order_code === order.order_code && awaitingConfirmation(before)));
 }
 
-export const paymentPath = (code: string) => `/checkout/payment?order_code=${encodeURIComponent(code)}`;
-export const receiptPath = (code: string) => `/checkout/result/${encodeURIComponent(code)}`;
-export const stripeReturnKey = "cyclego.stripe.return";
+export const orderHref = (code: string) => `/account/orders/${encodeURIComponent(code)}`;
 
 export function isOrderCode(code: string | null): code is string {
   return !!code && /^CG-[0-9]{8}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(code);

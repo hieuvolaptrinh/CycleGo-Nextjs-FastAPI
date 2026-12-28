@@ -101,8 +101,8 @@ def expire_promotions(*, all_promotions=False):
 
 def open_stripe(client, demo, order, monkeypatch):
     monkeypatch.setattr(configs, "STRIPE_SECRET_KEY", "sk_test_hh11_mock")
-    monkeypatch.setattr(configs, "STRIPE_SUCCESS_URL", "https://example.test/checkout/result/{order_code}")
-    monkeypatch.setattr(configs, "STRIPE_CANCEL_URL", "https://example.test/checkout/payment?order_code={order_code}")
+    monkeypatch.setattr(configs, "STRIPE_SUCCESS_URL", "https://example.test/account/orders?order_code={order_code}")
+    monkeypatch.setattr(configs, "STRIPE_CANCEL_URL", "https://example.test/account/orders/{order_code}?cancelled=1")
     create = Mock(return_value=SimpleNamespace(id="cs_hh11", url="https://example.test/stripe"))
     monkeypatch.setattr("stripe.checkout.Session.create", create)
     response = client.post("/api/v1/payments/stripe/checkout-session", headers=demo["headers"], json={

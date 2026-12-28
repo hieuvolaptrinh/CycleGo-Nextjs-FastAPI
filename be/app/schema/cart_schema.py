@@ -2,6 +2,8 @@
 
 from pydantic import BaseModel, Field
 
+from app.schema.order_schema import OrderDiscountInfo
+
 
 MAX_IDENTIFIER = 2_147_483_647
 MAX_CART_QUANTITY = 10_000
@@ -38,3 +40,12 @@ class CartInfo(BaseModel):
     id: int | None
     items: list[CartItemInfo]
     subtotal_minor: int
+
+
+class CartQuoteResponse(BaseModel):
+    """Read-only preview of the cart total; nothing is saved or reserved."""
+
+    subtotal_minor: int
+    discount_minor: int
+    total_minor: int
+    discounts: list[OrderDiscountInfo]

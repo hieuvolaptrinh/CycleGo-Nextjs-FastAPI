@@ -180,6 +180,19 @@ class OrderRepository:
     def lock_active_snapshot_sources(
         session: Session, variant_ids: list[int]
     ) -> dict[int, SnapshotSource]:
+        return OrderRepository._snapshot_sources(session, variant_ids, lock=True)
+
+    @staticmethod
+    def read_active_snapshot_sources(
+        session: Session, variant_ids: list[int]
+    ) -> dict[int, SnapshotSource]:
+        """Read-only variant prices for previews; takes no row locks."""
+        return OrderRepository._snapshot_sources(session, variant_ids, lock=False)
+
+    @staticmethod
+    def _snapshot_sources(
+        session: Session, variant_ids: list[int], *, lock: bool
+    ) -> dict[int, SnapshotSource]:
         statement = (
             select(ProductVariant, Product.name)
             .join(Product, Product.id == ProductVariant.product_id)
@@ -189,8 +202,9 @@ class OrderRepository:
                 Product.is_active.is_(True),
             )
             .order_by(ProductVariant.id)
-            .with_for_update()
         )
+        if lock:
+            statement = statement.with_for_update()
         return {
             variant.id: SnapshotSource(variant=variant, product_name=product_name)
             for variant, product_name in session.execute(statement).all()

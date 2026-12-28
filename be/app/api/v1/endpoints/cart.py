@@ -14,6 +14,12 @@ from app.schema.cart_schema import (
     CartInfo,
     CartItemCreate,
     CartItemUpdate,
+    CartQuoteResponse,
+)
+from app.services.cart_quote_service import (
+    CartQuoteEmpty,
+    CartQuoteService,
+    CartQuoteVariantUnavailable,
 )
 from app.services.cart_service import (
     CartItemNotFound,
@@ -42,6 +48,25 @@ def get_cart(
     service: Annotated[CartService, Depends(Provide[Container.cart_service])],
 ) -> CartInfo:
     return service.get_cart(current_user.id)
+
+
+@router.post("/quote", response_model=CartQuoteResponse)
+@inject
+def quote_cart(
+    current_user: Annotated[User, Depends(get_current_user)],
+    service: Annotated[CartQuoteService, Depends(Provide[Container.cart_quote_service])],
+) -> CartQuoteResponse:
+    try:
+        return service.quote(current_user.id)
+    except CartQuoteEmpty as error:
+        raise ConflictError(str(error))
+    except CartQuoteVariantUnavailable as error:
+        conflict = ConflictError("checkout_variant_unavailable")
+        conflict.errors = [
+            {"variant_id": variant_id, "message": "variant_unavailable"}
+            for variant_id in error.variant_ids
+        ]
+        raise conflict
 
 
 @router.post("/items", response_model=CartInfo, status_code=status.HTTP_201_CREATED)

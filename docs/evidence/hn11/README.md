@@ -1,5 +1,26 @@
 # HN11 · Tình huống chọn xe
 
+## Kiểm thử lại ngày 28/12/2026
+
+**Chưa nghiệm thu toàn luồng.** Trên [bản 5377163](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/tree/5377163f7955864525b123a51671d21ff3bc242d), API nhóm đã có sản phẩm. Danh sách tài liệu chatbot trống. Bot chưa đưa ra thẻ để bắt đầu mua hàng. Đề nghị Đại Hiếu đối chiếu HI11 và kiểm tra dữ liệu HI12 trên đúng môi trường demo.
+
+| Phần kiểm tra | Mobile 390 px | Desktop 1366 px |
+|---|---|---|
+| Chatbot thật, câu hỏi xe và mũ, phương án dự phòng | Không có gợi ý | Không có gợi ý |
+| Bấm thẻ với phản hồi mô phỏng | Đúng 3 SKU | Đúng 3 SKU |
+| Khách chưa đăng nhập thêm mũ | Chuyển đến đăng nhập | Chuyển đến đăng nhập |
+| Mở trực tiếp, chọn M, thêm xe và mũ, tải lại giỏ admin | Đạt | Đạt |
+| Thêm xe đi phố dự phòng theo tình huống giả định | Đạt | Đạt |
+
+- [Kiểm tra HI11, HI12 và hai câu hỏi](chat-2026-12-28.md)
+- [Bộ SKU, giá, tồn và kết quả giỏ hàng](cart-2026-12-28.md)
+- [Minh chứng HN11 mới trên Drive](https://drive.google.com/drive/folders/11WBKVtj5sctWh2yp0-IZvWXz3Momz448) gồm 46 ảnh trong 3 tệp ZIP và 6 video. Nhóm team ghi phản hồi thật, simulated ghi thẻ mô phỏng và cart ghi thao tác giỏ đã đăng nhập.
+
+## Biên bản cũ ngày 25/12/2026
+
+Phần dưới ghi lại tình trạng trước khi có kết quả kiểm thử mới. Dùng bộ SKU ngày 28/12 để tập dượt với API nhóm.
+
+
 **Chờ HI11 và dữ liệu nhóm.** Đã thử độc lập sản phẩm và giỏ trên máy. Chưa có đường dẫn do bot đề xuất để kiểm thử xuyên suốt. Xem [kịch bản và SKU](scenario.md) và [kết quả 8 ca kiểm thử](verification.md).
 
 [Thư mục minh chứng](https://drive.google.com/drive/folders/1JQEwI1ndYJ5h6__mcdiecKVkerurob1A) · [PDF cho Đại Hiếu](https://drive.google.com/file/d/1oKA2m8YfF1kd6lQNTRWZNIOBn-QpTD1D/view?usp=drivesdk) · [Phản hồi API nhóm](https://drive.google.com/file/d/1NlCKtO0stUQgSFY1rkuULL9RQ2tNJWws/view?usp=drivesdk)

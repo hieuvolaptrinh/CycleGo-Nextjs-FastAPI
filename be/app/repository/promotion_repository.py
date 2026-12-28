@@ -48,39 +48,46 @@ class PromotionRepository:
         return set(session.scalars(select(VipTier.id).where(VipTier.min_completed_spend_minor <= spend)))
 
     @staticmethod
-    def _product_ids(session: Session, promotion_ids: list[int]) -> dict[int, list[int]]:
-        grouped: dict[int, list[int]] = defaultdict(list)
+    def _links(session: Session, promotion_ids: list[int]) -> dict[int, list[tuple[int, int]]]:
+        """Map promotion id to (product_id, min_quantity) pairs."""
+        grouped: dict[int, list[tuple[int, int]]] = defaultdict(list)
         if not promotion_ids:
             return grouped
         rows = session.execute(
-            select(PromotionProduct.promotion_id, PromotionProduct.product_id)
+            select(PromotionProduct.promotion_id, PromotionProduct.product_id, PromotionProduct.min_quantity)
             .where(PromotionProduct.promotion_id.in_(promotion_ids))
             .order_by(PromotionProduct.product_id)
         )
-        for promotion_id, product_id in rows:
-            grouped[promotion_id].append(product_id)
+        for promotion_id, product_id, min_quantity in rows:
+            grouped[promotion_id].append((product_id, min_quantity))
         return grouped
 
-    def list_admin(self, page: int, page_size: int) -> tuple[list[Promotion], dict[int, list[int]], int]:
+    def list_admin(
+        self, page: int, page_size: int, kind: str | None
+    ) -> tuple[list[Promotion], dict[int, list[tuple[int, int]]], int]:
         with self.session_factory() as session:
-            total = session.scalar(select(func.count()).select_from(Promotion)) or 0
+            count = select(func.count()).select_from(Promotion)
+            query = select(Promotion)
+            if kind is not None:
+                count = count.where(Promotion.kind == kind)
+                query = query.where(Promotion.kind == kind)
+            total = session.scalar(count) or 0
             promotions = list(
                 session.scalars(
-                    select(Promotion)
-                    .order_by(Promotion.id.desc())
+                    query.order_by(Promotion.id.desc())
                     .offset((page - 1) * page_size)
                     .limit(page_size)
                 )
             )
-            product_map = self._product_ids(session, [p.id for p in promotions])
-            return promotions, product_map, total
+            links = self._links(session, [p.id for p in promotions])
+            return promotions, links, total
 
-    def get(self, promotion_id: int) -> tuple[Promotion, list[int]] | None:
+    def get(self, promotion_id: int) -> tuple[Promotion, list[tuple[int, int]]] | None:
         with self.session_factory() as session:
             promotion = session.get(Promotion, promotion_id)
             if promotion is None:
                 return None
-            return promotion, self._product_ids(session, [promotion_id]).get(promotion_id, [])
+            return promotion, self._links(session, [promotion_id]).get(promotion_id, [])
 
     def existing_product_ids(self, product_ids: list[int]) -> set[int]:
         with self.session_factory() as session:
@@ -88,19 +95,25 @@ class PromotionRepository:
                 session.scalars(select(Product.id).where(Product.id.in_(product_ids))).all()
             )
 
-    def create(self, values: dict[str, Any], product_ids: list[int]) -> int:
+    def create(self, values: dict[str, Any], product_ids: list[int], min_quantity: int) -> int:
         with self.session_factory() as session:
-            promotion = Promotion(**values, kind="sale")
+            promotion = Promotion(**values)
             session.add(promotion)
             session.flush()
             session.add_all(
-                PromotionProduct(promotion_id=promotion.id, product_id=pid, min_quantity=1)
+                PromotionProduct(promotion_id=promotion.id, product_id=pid, min_quantity=min_quantity)
                 for pid in product_ids
             )
             session.commit()
             return promotion.id
 
-    def update(self, promotion_id: int, values: dict[str, Any], product_ids: list[int] | None) -> None:
+    def update(
+        self,
+        promotion_id: int,
+        values: dict[str, Any],
+        product_ids: list[int] | None,
+        min_quantity: int,
+    ) -> None:
         with self.session_factory() as session:
             promotion = session.get(Promotion, promotion_id)
             for key, value in values.items():
@@ -110,7 +123,7 @@ class PromotionRepository:
                     delete(PromotionProduct).where(PromotionProduct.promotion_id == promotion_id)
                 )
                 session.add_all(
-                    PromotionProduct(promotion_id=promotion_id, product_id=pid, min_quantity=1)
+                    PromotionProduct(promotion_id=promotion_id, product_id=pid, min_quantity=min_quantity)
                     for pid in product_ids
                 )
             session.commit()

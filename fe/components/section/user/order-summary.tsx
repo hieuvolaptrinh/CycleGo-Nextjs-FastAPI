@@ -1,4 +1,5 @@
-import { Package } from "lucide-react"
+import Link from "next/link"
+import { ProductThumbnail } from "./cart/product-thumbnail"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import type { CustomerOrderDetail } from "@/lib/api/orders"
@@ -13,13 +14,15 @@ export function OrderItems({ order, title }: { order: CustomerOrderDetail; title
       <CardContent className="p-0">
         <ul className="divide-y divide-navy-100">
           {order.items.map(item => (
-            <li key={item.variant_id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 p-4 sm:flex sm:p-5">
-              <div className="grid size-14 shrink-0 place-items-center rounded-xl bg-navy-50 text-navy-700">
-                <Package className="size-5" aria-hidden="true" />
-              </div>
+            <li key={item.variant_id} className="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 p-4 sm:flex sm:p-5">
+              <ProductThumbnail src={item.image_url ?? undefined} alt="" className="size-16 border-navy-100 bg-navy-50" />
               <div className="min-w-0 flex-1 wrap-anywhere">
-                <p className="text-caption font-semibold text-brand-700">{item.sku_at_purchase}</p>
-                <h3 className="mt-1 font-semibold text-navy-900">{item.product_name_at_purchase}</h3>
+                <p className="text-xs text-fg-muted">{item.sku_at_purchase}</p>
+                <h3 className="mt-1 font-semibold text-navy-900">
+                  {item.product_slug ? <Link className="hover:text-brand-700 hover:underline after:absolute after:inset-0"
+                    href={`/products/${encodeURIComponent(item.product_slug)}?variant_id=${item.variant_id}`}>{item.product_name_at_purchase}</Link>
+                    : item.product_name_at_purchase}
+                </h3>
                 <p className="mt-1 text-body-sm text-fg-muted">
                   {[item.size_at_purchase && `Cỡ ${item.size_at_purchase}`, item.color_at_purchase, `SL ${item.quantity}`].filter(Boolean).join(" · ")}
                 </p>
@@ -31,6 +34,7 @@ export function OrderItems({ order, title }: { order: CustomerOrderDetail; title
             </li>
           ))}
         </ul>
+        <div className="border-t border-navy-100 p-4 sm:p-5"><OrderTotals order={order} /></div>
       </CardContent>
     </Card>
   )

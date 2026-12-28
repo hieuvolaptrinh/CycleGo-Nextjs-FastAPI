@@ -6,5 +6,5 @@ export const metadata: Metadata = { title: "Chi tiết đơn hàng" };
 
 export default async function OrderPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  return <AccountShell><OrderDetail code={code} /></AccountShell>;
+  return <AccountShell compact><OrderDetail code={code} /></AccountShell>;
 }

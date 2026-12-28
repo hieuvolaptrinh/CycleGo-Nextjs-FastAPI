@@ -51,6 +51,14 @@ def seed_promotions(connection: Connection, bicycle_id: int, helmet_id: int) -> 
     starts_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
     ends_at = datetime(2027, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
 
+    # MEMBER is the default tier (threshold 0): every customer reaches it.
+    insert_or_find(
+        connection,
+        VipTier.__table__,
+        "code",
+        code="MEMBER",
+        min_completed_spend_minor=0,
+    )
     vip_tier_id = insert_or_find(
         connection,
         VipTier.__table__,

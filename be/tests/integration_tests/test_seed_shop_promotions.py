@@ -36,7 +36,7 @@ def count(engine, model) -> int:
 def test_seed_promotions_creates_expected_rows(engine):
     run_seed(engine)
 
-    assert count(engine, VipTier) == 1
+    assert count(engine, VipTier) == 2  # MEMBER (default) and VIP1
     assert count(engine, Promotion) == 3
     assert count(engine, PromotionProduct) == 3
 
@@ -73,6 +73,6 @@ def test_seed_promotions_is_idempotent(engine):
     run_seed(engine)
     run_seed(engine)
 
-    assert count(engine, VipTier) == 1
+    assert count(engine, VipTier) == 2  # MEMBER (default) and VIP1
     assert count(engine, Promotion) == 3
     assert count(engine, PromotionProduct) == 3

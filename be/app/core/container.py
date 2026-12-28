@@ -24,6 +24,7 @@ from app.repository.order_repository import OrderRepository
 from app.repository.payment_repository import PaymentRepository
 from app.repository.product_repository import ProductRepository
 from app.repository.promotion_repository import PromotionRepository
+from app.repository.vip_repository import VipRepository
 from app.repository.user_repository import UserRepository
 from app.repository.address_repository import AddressRepository
 from app.services.profile_service import ProfileService
@@ -44,6 +45,7 @@ from app.services.order_service import (
 )
 from app.services.payment_service import PaymentService
 from app.services.promotion_service import PromotionService
+from app.services.vip_service import VipService
 from app.services.storage_service import StorageService
 from app.services.user_service import UserService
 
@@ -71,6 +73,7 @@ class Container(containers.DeclarativeContainer):
             "app.api.v1.endpoints.product",
             "app.api.v1.endpoints.promotion",
             "app.api.v1.endpoints.user",
+            "app.api.v1.endpoints.vip",
             "app.api.v2.endpoints.auth",
             "app.core.dependencies",
         ]
@@ -160,6 +163,8 @@ class Container(containers.DeclarativeContainer):
     promotion_service = providers.Factory(
         PromotionService, repository=promotion_repository
     )
+    vip_repository = providers.Factory(VipRepository, session_factory=db.provided.session)
+    vip_service = providers.Factory(VipService, repository=vip_repository)
 
     user_repository = providers.Factory(
         UserRepository, session_factory=db.provided.session

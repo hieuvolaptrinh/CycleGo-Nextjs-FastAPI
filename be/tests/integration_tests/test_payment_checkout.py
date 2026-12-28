@@ -98,22 +98,21 @@ def test_late_first_session_and_retry_keep_one_deadline(sessions, sdk):
     service = PaymentService(PaymentRepository(), sessions)
     service.create_checkout_session(1, CODE)
     with sessions() as db:
-        extended = db.scalar(select(InventoryReservation.expires_at))
-        assert extended > original
-        assert extended.timestamp() == sdk.create.call_args.kwargs["expires_at"] + 240
+        assert db.scalar(select(InventoryReservation.expires_at)) == original
+        assert sdk.create.call_args.kwargs["expires_at"] > original.timestamp()
 
     # Simulate a later click with only five minutes left on the original session.
-    later = extended - timedelta(minutes=5)
+    later = original - timedelta(minutes=1)
     with patch.object(OrderRepository, "database_time", return_value=later):
         assert service.create_checkout_session(1, CODE).session_id == "cs_one"
     with sessions() as db:
-        assert db.scalar(select(InventoryReservation.expires_at)) == extended
+        assert db.scalar(select(InventoryReservation.expires_at)) == original
         assert db.scalar(select(Inventory.reserved)) == 1
     sdk.create.assert_called_once()
 
 
 def test_concurrent_checkout(sessions, sdk):
-    shorten_hold(sessions)
+    original = shorten_hold(sessions)
     service = PaymentService(PaymentRepository(), sessions)
     barrier = Barrier(2)
 
@@ -128,7 +127,7 @@ def test_concurrent_checkout(sessions, sdk):
     sdk.retrieve.assert_called_once()
     with sessions() as db:
         deadline = db.scalar(select(InventoryReservation.expires_at))
-        assert deadline.timestamp() == sdk.create.call_args.kwargs["expires_at"] + 240
+        assert deadline == original
         payment = db.scalars(select(Payment)).one()
         assert (payment.external_session_id, payment.method, payment.status) == (
             "cs_one", "stripe", "PENDING"
@@ -156,7 +155,7 @@ def test_caller_can_rollback(sessions, sdk):
     with sessions() as db:
         PaymentService(PaymentRepository(), sessions).create_checkout_session(1, CODE, session=db)
         assert db.scalar(select(Payment)) is not None
-        assert db.scalar(select(InventoryReservation.expires_at)) > original
+        assert db.scalar(select(InventoryReservation.expires_at)) == original
         db.rollback()
         assert db.scalar(select(Payment)) is None
         assert db.scalar(select(InventoryReservation.expires_at)) == original

@@ -10,6 +10,7 @@ from app.model.order import Order
 from app.model.order_item import OrderItem
 from app.model.payment import Payment
 from app.model.product import Product
+from app.model.product_image import ProductImage
 from app.model.product_variant import ProductVariant
 
 
@@ -87,6 +88,11 @@ def order_read_seed(client, mail_outbox):
         )
         session.add(variant)
         session.flush()
+
+        session.add_all([
+            ProductImage(product_id=product.id, url="/default.webp", sort_order=0),
+            ProductImage(product_id=product.id, variant_id=variant.id, url="/trail-black.webp", sort_order=1),
+        ])
 
         older_order = make_order(
             user_id=buyer_id,
@@ -193,8 +199,11 @@ def test_order_detail_returns_snapshot_and_payment_status(client, order_read_see
     assert order["discount_minor"] == 10_000
     assert order["shipping_fee_minor"] == 20_000
     assert order["total_minor"] == 210_000
+    assert order["server_time"]
     assert order["items"] == [
         {
+            "product_slug": "trail-x1",
+            "image_url": "/trail-black.webp",
             "variant_id": 1,
             "sku_at_purchase": "TRAIL-X1-M-BLK",
             "product_name_at_purchase": "Trail X1",

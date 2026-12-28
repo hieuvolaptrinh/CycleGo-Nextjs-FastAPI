@@ -12,7 +12,7 @@ from app.model.user import User
 from app.schema.order_schema import (
     CheckoutOrderCreate,
     CheckoutOrderResponse,
-    CustomerOrderDetailResponse,
+    StorefrontOrderDetailResponse,
     EmailRetryResponse,
     OrderPage,
     OrderStatusResponse,
@@ -120,13 +120,13 @@ def list_orders(
     return service.list_orders(current_user.id, page, page_size)
 
 
-@router.get("/orders/{order_code}", response_model=CustomerOrderDetailResponse)
+@router.get("/orders/{order_code}", response_model=StorefrontOrderDetailResponse)
 @inject
 def get_order(
     order_code: OrderCode,
     service: Annotated[OrderReadService, Depends(Provide[Container.order_read_service])],
     current_user: Annotated[User, Depends(get_current_user)],
-) -> CustomerOrderDetailResponse:
+) -> StorefrontOrderDetailResponse:
     return service.get_order(current_user.id, order_code)
 
 
@@ -146,16 +146,23 @@ def resend_order_email(
 @router.post("/orders/{order_code}/cancel", response_model=OrderStatusResponse)
 @inject
 def cancel_order(
+    tasks: BackgroundTasks,
+    email: Annotated[OrderEmailService, Depends(Provide[Container.order_email_service])],
     order_code: OrderCode,
     service: Annotated[CheckoutOrderService, Depends(Provide[Container.checkout_order_service])],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> OrderStatusResponse:
-    return service.cancel_order(current_user.id, order_code)
+    result = service.cancel_order(current_user.id, order_code)
+    if result.status == "PAID":
+        tasks.add_task(email.deliver, order_code)
+    return result
 
 
 @router.patch("/admin/orders/{order_code}/status", response_model=OrderStatusResponse)
 @inject
 def update_order_status(
+    tasks: BackgroundTasks,
+    email: Annotated[OrderEmailService, Depends(Provide[Container.order_email_service])],
     order_code: OrderCode,
     payload: OrderStatusUpdate,
     service: Annotated[
@@ -163,4 +170,7 @@ def update_order_status(
     ],
     admin: Annotated[User, Depends(get_admin_user)],
 ) -> OrderStatusResponse:
-    return service.transition(order_code, payload.status, admin.id, reason=payload.reason)
+    result = service.transition(order_code, payload.status, admin.id, reason=payload.reason)
+    if result.status == "PAID":
+        tasks.add_task(email.deliver, order_code)
+    return result

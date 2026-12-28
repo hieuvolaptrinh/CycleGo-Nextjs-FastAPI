@@ -185,6 +185,11 @@ class OrderPage(BaseModel):
     total: int
 
 
+class CustomerOrderItemResponse(OrderSnapshotItemResponse):
+    image_url: str | None = None
+    product_slug: str | None = None
+
+
 class CustomerOrderDetailResponse(OrderSummaryResponse):
     discounts: list[OrderDiscountInfo] = Field(default_factory=list)
     delivery_method: DeliveryMethod = "standard"
@@ -201,6 +206,12 @@ class CustomerOrderDetailResponse(OrderSummaryResponse):
     discount_minor: int
     shipping_fee_minor: int
     items: list[OrderSnapshotItemResponse]
+
+
+class StorefrontOrderDetailResponse(CustomerOrderDetailResponse):
+    server_time: datetime
+    checkout_open: bool
+    items: list[CustomerOrderItemResponse]
 
 
 class EmailRetryResponse(BaseModel):

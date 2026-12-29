@@ -6,8 +6,6 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Check,
-  ChevronLeft,
-  ChevronRight,
   Search,
   ShoppingBag,
 } from "lucide-react";
@@ -37,8 +35,8 @@ import type {
   AdminOrderStatusUpdateResponse,
 } from "@/lib/types";
 import { AdminHeading } from "../layout/admin-heading";
+import { AdminPagination } from "../layout/admin-pagination";
 
-const PAGE_SIZE = 20;
 
 const badgeToneClass: Record<OrderStatusTone, string> = {
   warning: "bg-brand-50 text-warning-600",
@@ -84,6 +82,7 @@ export function AdminOrders() {
     tick: 0,
   });
 
+  const [pageSize, setPageSize] = useState(20);
   const [data, setData] = useState<AdminOrdersPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -95,7 +94,7 @@ export function AdminOrders() {
       setError("");
       try {
         const result = await adminApi.get<AdminOrdersPage>(
-          adminOrderListPath(request.query, request.status, request.page, PAGE_SIZE),
+          adminOrderListPath(request.query, request.status, request.page, pageSize),
           { signal: controller.signal },
         );
         if (controller.signal.aborted) return;
@@ -115,7 +114,7 @@ export function AdminOrders() {
     }
     void load();
     return () => controller.abort();
-  }, [request]);
+  }, [request, pageSize]);
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -127,7 +126,6 @@ export function AdminOrders() {
     setRequest((previous) => ({ ...previous, query: "", status: "", page: 1 }));
   }
 
-  const pages = data ? totalOrderPages(data.total, data.page_size) : 1;
   const hasFilters = Boolean(request.query || request.status);
 
   return (
@@ -218,14 +216,14 @@ export function AdminOrders() {
 
         {data &&
           (data.items.length > 0 ? (
-            <div className="max-h-[65dvh] overflow-auto">
+            <div className="h-[calc(100dvh-17rem)] overflow-auto">
               <table className="w-full text-left text-body-sm">
                 <thead className="sticky top-0 z-10 border-b border-border bg-bg-subtle text-caption text-fg-muted">
                   <tr>
                     <th scope="col" className="px-4 py-2.5">Mã đơn</th>
                     <th scope="col" className="px-4 py-2.5">Khách hàng</th>
                     <th scope="col" className="hidden px-4 py-2.5 md:table-cell">Ngày đặt</th>
-                    <th scope="col" className="px-4 py-2.5">Trạng thái</th>
+                    <th scope="col" className="pl-14 pr-4 py-2.5 text-left">Trạng thái</th>
                     <th scope="col" className="px-4 py-2.5 text-right">Tổng tiền</th>
                   </tr>
                 </thead>
@@ -253,7 +251,7 @@ export function AdminOrders() {
                       <td className="hidden px-4 py-2.5 tabular-nums text-fg-muted md:table-cell">
                         {formatOrderDate(order.created_at)}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="pl-14 pr-4 py-2.5">
                         <OrderStatusBadge status={order.status} />
                       </td>
                       <td className="px-4 py-2.5 text-right tabular-nums">
@@ -282,38 +280,16 @@ export function AdminOrders() {
             </div>
           ))}
 
-        {data && data.total > 0 && (
-          <nav
-            aria-label="Phân trang đơn hàng"
-            className="flex items-center justify-between border-t border-border px-4 py-1.5 text-body-sm"
-          >
-            <span className="tabular-nums text-fg-muted">
-              Trang {data.page} / {pages}
-            </span>
-            <div className="flex gap-1">
-              <StoreButton
-                variant="ghost"
-                aria-label="Trang trước"
-                disabled={loading || data.page <= 1}
-                onClick={() =>
-                  setRequest((previous) => ({ ...previous, page: previous.page - 1 }))
-                }
-              >
-                <ChevronLeft aria-hidden />
-              </StoreButton>
-              <StoreButton
-                variant="ghost"
-                aria-label="Trang sau"
-                disabled={loading || data.page >= pages}
-                onClick={() =>
-                  setRequest((previous) => ({ ...previous, page: previous.page + 1 }))
-                }
-              >
-                <ChevronRight aria-hidden />
-              </StoreButton>
-            </div>
-          </nav>
-        )}
+        {data && <AdminPagination
+          ariaLabel="Phân trang đơn hàng"
+          page={data.page}
+          pageSize={pageSize}
+          total={data.total}
+          loading={loading}
+          sizeOptions={[20, 50, 100]}
+          onPageChange={page => setRequest(previous => ({ ...previous, page }))}
+          onPageSizeChange={size => { setPageSize(size); setRequest(previous => ({ ...previous, page: 1 })); }}
+        />}
       </section>
     </>
   );

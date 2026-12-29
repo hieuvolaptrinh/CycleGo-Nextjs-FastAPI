@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Bike, Boxes, ChevronLeft, ChevronRight, EyeOff, Package, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import { Bike, Boxes, EyeOff, Package, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import { StoreButton, storeButtonVariants } from "@/components/storefront/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { adminApi } from "@/lib/api";
@@ -11,6 +11,7 @@ import { canRestoreProduct, productAction, productListPath, productStockMetrics 
 import { formatVnd } from "@/lib/format";
 import type { AdminProduct, AdminProductsPage } from "@/lib/types";
 import { AdminHeading } from "../layout/admin-heading";
+import { AdminPagination } from "../layout/admin-pagination";
 import { ProductEditor } from "./product-editor";
 
 const countFormat = new Intl.NumberFormat("vi-VN");
@@ -21,9 +22,11 @@ function price(product: AdminProduct) {
   return max !== null && max !== min ? formatVnd(min) + " – " + formatVnd(max) : formatVnd(min);
 }
 
+
 export function AdminProducts() {
   const [search, setSearch] = useState("");
   const [request, setRequest] = useState({ query: "", page: 1 });
+  const [pageSize, setPageSize] = useState(12);
   const [data, setData] = useState<AdminProductsPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -41,7 +44,7 @@ export function AdminProducts() {
       setLoading(true);
       setError("");
       try {
-        const result = await adminApi.get<AdminProductsPage>(productListPath(request.query, request.page), { signal: controller.signal });
+        const result = await adminApi.get<AdminProductsPage>(productListPath(request.query, request.page, pageSize), { signal: controller.signal });
         if (controller.signal.aborted) return;
         const last = Math.max(1, Math.ceil(result.total / result.page_size));
         if (request.page > last) {
@@ -57,7 +60,7 @@ export function AdminProducts() {
     }
     void load();
     return () => controller.abort();
-  }, [request]);
+  }, [request, pageSize]);
 
   async function confirmAction() {
     if (!target || saving) return;
@@ -103,7 +106,6 @@ export function AdminProducts() {
     }
   }
 
-  const pages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
   return (
     <>
       <AdminHeading title="Sản phẩm" description="Quản lý xe đạp và phụ kiện đang bán tại cửa hàng." action={
@@ -134,17 +136,17 @@ export function AdminProducts() {
         {error && <div role="alert" className="flex items-center justify-between gap-2 bg-danger-50 px-4 text-body-sm text-danger-600">{error}<StoreButton variant="ghost" onClick={() => setRequest({ ...request })}>Thử lại</StoreButton></div>}
         {loading && <p role="status" className="px-4 py-2 text-body-sm text-fg-muted">Đang tải sản phẩm…</p>}
         {data && (data.items.length ? (
-          <div className="max-h-[65dvh] overflow-auto">
+          <div className="h-[calc(100dvh-17rem)] overflow-auto">
             <table className="w-full text-left text-body-sm">
               <thead className="sticky top-0 z-10 border-y border-border bg-bg-subtle text-caption text-fg-muted">
                 <tr>
                   <th scope="col" className="px-4 py-2">Sản phẩm</th>
                   <th scope="col" className="hidden px-4 py-2 xl:table-cell">Danh mục</th>
                   <th scope="col" className="hidden px-4 py-2 text-right sm:table-cell">Giá bán</th>
-                  <th scope="col" className="hidden px-3 py-2 text-right md:table-cell whitespace-nowrap">Biến thể</th>
-                  <th scope="col" className="hidden px-3 py-2 text-right lg:table-cell whitespace-nowrap">Tồn kho</th>
-                  <th scope="col" className="hidden px-3 py-2 text-right md:table-cell whitespace-nowrap">Còn bán</th>
-                  <th scope="col" className="hidden px-4 py-2 sm:table-cell">Trạng thái</th>
+                  <th scope="col" className="hidden px-6 py-2 text-center md:table-cell whitespace-nowrap">Biến thể</th>
+                  <th scope="col" className="hidden px-6 py-2 text-center lg:table-cell whitespace-nowrap">Tồn kho</th>
+                  <th scope="col" className="hidden px-6 py-2 text-center md:table-cell whitespace-nowrap">Còn bán</th>
+                  <th scope="col" className="hidden pl-14 pr-4 py-2 text-left sm:table-cell">Trạng thái</th>
                   <th scope="col" className="px-3 py-2 text-right">Thao tác</th>
                 </tr>
               </thead>
@@ -177,10 +179,10 @@ export function AdminProducts() {
                     </div></th>
                     <td className="hidden px-4 xl:table-cell">{product.category.name}</td>
                     <td className="hidden px-4 text-right font-medium tabular-nums sm:table-cell">{price(product)}</td>
-                    <td className="hidden px-3 text-right tabular-nums text-fg-muted md:table-cell">{countFormat.format(stock.variants)}</td>
-                    <td className="hidden px-3 text-right tabular-nums text-fg-muted lg:table-cell">{countFormat.format(stock.onHand)}</td>
-                    <td className={"hidden px-3 text-right tabular-nums md:table-cell " + availableTone}>{countFormat.format(stock.available)}</td>
-                    <td className="hidden px-4 sm:table-cell"><span className={"inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-caption " + (product.is_active ? "bg-success-50 text-success-600" : "bg-bg-subtle text-fg-muted")}><span className="size-1.5 rounded-full bg-current" />{product.is_active ? "Đang bán" : "Đã ẩn"}</span></td>
+                    <td className="hidden px-6 text-center tabular-nums text-fg-muted md:table-cell">{countFormat.format(stock.variants)}</td>
+                    <td className="hidden px-6 text-center tabular-nums text-fg-muted lg:table-cell">{countFormat.format(stock.onHand)}</td>
+                    <td className={"hidden px-6 text-center tabular-nums md:table-cell " + availableTone}>{countFormat.format(stock.available)}</td>
+                    <td className="hidden pl-14 pr-4 text-left sm:table-cell"><span className={"inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-caption " + (product.is_active ? "bg-success-50 text-success-600" : "bg-bg-subtle text-fg-muted")}><span className="size-1.5 rounded-full bg-current" />{product.is_active ? "Đang bán" : "Đã ẩn"}</span></td>
                     <td className="px-2"><div className="flex items-center justify-end gap-1">
                       {canRestore && (
                         <StoreButton
@@ -213,13 +215,16 @@ export function AdminProducts() {
             setRequest({ query: "", page: 1 });
           }}>{request.query ? "Xóa tìm kiếm" : "Thêm sản phẩm đầu tiên"}</StoreButton>
         </div>)}
-        {data && data.total > 0 && <nav aria-label="Phân trang sản phẩm" className="flex items-center justify-between border-t border-border px-4 py-1 text-body-sm">
-          <span className="tabular-nums text-fg-muted">Trang {data.page} / {pages}</span>
-          <div className="flex gap-1">
-            <StoreButton variant="ghost" aria-label="Trang trước" disabled={loading || data.page <= 1} onClick={() => setRequest({ ...request, page: data.page - 1 })}><ChevronLeft aria-hidden /></StoreButton>
-            <StoreButton variant="ghost" aria-label="Trang sau" disabled={loading || data.page >= pages} onClick={() => setRequest({ ...request, page: data.page + 1 })}><ChevronRight aria-hidden /></StoreButton>
-          </div>
-        </nav>}
+        {data && <AdminPagination
+          ariaLabel="Phân trang sản phẩm"
+          page={data.page}
+          pageSize={pageSize}
+          total={data.total}
+          loading={loading}
+          sizeOptions={[12, 24, 48]}
+          onPageChange={page => setRequest(current => ({ ...current, page }))}
+          onPageSizeChange={size => { setPageSize(size); setRequest(current => ({ ...current, page: 1 })); }}
+        />}
       </section>
       {editor && <ProductEditor product={editor === "new" ? null : editor} onClose={() => setEditor(null)} onSaved={product => {
         setNotice((editor === "new" ? "Đã tạo " : "Đã cập nhật ") + product.name + ".");

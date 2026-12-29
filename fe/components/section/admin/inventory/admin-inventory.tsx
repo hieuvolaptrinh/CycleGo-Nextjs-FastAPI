@@ -29,6 +29,7 @@ import type {
 } from "@/lib/types";
 import { AdminHeading } from "../layout/admin-heading";
 import { VariantEditor } from "./variant-editor";
+import { AdminPagination } from "../layout/admin-pagination";
 
 async function fetchAllProducts(signal: AbortSignal): Promise<AdminProduct[]> {
   const first = await adminApi.get<AdminProductsPage>("products?page=1&page_size=100", { signal });
@@ -87,6 +88,8 @@ export function AdminInventory() {
   );
 
   const [variants, setVariants] = useState<AdminVariant[]>([]);
+  const [variantPage, setVariantPage] = useState(1);
+  const [variantPageSize, setVariantPageSize] = useState(12);
   const [loadingVariants, setLoadingVariants] = useState(false);
   const [variantsError, setVariantsError] = useState("");
   const [variantsAttempt, setVariantsAttempt] = useState(0);
@@ -172,6 +175,13 @@ export function AdminInventory() {
     [products, selectedId],
   );
 
+  const variantPageCount = Math.max(1, Math.ceil(variants.length / variantPageSize));
+  const currentVariantPage = Math.min(variantPage, variantPageCount);
+  const pagedVariants = variants.slice(
+    (currentVariantPage - 1) * variantPageSize,
+    currentVariantPage * variantPageSize,
+  );
+
   const totals = useMemo(
     () =>
       variants.reduce(
@@ -188,6 +198,7 @@ export function AdminInventory() {
   const selectProduct = useCallback(
     (productId: number) => {
       setSelectedId(productId);
+      setVariantPage(1);
       setNotice("");
       router.replace(`/admin/inventory?product_id=${productId}`, { scroll: false });
     },
@@ -418,7 +429,7 @@ export function AdminInventory() {
             </StoreButton>
           </div>
         ) : (
-          <div className="max-h-[65dvh] overflow-auto">
+          <div className="h-[calc(100dvh-17rem)] overflow-auto">
             <table className="w-full text-left text-body-sm">
               <thead className="sticky top-0 z-10 border-b border-border bg-bg-subtle text-caption text-fg-muted">
                 <tr>
@@ -428,12 +439,12 @@ export function AdminInventory() {
                   <th scope="col" className="px-4 py-2.5">Tồn kho (on_hand)</th>
                   <th scope="col" className="hidden px-4 py-2.5 text-right md:table-cell">Đang giữ</th>
                   <th scope="col" className="px-4 py-2.5 text-right">Còn bán</th>
-                  <th scope="col" className="hidden px-4 py-2.5 sm:table-cell">Trạng thái</th>
+                  <th scope="col" className="hidden pl-14 pr-4 py-2.5 text-left sm:table-cell">Trạng thái</th>
                   <th scope="col" className="px-3 py-2.5 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {variants.map((variant) => {
+                {pagedVariants.map((variant) => {
                   const action = variantAction(variant);
                   const draftValue = stockDrafts[variant.id] ?? String(variant.on_hand);
                   const rowError = stockErrors[variant.id];
@@ -512,7 +523,7 @@ export function AdminInventory() {
                       <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-fg">
                         {variant.available_quantity}
                       </td>
-                      <td className="hidden px-4 py-2.5 sm:table-cell">
+                      <td className="hidden pl-14 pr-4 py-2.5 sm:table-cell">
                         <StockBadge variant={variant} />
                       </td>
                       <td className="px-2 py-1">
@@ -554,6 +565,19 @@ export function AdminInventory() {
                 })}
               </tbody>
             </table>
+            <AdminPagination
+              ariaLabel="Phân trang biến thể"
+              page={currentVariantPage}
+              pageSize={variantPageSize}
+              total={variants.length}
+              loading={false}
+              sizeOptions={[12, 24, 48]}
+              onPageChange={setVariantPage}
+              onPageSizeChange={(size) => {
+                setVariantPageSize(size);
+                setVariantPage(1);
+              }}
+            />
           </div>
         )}
       </section>

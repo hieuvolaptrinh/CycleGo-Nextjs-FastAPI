@@ -403,14 +403,14 @@ export function AdminPromotions() {
             )}
           </div>
         ) : tab === "sale" ? (
-          <div className="max-h-[65dvh] overflow-auto">
+          <div className="h-[calc(100dvh-17rem)] overflow-auto">
             <table className="w-full text-left text-body-sm">
               <thead className="sticky top-0 z-10 border-b border-border bg-bg-subtle text-caption text-fg-muted">
                 <tr>
                   <th scope="col" className="px-4 py-2.5">Đợt sale &amp; sản phẩm áp dụng</th>
                   <th scope="col" className="px-4 py-2.5 text-right">Mức giảm</th>
                   <th scope="col" className="hidden px-4 py-2.5 md:table-cell">Hiệu lực</th>
-                  <th scope="col" className="px-4 py-2.5">Trạng thái</th>
+                  <th scope="col" className="pl-14 pr-4 py-2.5 text-left">Trạng thái</th>
                   <th scope="col" className="px-3 py-2.5 text-right">Thao tác</th>
                 </tr>
               </thead>
@@ -443,7 +443,7 @@ export function AdminPromotions() {
                         <div>{formatWindowDate(promotion.starts_at)}</div>
                         <div>→ {formatWindowDate(promotion.ends_at)}</div>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="pl-14 pr-4 py-2.5">
                         <span
                           className={`inline-flex h-6 items-center rounded-sm px-2 text-caption whitespace-nowrap ${statusClasses[status]}`}
                         >
@@ -485,7 +485,7 @@ export function AdminPromotions() {
             </table>
           </div>
         ) : (
-          <div className="max-h-[65dvh] overflow-auto">
+          <div className="h-[calc(100dvh-17rem)] overflow-auto">
             <table className="w-full text-left text-body-sm">
               <thead className="sticky top-0 z-10 border-b border-border bg-bg-subtle text-caption text-fg-muted">
                 <tr>
@@ -494,7 +494,7 @@ export function AdminPromotions() {
                   <th scope="col" className="hidden px-4 py-2.5 sm:table-cell">Phụ kiện kèm theo</th>
                   <th scope="col" className="px-4 py-2.5 text-right">Mức giảm</th>
                   <th scope="col" className="hidden px-4 py-2.5 md:table-cell">Hiệu lực</th>
-                  <th scope="col" className="px-4 py-2.5">Trạng thái</th>
+                  <th scope="col" className="pl-14 pr-4 py-2.5 text-left">Trạng thái</th>
                   <th scope="col" className="px-3 py-2.5 text-right">Thao tác</th>
                 </tr>
               </thead>
@@ -540,7 +540,7 @@ export function AdminPromotions() {
                         <div>{formatWindowDate(promotion.starts_at)}</div>
                         <div>→ {formatWindowDate(promotion.ends_at)}</div>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="pl-14 pr-4 py-2.5">
                         <span
                           className={`inline-flex h-6 items-center rounded-sm px-2 text-caption whitespace-nowrap ${statusClasses[status]}`}
                         >

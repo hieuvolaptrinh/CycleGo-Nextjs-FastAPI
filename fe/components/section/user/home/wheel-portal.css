@@ -1,0 +1,272 @@
+.wheel-portal {
+  --portal-header: 72px;
+  --portal-viewport: calc(100svh - var(--portal-header));
+  --portal-progress: 0;
+  position: relative;
+  background: #101210;
+  color: #f5f1e7;
+}
+
+.wheel-portal-stage {
+  position: relative;
+  min-height: 600px;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: none;
+}
+.portal-backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg,#080e10ed, #11191c88 35%, transparent 64%),
+    url("/images/cyclego/cinematic/tunnel.webp") 58% center / cover;
+}
+.portal-start {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  min-height: 600px;
+  gap: 30px;
+  padding: 70px clamp(28px, 6vw, 90px);
+}
+.portal-copy {
+  max-width: 550px;
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+}
+.portal-copy .home-kicker {
+  color: #a1a990;
+}
+.cycle-home .portal-copy h2 {
+  font-size: clamp(33px, 3.9vw, 60px);
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+}
+.portal-copy h2 span {
+  color: #ed7b4b;
+}
+.cycle-home .portal-copy > p:not(.home-kicker) {
+  font-size: 12px;
+  line-height: 1.8;
+  color: #b7bcae;
+  margin-top: 22px;
+}
+.portal-enter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 25px;
+  min-height: 48px;
+  margin-top: 27px;
+  padding: 10px 16px;
+  background: #ed794a;
+  color: #1d221b;
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 0.2s;
+}
+.portal-enter:hover {
+  background: #ff9a6b;
+}
+.portal-wheel {
+  position: relative;
+  width: min(42vw, 520px);
+  aspect-ratio: 1;
+  justify-self: center;
+  pointer-events: none;
+}
+.portal-wheel img {
+  object-fit: contain;
+  filter: drop-shadow(0 0 22px #f5b36b18);
+}
+.portal-wheel-drawing {
+  position: absolute;
+  inset: 4%;
+  border: 22px solid #353a35;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 3px #858578,
+    0 0 0 3px #080b08;
+  background: repeating-conic-gradient(
+    #989b8c 0deg 1deg,
+    transparent 1deg 12deg
+  );
+  mask-image: radial-gradient(circle, transparent 4%, #000 5%);
+}
+.portal-light-pass {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 4;
+  background: radial-gradient(
+    ellipse at center,
+    #ffd1a0 0%,
+    #ed792e55 35%,
+    transparent 75%
+  );
+  mix-blend-mode: screen;
+}
+.portal-footer {
+  position: absolute;
+  bottom: 22px;
+  left: 6%;
+  right: 6%;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  color: #abb39c;
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  pointer-events: none;
+}
+.portal-footer > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.portal-progress {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  height: 2px;
+  z-index: 5;
+  background: #ffffff09;
+}
+.portal-progress > span {
+  display: block;
+  height: 100%;
+  background: #ed794b;
+  transform: scaleX(var(--portal-progress));
+  transform-origin: left;
+}
+
+.portal-showroom {
+  position:relative;
+  display:grid;
+  grid-template-columns:29% minmax(0,1fr);
+  align-items:center;
+  gap:3%;
+  padding:3% 3% 3% 6%;
+  --showroom-shade:linear-gradient(90deg,#101b20de 0%,#101b20c9 29%,#101b2080 36%,transparent 60%);
+  background:
+    var(--showroom-shade),
+    url("/images/cyclego/cinematic/showroom-coastal-pass.webp") 66% bottom / cover,
+    #16262c;
+}
+.portal-showroom-copy .home-kicker { color:#ff9868; }
+.cycle-home .portal-showroom-copy h3 {
+  font:700 clamp(28px,3.2vw,54px)/1.08 var(--font-storefront-display),sans-serif;
+  letter-spacing:-.035em;
+}
+.portal-showroom-copy dl { margin:24px 0; }
+.portal-showroom-copy dl div,.portal-price {
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  gap:8px;
+  font-size:clamp(12px,1vw,16px);
+}
+.portal-showroom-copy dl div { border-bottom:1px solid #ffffff29; padding:11px 0; }
+.portal-showroom-copy dt,.portal-price { color:#c1ccc5; }
+.portal-showroom-copy dd { margin:0; text-align:right; font-weight:600; }
+.portal-price strong { color:white; font-size:clamp(18px,1.55vw,26px); }
+.portal-details { display:grid; }
+.portal-bike-details {
+  grid-area:1 / 1;
+  opacity:0;
+  transform:translateY(6px);
+  transition:opacity 220ms ease,transform 320ms ease;
+}
+.portal-bike-details[data-current=true] { opacity:1; transform:none; }
+.portal-bike-nav { display:flex; gap:10px; margin-top:clamp(8px,2vh,20px); }
+.portal-bike-nav button {
+  pointer-events:auto;
+  cursor:pointer;
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  border:1px solid #ffffff9c;
+  border-radius:50%;
+  background:#101614b3;
+  color:white;
+}
+.portal-bike-nav button:focus-visible { outline:2px solid white; outline-offset:3px; }
+.portal-bike-nav button:active { background:#ff7644; border-color:#ff7644; color:#151713; }
+@media(hover:hover) {
+  .portal-bike-nav button:hover { background:#ff7644; border-color:#ff7644; color:#151713; }
+}
+.portal-showroom-art {
+  position:relative;
+  align-self:end;
+  height:min(67svh,43vw);
+  min-height:285px;
+  margin-bottom:3svh;
+  transform-origin:center bottom;
+}
+.portal-showroom-art::before {
+  content:"";
+  position:absolute;
+  inset:auto 8% -2% 8%;
+  height:7%;
+  background:radial-gradient(ellipse,#10141990,transparent 70%);
+}
+.portal-showroom-art img {
+  object-fit:contain;
+  object-position:center bottom;
+  opacity:0;
+  transition:opacity 360ms ease,transform 520ms cubic-bezier(.22,.61,.36,1);
+}
+.portal-showroom-art img[data-offset="-1"] { transform:translateX(-5%); }
+.portal-showroom-art img[data-offset="1"] { transform:translateX(5%); }
+.portal-showroom-art img[data-offset="0"] { opacity:1; z-index:1; }
+@media(prefers-reduced-motion:reduce) {
+  .portal-bike-details,.portal-showroom-art img { transition:none; transform:none!important; }
+}
+.wheel-portal[data-enhanced=true] { height:280svh; }
+.wheel-portal[data-enhanced=true] .wheel-portal-stage {
+  min-height:0;
+  height:var(--portal-viewport);
+  position:sticky;
+  top:var(--portal-header);
+}
+.wheel-portal[data-enhanced=true] .portal-start,
+.wheel-portal[data-enhanced=true] .portal-showroom { position:absolute; inset:0; }
+.wheel-portal[data-enhanced=true] .portal-start { min-height:0; padding-block:0; }
+.wheel-portal[data-enhanced=true] .portal-wheel { position:absolute; top:53%; left:68%; width:min(64svh,600px); }
+
+.wheel-portal:not([data-enhanced]) .portal-footer { display:none; }
+#xe-dang-ban { scroll-margin-top:100px; }
+@media(min-width:768px) and (max-width:1279px) {
+  #xe-dang-ban { scroll-margin-top:140px; }
+  .portal-showroom { grid-template-columns:31% minmax(0,1fr); padding-inline:4%; }
+}
+@media(max-width:767px) {
+  .wheel-portal-stage { min-height:0; }
+  .portal-start { grid-template-columns:1fr; min-height:0; padding:40px 24px 75px; gap:15px; }
+  .portal-backdrop { background-position:60% center; }
+  .cycle-home .portal-copy h2 { font-size:clamp(27px,7.4vw,42px); text-shadow:0 2px 16px #000; }
+  .portal-enter { margin-top:18px; font-size:11px; min-height:45px; }
+  .portal-wheel { width:min(80vw,400px); }
+  .wheel-portal[data-enhanced=true] { height:240svh; }
+  .wheel-portal[data-enhanced=true] .portal-copy { position:absolute; top:26px; left:24px; right:24px; }
+  .wheel-portal[data-enhanced=true] .portal-wheel { width:min(76vw,44svh); top:65%; left:50%; }
+  .portal-footer { left:24px; right:24px; }
+  .portal-showroom {
+    --showroom-shade:linear-gradient(180deg,#101b20ef 0%,#101b20c9 38%,transparent 72%);
+    grid-template-columns:1fr;
+    gap:14px;
+    padding:16px 5%;
+    align-content:center;
+  }
+  .portal-showroom-copy dl { margin:8px 0; }
+  .portal-showroom-copy dl div { padding:4px 0; }
+  .portal-showroom-copy .home-kicker { display:none; }
+  .portal-showroom-art { height:clamp(190px,calc(100svh - 355px),44svh); min-height:0; }
+   #xe-dang-ban { scroll-margin-top:180px; }
+}

@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
-import { Bike } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Bike, LifeBuoy } from "lucide-react";
 
 import { AuthSuccessNotice } from "@/components/section/user/auth/use-auth-success";
 import { CartDrawer } from "@/components/section/user/cart/cart-drawer";
@@ -15,14 +15,42 @@ const shopLinks = [
   { label: "Khuyến mãi", href: "/promotions" },
 ];
 
-const supportLink = { label: "Hỗ trợ", href: "/support" };
-
 const cartLink = { label: "Giỏ hàng", href: "/cart" };
 
-const helpLinks = [
-  supportLink,
-  { label: "Tài khoản", href: "/account" },
-  cartLink,
+const footerGroups = [
+  {
+    label: "Dòng xe",
+    links: [
+      { label: "Tất cả xe đạp", href: "/products?type=bike" },
+      { label: "Xe địa hình", href: "/products?type=bike&q=%C4%91%E1%BB%8Ba+h%C3%ACnh" },
+      { label: "Xe đường trường", href: "/products?type=bike&q=%C4%91%C6%B0%E1%BB%9Dng+tr%C6%B0%E1%BB%9Dng" },
+      { label: "Xe gravel", href: "/products?type=bike&q=gravel" },
+    ],
+  },
+  {
+    label: "Mua sắm",
+    links: [
+      { label: "Tất cả sản phẩm", href: "/products" },
+      ...shopLinks.slice(1),
+      cartLink,
+    ],
+  },
+  {
+    label: "Hướng dẫn",
+    links: [
+      { label: "Chọn xe và cỡ khung", href: "/support#bike-fit" },
+      { label: "Kiểm tra linh kiện", href: "/support#part-compatibility" },
+      { label: "Giỏ hàng và đơn hàng", href: "/support#orders" },
+    ],
+  },
+  {
+    label: "Tài khoản",
+    links: [
+      { label: "Tổng quan tài khoản", href: "/account" },
+      { label: "Lịch sử đơn hàng", href: "/account/orders" },
+      { label: "Địa chỉ giao hàng", href: "/account/addresses" },
+    ],
+  },
 ];
 
 const contentId = "storefront-content";
@@ -30,7 +58,7 @@ const contentId = "storefront-content";
 export function StorefrontLayout({ children }: { children: ReactNode }) {
   return (
     <CartProvider>
-      <div lang="vi" className="flex min-h-screen flex-1 flex-col bg-white font-sans text-zinc-950">
+      <div id="storefront-top" lang="vi" className="storefront-shell flex min-h-screen flex-1 flex-col bg-white font-sans text-zinc-950">
         <StorefrontHeader />
         <div id={contentId} tabIndex={-1} className="flex flex-1 scroll-mt-44 flex-col md:scroll-mt-32 xl:scroll-mt-20 max-md:relative">
           {children}
@@ -58,33 +86,33 @@ function BrandLink() {
 
 function StorefrontHeader() {
   return (
-    <header lang="vi" className="sticky top-0 z-30 border-b border-zinc-200 bg-white">
+    <header lang="vi" className="storefront-header sticky top-0 z-30 border-b border-zinc-200 bg-white">
       <a
         href={`#${contentId}`}
         className="sr-only z-10 rounded-lg bg-[#173350] px-4 py-3 font-semibold text-white focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
       >
         Đến nội dung chính
       </a>
-      <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] items-center px-4 sm:px-6 md:grid-cols-[auto_1fr_auto] md:gap-x-5 lg:px-8 xl:grid-cols-[auto_1fr_auto_auto] xl:gap-x-8">
+      <div className="storefront-header-inner mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center px-4 sm:px-6 md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-5 lg:px-8 xl:grid-cols-[auto_minmax(0,1fr)_auto_auto] xl:gap-x-8">
         <div className="flex h-16 items-center md:h-18">
           <BrandLink />
         </div>
         <StorefrontSearch />
         <nav
           aria-label="Điều hướng chính"
-          className="col-span-2 row-start-3 flex min-w-0 items-center justify-between gap-x-3 border-t border-zinc-100 md:col-span-3 md:row-start-2 md:justify-center md:gap-x-8 xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:border-0"
+          className="col-span-2 row-start-3 flex min-w-0 items-center justify-between gap-x-2 overflow-x-auto border-t border-zinc-100 md:col-span-3 md:row-start-2 md:justify-center md:gap-x-8 xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:border-0"
         >
           {[...shopLinks, cartLink].map(({ label, href }) => (
             <Link
               key={href}
               href={href}
-              className="inline-flex min-h-11 items-center rounded-sm px-1 text-sm font-semibold text-zinc-700 hover:text-[#173350] md:px-0"
+              className="inline-flex min-h-11 items-center rounded-sm px-1 text-xs font-semibold whitespace-nowrap text-zinc-700 hover:text-[#173350] sm:text-sm md:px-0"
             >
               {label}
             </Link>
           ))}
         </nav>
-        <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 md:col-start-3 xl:col-start-4">
+        <div className="storefront-header-actions col-start-2 row-start-1 flex min-w-0 items-center justify-end gap-2 md:col-start-3 xl:col-start-4">
           <StorefrontAccountMenu />
           <CartDrawer className="min-h-11" />
         </div>
@@ -95,23 +123,27 @@ function StorefrontHeader() {
 
 function StorefrontFooter() {
   return (
-    <footer lang="vi" className="bg-[#152c48] text-white">
+    <footer lang="vi" className="storefront-footer border-t border-white/10 bg-[#141b18] text-[#f7f5ed]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-8 py-10 md:grid-cols-[2fr_1fr_1fr] md:py-13">
-          <div className="col-span-2 md:col-span-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-b border-white/15 py-7 sm:py-9">
+          <div>
             <BrandLink />
+            <p className="mt-2 text-sm text-[#c7d0c8]">Xe đạp và phụ kiện cho mọi hành trình.</p>
           </div>
-          <div>
-            <h2 className="text-sm font-bold">Mua sắm</h2>
-            <FooterLinks links={shopLinks} label="Liên kết mua sắm" />
-          </div>
-          <div>
-            <h2 className="text-sm font-bold">Trợ giúp</h2>
-            <FooterLinks links={helpLinks} label="Liên kết trợ giúp" />
-          </div>
+          <Link href="/support" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/25 px-4 text-sm font-semibold hover:border-[#ff936c] hover:text-[#ffb298] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff936c]">
+            <LifeBuoy aria-hidden="true" className="size-4" />
+            Trung tâm hỗ trợ
+            <ArrowUpRight aria-hidden="true" className="ml-1 size-4" />
+          </Link>
         </div>
-        <div className="border-t border-emerald-100 py-5 text-xs text-slate-200">
-          <p>© CycleGo</p>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-6 py-7 md:grid-cols-4 md:gap-x-8 md:py-10">
+          {footerGroups.map(({ label, links }) => <FooterLinks key={label} label={label} links={links} />)}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-white/15 py-4 pr-12 text-xs text-[#c7d0c8] sm:pr-0">
+          <p>© {new Date().getFullYear()} CycleGo</p>
+          <a href="#storefront-top" className="inline-flex min-h-11 items-center gap-2 rounded-sm hover:text-[#ffb298] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff936c]">
+            Về đầu trang <ArrowUp aria-hidden="true" className="size-4" />
+          </a>
         </div>
       </div>
     </footer>
@@ -120,13 +152,14 @@ function StorefrontFooter() {
 
 function FooterLinks({ links, label }: { links: typeof shopLinks; label: string }) {
   return (
-    <nav aria-label={label} className="mt-2">
-      <ul>
+    <nav aria-label={label}>
+      <h2 className="text-sm font-bold text-[#f7f5ed]">{label}</h2>
+      <ul className="mt-2">
         {links.map(({ label, href }) => (
           <li key={href}>
             <Link
               href={href}
-              className="inline-flex min-h-9 items-center rounded-sm text-sm text-slate-200 hover:text-white hover:underline"
+              className="inline-flex min-h-10 items-center rounded-sm text-sm text-[#c7d0c8] hover:text-[#ffb298] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff936c]"
             >
               {label}
             </Link>

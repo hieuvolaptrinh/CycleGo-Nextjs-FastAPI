@@ -9,7 +9,15 @@ export const metadata: Metadata = {
     "Tìm xe đạp và phụ kiện theo tên, loại sản phẩm và khoảng giá.",
 };
 
-export default async function ProductsPage({ searchParams }: PageProps<"/products">) {
+export default function ProductsPage({ searchParams }: PageProps<"/products">) {
+  return (
+    <Suspense fallback={<CatalogSkeleton />}>
+      <CatalogResults searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function CatalogResults({ searchParams }: Pick<PageProps<"/products">, "searchParams">) {
   const query = await searchParams;
   return (
     <Suspense key={JSON.stringify(query)} fallback={<CatalogSkeleton />}>

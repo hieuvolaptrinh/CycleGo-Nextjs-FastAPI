@@ -46,6 +46,7 @@ class ProductInfo(BaseModel):
 class ProductCard(ProductInfo):
     image_url: str | None
     min_price_minor: int
+    min_final_price_minor: int
     max_price_minor: int
     in_stock: bool
     matching_in_stock: bool

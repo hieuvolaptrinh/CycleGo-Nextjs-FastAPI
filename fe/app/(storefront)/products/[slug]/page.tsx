@@ -52,7 +52,8 @@ type CatalogDetail = {
   selected_variant_id: number;
   variants: {
     id: number; sku: string; color: string | null; size: string | null;
-    unit_price_minor: number; available_quantity: number; image_urls: string[];
+    unit_price_minor: number; final_price_minor: number; discount_minor: number;
+    promotion_name: string | null; available_quantity: number; image_urls: string[];
   }[];
 };
 
@@ -93,7 +94,13 @@ async function ProductDetailLoader({ params, searchParams }: ProductPageProps) {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={image} alt={product.name} className="max-h-96 rounded-lg object-contain" />
       )}
-      <Price amount={variant.unit_price_minor} />
+      <Price
+        amount={variant.final_price_minor}
+        originalAmount={variant.unit_price_minor}
+      />
+      {variant.discount_minor > 0 && variant.promotion_name ? (
+        <p className="text-body-sm text-brand-700">Đang áp dụng: {variant.promotion_name}</p>
+      ) : null}
       <p>{[variant.color, variant.size].filter(Boolean).join(" · ")}</p>
       <p>Mã sản phẩm: {variant.sku}</p>
       <nav aria-label="Chọn phiên bản" className="flex flex-wrap gap-2">

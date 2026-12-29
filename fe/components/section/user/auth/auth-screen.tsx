@@ -7,7 +7,7 @@ import { Suspense, useEffect, useState, useSyncExternalStore, type FormEvent } f
 import { ArrowLeft, ArrowRight, Bike, Eye, EyeOff, LoaderCircle, MapPin, Package, ShieldCheck } from "lucide-react";
 import { getCurrentUser, oauthLoginUrl, requestEmailCode, signInWithApi, signUpWithApi, type OAuthProvider } from "@/lib/api/auth";
 import { ApiRequestError } from "@/lib/api/client";
-import { safeAdminReturnPath } from "@/lib/admin-guard";
+import { postSignInPath } from "@/lib/admin-guard";
 import { getAccessToken, getSessionId, isCurrentSession, subscribeToAuthChanges } from "@/lib/auth-session";
 import { clearSession, useShop } from "@/lib/storefront/store";
 import { Field, fieldValue } from "./form-ui";
@@ -96,7 +96,7 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
     let active = true;
     void getCurrentUser(token).then((user) => {
       if (!active || !isCurrentSession(token)) return;
-      router.replace(adminTarget ? (user.role === "admin" ? safeAdminReturnPath(next) : "/account") : next);
+      router.replace(adminTarget && user.role !== "admin" ? "/account" : postSignInPath(user.role, next));
     }).catch((requestError) => {
       if (!active || !isCurrentSession(token)) return;
       if (requestError instanceof ApiRequestError && requestError.code === "SESSION_INVALID") clearSession();
@@ -142,8 +142,8 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
         });
         router.push(`/verify-email?${new URLSearchParams({ email: delivery.email || email, next, sent: "1", ...(remember ? { remember: "1" } : {}) })}`);
       } else {
-        await signInWithApi(email, password, remember);
-        showSuccess(next);
+        const session = await signInWithApi(email, password, remember);
+        showSuccess(postSignInPath(session.user_info.role, next));
       }
     } catch (requestError) {
       if (!isSignUp && requestError instanceof ApiRequestError && requestError.status === 403 && requestError.message === "Email is not verified") {

@@ -46,6 +46,23 @@ export function safeAdminReturnPath(value: string | null | undefined): string {
   }
 }
 
+export function isAdminPath(path: string): boolean {
+  return path === "/admin" || /^\/admin[/?#]/.test(path);
+}
+
+/**
+ * Resolve the destination after sign-in using the server-verified user role.
+ * Admin accounts always route to `/admin` (preserving valid `/admin/...` targets);
+ * customer accounts keep their storefront destination (or `/admin` when they came
+ * from an admin URL so `AdminShell` displays the explicit access-denied state).
+ */
+export function postSignInPath(role: string | null | undefined, next: string): string {
+  if (role === "admin") {
+    return isAdminPath(next) ? safeAdminReturnPath(next) : ADMIN_DEFAULT_PATH;
+  }
+  return next || "/";
+}
+
 export function adminSignInUrl(next?: string | null, reason?: string | null): string {
   const params = new URLSearchParams({ next: safeAdminReturnPath(next) });
   if (reason === "expired" || reason === "logout-unconfirmed") params.set("reason", reason);

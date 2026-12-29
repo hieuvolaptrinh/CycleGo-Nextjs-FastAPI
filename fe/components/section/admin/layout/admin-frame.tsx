@@ -186,8 +186,9 @@ export function AdminFrame({ children, pathname, user, signingOut, signOutError,
   }, []);
   const name = user.full_name?.trim() || user.email || "Thành viên CycleGo";
   const initials = name.split(/\s+/).slice(-2).map((part) => part[0]).join("").toUpperCase();
+  const isCategories = pathname === "/admin/categories" || pathname.startsWith("/admin/categories/");
   const current = links.find(({ href }) => pathname === href || pathname.startsWith(`${href}/`))
-    ?? (pathname === "/admin/categories" ? links[0] : undefined);
+    ?? (isCategories ? links[0] : undefined);
 
   function toggleCollapsed() {
     const next = !collapsed;
@@ -211,7 +212,23 @@ export function AdminFrame({ children, pathname, user, signingOut, signOutError,
             <Link href="/admin" className={cn("flex min-h-11 items-center gap-2 rounded-md font-medium hover:text-brand-900", focus)}>
               <LayoutDashboard aria-hidden className="size-4" /> Tổng quan
             </Link>
-            {current && <><ChevronRight aria-hidden className="size-4 text-fg-muted" />{current.label}</>}
+            {current && (
+              isCategories ? (
+                <>
+                  <ChevronRight aria-hidden className="size-4 text-fg-muted" />
+                  <Link href={current.href} className={cn("rounded-md font-medium hover:text-brand-900", focus)}>
+                    {current.label}
+                  </Link>
+                  <ChevronRight aria-hidden className="size-4 text-fg-muted" />
+                  <span>Danh mục</span>
+                </>
+              ) : (
+                <>
+                  <ChevronRight aria-hidden className="size-4 text-fg-muted" />
+                  {current.label}
+                </>
+              )
+            )}
           </div>
           <details className="relative ml-auto min-w-0 [&_summary::-webkit-details-marker]:hidden">
             <summary className={cn("flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md lg:gap-3", focus)}>

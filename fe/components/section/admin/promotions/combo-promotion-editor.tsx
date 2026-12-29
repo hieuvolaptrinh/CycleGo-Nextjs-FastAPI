@@ -567,7 +567,7 @@ export function ComboPromotionEditor({
                 )}
 
                 <p className="mt-2 text-caption text-fg-muted">
-                  Số tiền giảm cuối cùng trên đơn do Checkout (DH05) chốt theo quy tắc tự động chọn
+                  Số tiền giảm cuối cùng trên đơn được hệ thống chốt tại bước thanh toán theo quy tắc tự động chọn
                   1 ưu đãi cao nhất giữa Sale, Combo và VIP.
                 </p>
               </div>

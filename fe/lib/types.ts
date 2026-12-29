@@ -157,8 +157,9 @@ export type AdminPromotionStatus = "inactive" | "upcoming" | "active" | "expired
 export type AdminPromotion = {
   id: number;
   name: string;
-  kind: "sale";
-  discount_type: "percent";
+  kind: "sale" | "combo";
+  /** sale: percent (basis points); combo: fixed (VND minor). */
+  discount_type: "percent" | "fixed";
   discount_value: number;
   starts_at: string;
   ends_at: string;

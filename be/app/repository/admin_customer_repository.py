@@ -2,8 +2,10 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.model.order import Order
+from app.model.vip_tier import VipTier
 from app.model.user import User
 from app.schema.admin_customer_schema import AdminCustomerFilters
+from app.services.vip_service import pick_tier
 
 
 class AdminCustomerRepository:
@@ -37,3 +39,8 @@ class AdminCustomerRepository:
             return None
         customer, order_count, total_spent = result
         return customer, order_count, int(total_spent)
+
+    @staticmethod
+    def vip_tier_code(session: Session, spend_minor: int) -> str | None:
+        tier = pick_tier(session.scalars(select(VipTier)).all(), spend_minor)
+        return tier.code if tier else None

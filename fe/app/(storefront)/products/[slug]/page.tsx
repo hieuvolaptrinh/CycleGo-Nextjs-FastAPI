@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { apiRequest, ApiRequestError } from "@/lib/api/client";
-import { Price } from "@/components/storefront/price";
+import { Price, formatVnd } from "@/components/storefront/price";
 import { EmptyState } from "@/components/storefront/empty-state";
 import { storeButtonVariants } from "@/components/storefront/button";
 import Link from "next/link";
@@ -50,9 +50,14 @@ type CatalogDetail = {
   category: { name: string };
   image_urls: string[];
   selected_variant_id: number;
+  combo_offers: {
+    promotion_id: number; name: string; discount_minor: number;
+    products: { product_id: number; slug: string; name: string; min_price_minor: number | null }[];
+  }[];
   variants: {
     id: number; sku: string; color: string | null; size: string | null;
-    unit_price_minor: number; available_quantity: number; image_urls: string[];
+    unit_price_minor: number; final_price_minor: number; discount_minor: number;
+    promotion_name: string | null; available_quantity: number; image_urls: string[];
   }[];
 };
 
@@ -93,7 +98,36 @@ async function ProductDetailLoader({ params, searchParams }: ProductPageProps) {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={image} alt={product.name} className="max-h-96 rounded-lg object-contain" />
       )}
-      <Price amount={variant.unit_price_minor} />
+      <Price
+        amount={variant.final_price_minor}
+        originalAmount={variant.unit_price_minor}
+      />
+      {variant.discount_minor > 0 && variant.promotion_name ? (
+        <p className="text-body-sm text-brand-700">Đang áp dụng: {variant.promotion_name}</p>
+      ) : null}
+      {product.combo_offers.length > 0 ? (
+        <section aria-labelledby="combo-offers-title" className="rounded-lg border border-border p-4">
+          <h2 id="combo-offers-title" className="text-h3">Mua kèm tiết kiệm</h2>
+          <ul className="mt-2 space-y-3">
+            {product.combo_offers.map((offer) => (
+              <li key={offer.promotion_id} className="text-body-sm">
+                <p className="font-medium">{offer.name} · giảm {formatVnd(offer.discount_minor)} khi có đủ sản phẩm</p>
+                <ul className="mt-1 flex flex-wrap gap-2">
+                  {offer.products
+                    .filter((item) => item.slug !== slug)
+                    .map((item) => (
+                      <li key={item.product_id}>
+                        <Link className="underline" href={`/products/${encodeURIComponent(item.slug)}`}>
+                          {item.name}{item.min_price_minor !== null ? ` · từ ${formatVnd(item.min_price_minor)}` : ""}
+                        </Link>
+                      </li>
+                    ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <p>{[variant.color, variant.size].filter(Boolean).join(" · ")}</p>
       <p>Mã sản phẩm: {variant.sku}</p>
       <nav aria-label="Chọn phiên bản" className="flex flex-wrap gap-2">

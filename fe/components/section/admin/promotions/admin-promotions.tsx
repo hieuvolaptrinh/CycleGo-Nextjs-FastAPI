@@ -25,8 +25,10 @@ import type {
   AdminPromotionsPage,
   AdminPromotionStatus,
 } from "@/lib/types";
+import { formatVnd } from "@/lib/format";
 import { AdminHeading } from "../layout/admin-heading";
 import { SalePromotionEditor } from "./sale-promotion-editor";
+import { ComboPromotionEditor } from "./combo-promotion-editor";
 
 const dateTimeFormat = new Intl.DateTimeFormat("vi-VN", {
   dateStyle: "short",
@@ -133,23 +135,29 @@ export function AdminPromotions() {
 
   const now = useMemo(() => new Date(loadedAt), [loadedAt]);
 
+  const kindPromotions = useMemo(
+    () => promotions.filter((item) => item.kind === tab),
+    [promotions, tab],
+  );
+  const itemLabel = tab === "combo" ? "combo" : "đợt sale";
+
   const counts = useMemo(() => {
     const map: Record<PromotionStatusFilter, number> = {
-      all: promotions.length,
+      all: kindPromotions.length,
       active: 0,
       upcoming: 0,
       expired: 0,
       inactive: 0,
     };
-    for (const item of promotions) {
+    for (const item of kindPromotions) {
       map[computePromotionStatus(item, now)] += 1;
     }
     return map;
-  }, [promotions, now]);
+  }, [kindPromotions, now]);
 
   const visiblePromotions = useMemo(
-    () => filterPromotions(promotions, statusFilter, query, productNameById, now),
-    [promotions, statusFilter, query, productNameById, now],
+    () => filterPromotions(kindPromotions, statusFilter, query, productNameById, now),
+    [kindPromotions, statusFilter, query, productNameById, now],
   );
 
   async function confirmDelete() {
@@ -158,11 +166,11 @@ export function AdminPromotions() {
     setDeleteError("");
     try {
       await adminApi.delete(`promotions/${deleteTarget.id}`);
-      setNotice(`Đã xóa đợt sale “${deleteTarget.name}”.`);
+      setNotice(`Đã xóa ${itemLabel} “${deleteTarget.name}”.`);
       setDeleteTarget(null);
       setAttempt((value) => value + 1);
     } catch (cause) {
-      setDeleteError(cause instanceof Error ? cause.message : "Không thể xóa đợt sale.");
+      setDeleteError(cause instanceof Error ? cause.message : `Không thể xóa ${itemLabel}.`);
     } finally {
       setDeleting(false);
     }
@@ -174,17 +182,15 @@ export function AdminPromotions() {
         title="Ưu đãi"
         description="Quản lý các đợt giảm giá theo thời gian và xem trước mức giảm áp dụng cho từng sản phẩm."
         action={
-          tab === "sale" ? (
-            <StoreButton
-              disabled={loading || products.length === 0}
-              onClick={() => {
-                setNotice("");
-                setEditor("new");
-              }}
-            >
-              <Plus aria-hidden /> Tạo đợt sale
-            </StoreButton>
-          ) : undefined
+          <StoreButton
+            disabled={loading || products.length === 0}
+            onClick={() => {
+              setNotice("");
+              setEditor("new");
+            }}
+          >
+            <Plus aria-hidden /> {tab === "combo" ? "Tạo combo" : "Tạo đợt sale"}
+          </StoreButton>
         }
       />
 
@@ -223,17 +229,9 @@ export function AdminPromotions() {
         </p>
       )}
 
-      {tab === "combo" ? (
-        <section className="rounded-xl border border-border bg-bg px-6 py-12 text-center">
-          <TicketPercent aria-hidden className="mx-auto size-7 text-fg-muted" />
-          <h2 className="mt-2 font-semibold text-fg">Combo ưu đãi (WEB-21b)</h2>
-          <p className="mx-auto mt-1 max-w-md text-body-sm text-fg-muted">
-            Màn hình cấu hình combo (1 xe kèm phụ kiện) sẽ được nối khi API combo (DH03) hoàn tất trên backend.
-          </p>
-        </section>
-      ) : (
+      {(
         <section
-          aria-label="Danh sách đợt sale"
+          aria-label={tab === "combo" ? "Danh sách combo" : "Danh sách đợt sale"}
           className="min-w-0 overflow-hidden rounded-xl border border-border bg-bg"
         >
           <div className="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center lg:justify-between">
@@ -300,20 +298,22 @@ export function AdminPromotions() {
             <div className="grid justify-items-center gap-2 px-4 py-12 text-center">
               <TicketPercent aria-hidden className="size-7 text-fg-muted" />
               <h2 className="font-semibold text-fg">
-                {promotions.length === 0 ? "Chưa có đợt sale nào" : "Không có đợt sale phù hợp"}
+                {kindPromotions.length === 0 ? `Chưa có ${itemLabel} nào` : `Không có ${itemLabel} phù hợp`}
               </h2>
               <p className="max-w-md text-body-sm text-fg-muted">
-                {promotions.length === 0
-                  ? "Tạo đợt sale đầu tiên để áp dụng giảm giá theo thời gian cho sản phẩm."
+                {kindPromotions.length === 0
+                  ? tab === "combo"
+                    ? "Tạo combo đầu tiên để giảm tiền khi khách mua đủ các sản phẩm trong combo."
+                    : "Tạo đợt sale đầu tiên để áp dụng giảm giá theo thời gian cho sản phẩm."
                   : "Thử đổi trạng thái lọc hoặc từ khóa tìm kiếm."}
               </p>
-              {promotions.length === 0 ? (
+              {kindPromotions.length === 0 ? (
                 <StoreButton
                   variant="secondary"
                   disabled={products.length === 0}
                   onClick={() => setEditor("new")}
                 >
-                  Tạo đợt sale đầu tiên
+                  {tab === "combo" ? "Tạo combo đầu tiên" : "Tạo đợt sale đầu tiên"}
                 </StoreButton>
               ) : (
                 <StoreButton
@@ -364,7 +364,9 @@ export function AdminPromotions() {
                         </th>
                         <td className="px-4 py-2.5 text-right tabular-nums">
                           <span className="inline-flex h-6 items-center rounded-sm bg-accent-600 px-2 text-caption text-neutral-0">
-                            -{formatDiscountPercent(promotion.discount_value)}
+                            {promotion.discount_type === "fixed"
+                              ? `-${formatVnd(promotion.discount_value)}`
+                              : `-${formatDiscountPercent(promotion.discount_value)}`}
                           </span>
                         </td>
                         <td className="hidden px-4 py-2.5 text-caption tabular-nums text-fg-muted md:table-cell">
@@ -383,8 +385,8 @@ export function AdminPromotions() {
                             <StoreButton
                               variant="ghost"
                               className="size-11 px-0"
-                              aria-label={`Sửa đợt sale ${promotion.name}`}
-                              title="Sửa đợt sale"
+                              aria-label={`Sửa ${itemLabel} ${promotion.name}`}
+                              title={`Sửa ${itemLabel}`}
                               onClick={() => {
                                 setNotice("");
                                 setEditor(promotion);
@@ -395,8 +397,8 @@ export function AdminPromotions() {
                             <StoreButton
                               variant="ghost"
                               className="size-11 px-0 text-danger-600"
-                              aria-label={`Xóa đợt sale ${promotion.name}`}
-                              title="Xóa đợt sale"
+                              aria-label={`Xóa ${itemLabel} ${promotion.name}`}
+                              title={`Xóa ${itemLabel}`}
                               onClick={() => {
                                 setDeleteError("");
                                 setDeleteTarget(promotion);
@@ -417,20 +419,33 @@ export function AdminPromotions() {
       )}
 
       {editor && (
-        <SalePromotionEditor
-          promotion={editor === "new" ? null : editor}
-          products={products}
-          onClose={() => setEditor(null)}
-          onSaved={(saved, created) => {
-            setNotice(
-              created
-                ? `Đã tạo đợt sale “${saved.name}”.`
-                : `Đã cập nhật đợt sale “${saved.name}”.`,
-            );
-            setEditor(null);
-            setAttempt((value) => value + 1);
-          }}
-        />
+        tab === "combo" ? (
+          <ComboPromotionEditor
+            promotion={editor === "new" ? null : editor}
+            products={products}
+            onClose={() => setEditor(null)}
+            onSaved={(saved, created) => {
+              setNotice(created ? `Đã tạo combo “${saved.name}”.` : `Đã cập nhật combo “${saved.name}”.`);
+              setEditor(null);
+              setAttempt((value) => value + 1);
+            }}
+          />
+        ) : (
+          <SalePromotionEditor
+            promotion={editor === "new" ? null : editor}
+            products={products}
+            onClose={() => setEditor(null)}
+            onSaved={(saved, created) => {
+              setNotice(
+                created
+                  ? `Đã tạo đợt sale “${saved.name}”.`
+                  : `Đã cập nhật đợt sale “${saved.name}”.`,
+              );
+              setEditor(null);
+              setAttempt((value) => value + 1);
+            }}
+          />
+        )
       )}
 
       <Dialog

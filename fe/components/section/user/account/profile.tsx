@@ -10,6 +10,7 @@ import { clearSession, useShop, loadPendingProfileEmailChange, resendProfileEmai
 import type { EmailCodeDelivery } from "@/lib/api/auth";
 import { EmailChangeVerification } from "./email-change-verification";
 import { Field, primaryAction } from "../auth/form-ui";
+import { VipStatus } from "./vip-status";
 
 const requiredMessages = {
   name: "Vui lòng nhập họ và tên.",
@@ -236,6 +237,7 @@ export function ProfilePanel() {
   if (!state.profile) return null;
   return (
     <div className="space-y-6" key={state.userId}>
+      <VipStatus />
       <ProfileForm profile={state.profile} saveProfile={updateProfile} />
       <PasswordSection provider={state.profile.authProvider} />
     </div>

@@ -230,3 +230,11 @@
     @apply font-heading;
   }
 }
+
+/* Admin: native page scrollbar hidden; AdminScrollbar draws a custom thumb instead. */
+html.admin-autohide-scroll {
+  scrollbar-width: none;
+}
+html.admin-autohide-scroll::-webkit-scrollbar {
+  display: none;
+}

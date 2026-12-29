@@ -8,6 +8,7 @@ from app.model.product import Product
 from app.model.product_variant import ProductVariant
 from app.model.promotion import Promotion
 from app.model.promotion_product import PromotionProduct
+from app.model.vip_tier import VipTier
 from tests.integration_tests.test_checkout_promotions import add_helmet, quote
 from tests.integration_tests.test_checkout_shipping import shipping  # noqa: F401
 from tests.integration_tests.test_promotion_sale import (  # noqa: F401
@@ -171,3 +172,19 @@ def test_admin_created_combo_applies_at_quote_and_drops_when_item_removed(client
     current = quote(client, shipping)
     assert current["discount_minor"] == 0
     assert current["discounts"] == []
+
+
+def test_admin_list_hides_vip_promotions_without_error(client, db, admin):
+    now = datetime.now(timezone.utc)
+    with app_db.session() as session:
+        tier = VipTier(code="VIPHIDE", min_completed_spend_minor=1)
+        session.add(tier)
+        session.flush()
+        session.add(Promotion(
+            name="VIP hidden", kind="vip", discount_type="percent", discount_value=500,
+            starts_at=now - timedelta(days=1), ends_at=now + timedelta(days=1), vip_tier_id=tier.id,
+        ))
+        session.commit()
+    response = client.get(f"{API}/admin/promotions", headers=admin)
+    assert response.status_code == 200, response.text
+    assert "VIP hidden" not in {item["name"] for item in response.json()["data"]["items"]}

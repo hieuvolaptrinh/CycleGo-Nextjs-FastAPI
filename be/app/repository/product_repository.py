@@ -24,11 +24,43 @@ from app.schema.product_schema import (
     ProductPage,
 )
 from app.schema.product_variant_schema import VariantInfo
+from app.model.promotion import Promotion
+from app.model.promotion_product import PromotionProduct
+from app.services.promotion_service import pick_best_sale
+from datetime import datetime, timezone
 
 
 class ProductRepository:
     def __init__(self, session_factory: Callable[[], AbstractContextManager[Session]]):
         self.session_factory = session_factory
+
+    @staticmethod
+    def _sale_quotes(
+        session: Session, variants: list[ProductVariant]
+    ) -> dict[int, tuple[int, str | None]]:
+        """Best active sale per variant as {variant_id: (discount_minor, promotion_name)}."""
+        now = datetime.now(timezone.utc)
+        product_ids = {variant.product_id for variant in variants}
+        promotions_by_product: dict[int, list[Promotion]] = defaultdict(list)
+        if product_ids:
+            rows = session.execute(
+                select(Promotion, PromotionProduct.product_id)
+                .join(PromotionProduct, PromotionProduct.promotion_id == Promotion.id)
+                .where(
+                    PromotionProduct.product_id.in_(product_ids),
+                    Promotion.kind == "sale",
+                    Promotion.is_active.is_(True),
+                    Promotion.starts_at <= now,
+                    Promotion.ends_at >= now,
+                )
+            ).all()
+            for promotion, product_id in rows:
+                promotions_by_product[product_id].append(promotion)
+        quotes: dict[int, tuple[int, str | None]] = {}
+        for variant in variants:
+            best = pick_best_sale(variant.unit_price_minor, promotions_by_product[variant.product_id])
+            quotes[variant.id] = (best[1], best[0].name) if best else (0, None)
+        return quotes
 
     def list_products(self, filters: CatalogFilters) -> ProductPage:
         available = func.coalesce(Inventory.on_hand - Inventory.reserved, 0)
@@ -126,12 +158,25 @@ class ProductRepository:
         )
         with self.session_factory() as session:
             rows = session.execute(statement).all()
+            page_product_ids = [row[1].id for row in rows if row[1] is not None]
+            page_variants = list(session.scalars(
+                select(ProductVariant).where(
+                    ProductVariant.product_id.in_(page_product_ids),
+                    ProductVariant.is_active.is_(True),
+                )
+            )) if page_product_ids else []
+            quotes = self._sale_quotes(session, page_variants)
+            finals: dict[int, int] = {}
+            for variant in page_variants:
+                final = variant.unit_price_minor - quotes[variant.id][0]
+                finals[variant.product_id] = min(final, finals.get(variant.product_id, final))
             return ProductPage(
                 items=[
                     ProductCard(
                         **self._product_info(product, category, brand).model_dump(),
                         image_url=image_url,
                         min_price_minor=min_price,
+                        min_final_price_minor=finals.get(product.id, min_price),
                         max_price_minor=max_price,
                         in_stock=in_stock,
                         matching_in_stock=matching_in_stock,
@@ -174,6 +219,7 @@ class ProductRepository:
             if all(variant.id != selected_variant_id for variant, _ in variants):
                 raise NotFoundError("Variant not found for this product")
 
+            quotes = self._sale_quotes(session, [variant for variant, _ in variants])
             images: dict[int | None, list[str]] = defaultdict(list)
             for image in session.scalars(
                 select(ProductImage)
@@ -193,6 +239,9 @@ class ProductRepository:
                         size=variant.size,
                         color=variant.color,
                         unit_price_minor=variant.unit_price_minor,
+                        final_price_minor=variant.unit_price_minor - quotes[variant.id][0],
+                        discount_minor=quotes[variant.id][0],
+                        promotion_name=quotes[variant.id][1],
                         available_quantity=quantity,
                         image_urls=images.get(variant.id) or images[None],
                     )

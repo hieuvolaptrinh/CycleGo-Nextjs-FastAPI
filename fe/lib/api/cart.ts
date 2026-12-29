@@ -51,3 +51,24 @@ export async function removeCartItem(accessToken: string, itemId: number) {
     accessToken,
   )
 }
+
+export type PromotionKind = "sale" | "combo" | "vip"
+
+export type NotAppliedReason =
+  | "vip_tier_not_reached"
+  | "combo_products_missing"
+  | "no_eligible_items"
+  | "lower_than_selected"
+
+export type CartQuote = {
+  subtotal_minor: number
+  discount_minor: number
+  total_minor: number
+  discounts: { promotion_id: number; promotion_name: string; promotion_kind: PromotionKind; amount_minor: number }[]
+  not_applied: { promotion_id: number; promotion_name: string; promotion_kind: PromotionKind; reason: NotAppliedReason }[]
+}
+
+/** Read-only price preview of the signed-in customer's cart (no address needed). */
+export function getCartQuote(accessToken: string, signal?: AbortSignal) {
+  return apiRequest<CartQuote>("/cart/quote", { method: "POST", signal }, accessToken)
+}

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, ShoppingBag } from "lucide-react";
 import { getAccessToken, isCurrentSession } from "@/lib/auth-session";
 import { ApiRequestError } from "@/lib/api/client";
+import { notAppliedReasonLabel } from "@/lib/promotion-reasons";
 import { createCheckoutOrder, getCheckoutQuote, getOrder, type DeliveryMethod, type CheckoutQuote } from "@/lib/api/orders";
 import { persistAddress } from "@/lib/api/profile";
 import { readStockConflicts, type StockConflict } from "@/lib/checkout-stock";
@@ -299,6 +300,11 @@ function CheckoutForm() {
               <span>{discount.promotion_name}</span><span>−{formatPrice(discount.amount_minor)}</span>
             </p>)}
             {!quote.discounts.length && <p className="text-caption text-fg-muted">Chưa có ưu đãi phù hợp với giỏ hàng hiện tại.</p>}
+            {quote.not_applied.length > 0 && (
+              <ul className="space-y-1 rounded-lg bg-navy-50 px-3 py-2">
+                {quote.not_applied.map((item) => <li key={item.promotion_id} className="text-caption leading-5 text-navy-700"><span className="font-medium">{item.promotion_name}:</span> {notAppliedReasonLabel(item.reason)}</li>)}
+              </ul>
+            )}
             <p className="flex justify-between gap-3"><span>Phí giao hàng</span><span>{formatPrice(quote.shipping_fee_minor)}</span></p>
             <p className="flex justify-between gap-3 font-semibold"><span>Tổng phải trả</span><span className="text-price tabular-nums text-brand-700">{formatPrice(quote.total_minor)}</span></p>
           </> : address && <p role="status">{quoteError || "Đang tính tổng tiền…"}</p>}

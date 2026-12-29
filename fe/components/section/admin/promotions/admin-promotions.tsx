@@ -16,16 +16,20 @@ import {
   filterPromotions,
   formatDiscountPercent,
   promotionStatusLabel,
+  splitComboProducts,
   type PromotionStatusFilter,
 } from "@/lib/admin-promotion";
+import { formatVnd } from "@/lib/format";
 import type {
   AdminProduct,
   AdminProductsPage,
   AdminPromotion,
+  AdminPromotionKind,
   AdminPromotionsPage,
   AdminPromotionStatus,
 } from "@/lib/types";
 import { AdminHeading } from "../layout/admin-heading";
+import { ComboPromotionEditor } from "./combo-promotion-editor";
 import { SalePromotionEditor } from "./sale-promotion-editor";
 
 const dateTimeFormat = new Intl.DateTimeFormat("vi-VN", {
@@ -53,15 +57,19 @@ const FILTER_OPTIONS: Array<{ value: PromotionStatusFilter; label: string }> = [
   { value: "inactive", label: "Tạm tắt" },
 ];
 
-async function fetchAllPromotions(signal: AbortSignal): Promise<AdminPromotion[]> {
-  const first = await adminApi.get<AdminPromotionsPage>("promotions?page=1&page_size=100", {
-    signal,
-  });
+async function fetchPromotionsByKind(
+  kind: AdminPromotionKind,
+  signal: AbortSignal,
+): Promise<AdminPromotion[]> {
+  const first = await adminApi.get<AdminPromotionsPage>(
+    `promotions?page=1&page_size=100&kind=${kind}`,
+    { signal },
+  );
   const items = [...first.items];
   const pages = Math.ceil(first.total / first.page_size);
   for (let page = 2; page <= pages; page++) {
     const next = await adminApi.get<AdminPromotionsPage>(
-      `promotions?page=${page}&page_size=100`,
+      `promotions?page=${page}&page_size=100&kind=${kind}`,
       { signal },
     );
     items.push(...next.items);
@@ -82,9 +90,16 @@ async function fetchAllProducts(signal: AbortSignal): Promise<AdminProduct[]> {
   return items;
 }
 
+function summarizeNames(names: string[], emptyFallback: string): string {
+  if (names.length === 0) return emptyFallback;
+  if (names.length <= 2) return names.join(", ");
+  return `${names.slice(0, 2).join(", ")} +${names.length - 2}`;
+}
+
 export function AdminPromotions() {
-  const [tab, setTab] = useState<"sale" | "combo">("sale");
-  const [promotions, setPromotions] = useState<AdminPromotion[]>([]);
+  const [tab, setTab] = useState<AdminPromotionKind>("sale");
+  const [sales, setSales] = useState<AdminPromotion[]>([]);
+  const [combos, setCombos] = useState<AdminPromotion[]>([]);
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -95,7 +110,8 @@ export function AdminPromotions() {
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
 
-  const [editor, setEditor] = useState<AdminPromotion | "new" | null>(null);
+  const [saleEditor, setSaleEditor] = useState<AdminPromotion | "new" | null>(null);
+  const [comboEditor, setComboEditor] = useState<AdminPromotion | "new" | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminPromotion | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -106,12 +122,14 @@ export function AdminPromotions() {
       setLoading(true);
       setError("");
       try {
-        const [promoItems, productItems] = await Promise.all([
-          fetchAllPromotions(controller.signal),
+        const [saleItems, comboItems, productItems] = await Promise.all([
+          fetchPromotionsByKind("sale", controller.signal),
+          fetchPromotionsByKind("combo", controller.signal),
           fetchAllProducts(controller.signal),
         ]);
         if (controller.signal.aborted) return;
-        setPromotions(promoItems);
+        setSales(saleItems);
+        setCombos(comboItems);
         setProducts(productItems);
         setLoadedAt(Date.now());
       } catch (cause) {
@@ -126,65 +144,101 @@ export function AdminPromotions() {
     return () => controller.abort();
   }, [attempt]);
 
+  const productById = useMemo(
+    () => new Map(products.map((product) => [product.id, product])),
+    [products],
+  );
+
   const productNameById = useMemo(
     () => new Map(products.map((product) => [product.id, product.name])),
     [products],
   );
 
+  const hasBicycle = useMemo(
+    () => products.some((product) => product.product_type === "bicycle"),
+    [products],
+  );
+  const hasAccessory = useMemo(
+    () => products.some((product) => product.product_type === "accessory"),
+    [products],
+  );
+  const canCreateCombo = hasBicycle && hasAccessory;
+
+  const activeItems = tab === "sale" ? sales : combos;
   const now = useMemo(() => new Date(loadedAt), [loadedAt]);
 
   const counts = useMemo(() => {
     const map: Record<PromotionStatusFilter, number> = {
-      all: promotions.length,
+      all: activeItems.length,
       active: 0,
       upcoming: 0,
       expired: 0,
       inactive: 0,
     };
-    for (const item of promotions) {
+    for (const item of activeItems) {
       map[computePromotionStatus(item, now)] += 1;
     }
     return map;
-  }, [promotions, now]);
+  }, [activeItems, now]);
 
   const visiblePromotions = useMemo(
-    () => filterPromotions(promotions, statusFilter, query, productNameById, now),
-    [promotions, statusFilter, query, productNameById, now],
+    () => filterPromotions(activeItems, statusFilter, query, productNameById, now),
+    [activeItems, statusFilter, query, productNameById, now],
   );
+
+  function switchTab(nextTab: AdminPromotionKind) {
+    if (nextTab === tab) return;
+    setTab(nextTab);
+    setStatusFilter("all");
+    setQuery("");
+  }
 
   async function confirmDelete() {
     if (!deleteTarget || deleting) return;
     setDeleting(true);
     setDeleteError("");
+    const kindLabel = deleteTarget.kind === "combo" ? "combo" : "đợt sale";
     try {
       await adminApi.delete(`promotions/${deleteTarget.id}`);
-      setNotice(`Đã xóa đợt sale “${deleteTarget.name}”.`);
+      setNotice(`Đã xóa ${kindLabel} “${deleteTarget.name}”.`);
       setDeleteTarget(null);
       setAttempt((value) => value + 1);
     } catch (cause) {
-      setDeleteError(cause instanceof Error ? cause.message : "Không thể xóa đợt sale.");
+      setDeleteError(cause instanceof Error ? cause.message : `Không thể xóa ${kindLabel}.`);
     } finally {
       setDeleting(false);
     }
   }
 
+  const deleteKindLabel = deleteTarget?.kind === "combo" ? "combo" : "đợt sale";
+
   return (
     <>
       <AdminHeading
         title="Ưu đãi"
-        description="Quản lý các đợt giảm giá theo thời gian và xem trước mức giảm áp dụng cho từng sản phẩm."
+        description="Quản lý đợt sale theo thời gian và combo xe đạp kèm phụ kiện, xem trước mức giảm trước khi phát hành."
         action={
           tab === "sale" ? (
             <StoreButton
               disabled={loading || products.length === 0}
               onClick={() => {
                 setNotice("");
-                setEditor("new");
+                setSaleEditor("new");
               }}
             >
               <Plus aria-hidden /> Tạo đợt sale
             </StoreButton>
-          ) : undefined
+          ) : (
+            <StoreButton
+              disabled={loading || !canCreateCombo}
+              onClick={() => {
+                setNotice("");
+                setComboEditor("new");
+              }}
+            >
+              <Plus aria-hidden /> Tạo combo
+            </StoreButton>
+          )
         }
       />
 
@@ -193,27 +247,33 @@ export function AdminPromotions() {
           type="button"
           role="tab"
           aria-selected={tab === "sale"}
-          onClick={() => setTab("sale")}
-          className={`min-h-11 border-b-2 px-4 text-body-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
+          onClick={() => switchTab("sale")}
+          className={`inline-flex min-h-11 items-center gap-2 border-b-2 px-4 text-body-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
             tab === "sale"
               ? "border-brand-600 text-fg"
               : "border-transparent text-fg-muted hover:text-fg"
           }`}
         >
-          Sale theo đợt
+          <span>Sale theo đợt</span>
+          <span className="rounded-sm bg-navy-50 px-1.5 py-0.5 text-caption tabular-nums text-navy-700">
+            {sales.length}
+          </span>
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={tab === "combo"}
-          onClick={() => setTab("combo")}
-          className={`min-h-11 border-b-2 px-4 text-body-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
+          onClick={() => switchTab("combo")}
+          className={`inline-flex min-h-11 items-center gap-2 border-b-2 px-4 text-body-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
             tab === "combo"
               ? "border-brand-600 text-fg"
               : "border-transparent text-fg-muted hover:text-fg"
           }`}
         >
-          Combo ưu đãi
+          <span>Combo ưu đãi</span>
+          <span className="rounded-sm bg-navy-50 px-1.5 py-0.5 text-caption tabular-nums text-navy-700">
+            {combos.length}
+          </span>
         </button>
       </div>
 
@@ -223,211 +283,336 @@ export function AdminPromotions() {
         </p>
       )}
 
-      {tab === "combo" ? (
-        <section className="rounded-xl border border-border bg-bg px-6 py-12 text-center">
-          <TicketPercent aria-hidden className="mx-auto size-7 text-fg-muted" />
-          <h2 className="mt-2 font-semibold text-fg">Combo ưu đãi (WEB-21b)</h2>
-          <p className="mx-auto mt-1 max-w-md text-body-sm text-fg-muted">
-            Màn hình cấu hình combo (1 xe kèm phụ kiện) sẽ được nối khi API combo (DH03) hoàn tất trên backend.
-          </p>
-        </section>
-      ) : (
-        <section
-          aria-label="Danh sách đợt sale"
-          className="min-w-0 overflow-hidden rounded-xl border border-border bg-bg"
-        >
-          <div className="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc theo trạng thái">
-              {FILTER_OPTIONS.map((option) => {
-                const selected = statusFilter === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setStatusFilter(option.value)}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
-                      selected
-                        ? "bg-brand-600 text-neutral-0"
-                        : "bg-navy-50 text-navy-700 hover:bg-navy-100"
-                    }`}
-                  >
-                    <span>{option.label}</span>
-                    <span className="tabular-nums opacity-80">{counts[option.value]}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <label className="relative min-w-0 sm:w-64">
-              <span className="sr-only">Tìm đợt sale hoặc sản phẩm</span>
-              <Search
-                aria-hidden
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted"
-              />
-              <input
-                type="search"
-                maxLength={100}
-                placeholder="Tìm tên đợt hoặc sản phẩm…"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                className="h-11 w-full rounded-sm border border-border bg-bg pl-9 pr-3 text-body-sm text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
-              />
-            </label>
+      <section
+        aria-label={tab === "sale" ? "Danh sách đợt sale" : "Danh sách combo ưu đãi"}
+        className="min-w-0 overflow-hidden rounded-xl border border-border bg-bg"
+      >
+        <div className="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc theo trạng thái">
+            {FILTER_OPTIONS.map((option) => {
+              const selected = statusFilter === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setStatusFilter(option.value)}
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${
+                    selected
+                      ? "bg-brand-600 text-neutral-0"
+                      : "bg-navy-50 text-navy-700 hover:bg-navy-100"
+                  }`}
+                >
+                  <span>{option.label}</span>
+                  <span className="tabular-nums opacity-80">{counts[option.value]}</span>
+                </button>
+              );
+            })}
           </div>
 
-          {error && (
-            <div
-              role="alert"
-              className="flex items-center justify-between gap-2 bg-danger-50 px-4 py-3 text-body-sm text-danger-600"
-            >
-              <span>{error}</span>
-              <StoreButton
-                variant="ghost"
-                size="sm"
-                onClick={() => setAttempt((value) => value + 1)}
-              >
-                Thử lại
-              </StoreButton>
-            </div>
-          )}
+          <label className="relative min-w-0 sm:w-64">
+            <span className="sr-only">
+              {tab === "sale" ? "Tìm đợt sale hoặc sản phẩm" : "Tìm combo, xe hoặc phụ kiện"}
+            </span>
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted"
+            />
+            <input
+              type="search"
+              maxLength={100}
+              placeholder={
+                tab === "sale" ? "Tìm tên đợt hoặc sản phẩm…" : "Tìm tên combo, xe hoặc phụ kiện…"
+              }
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="h-11 w-full rounded-sm border border-border bg-bg pl-9 pr-3 text-body-sm text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+            />
+          </label>
+        </div>
 
-          {loading ? (
-            <p role="status" className="px-4 py-6 text-body-sm text-fg-muted">
-              Đang tải danh sách đợt sale…
-            </p>
-          ) : visiblePromotions.length === 0 ? (
-            <div className="grid justify-items-center gap-2 px-4 py-12 text-center">
-              <TicketPercent aria-hidden className="size-7 text-fg-muted" />
-              <h2 className="font-semibold text-fg">
-                {promotions.length === 0 ? "Chưa có đợt sale nào" : "Không có đợt sale phù hợp"}
-              </h2>
-              <p className="max-w-md text-body-sm text-fg-muted">
-                {promotions.length === 0
+        {error && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 bg-danger-50 px-4 py-3 text-body-sm text-danger-600"
+          >
+            <span>{error}</span>
+            <StoreButton
+              variant="ghost"
+              size="sm"
+              onClick={() => setAttempt((value) => value + 1)}
+            >
+              Thử lại
+            </StoreButton>
+          </div>
+        )}
+
+        {loading ? (
+          <p role="status" className="px-4 py-6 text-body-sm text-fg-muted">
+            {tab === "sale" ? "Đang tải danh sách đợt sale…" : "Đang tải danh sách combo ưu đãi…"}
+          </p>
+        ) : visiblePromotions.length === 0 ? (
+          <div className="grid justify-items-center gap-2 px-4 py-12 text-center">
+            <TicketPercent aria-hidden className="size-7 text-fg-muted" />
+            <h2 className="font-semibold text-fg">
+              {activeItems.length === 0
+                ? tab === "sale"
+                  ? "Chưa có đợt sale nào"
+                  : "Chưa có combo ưu đãi nào"
+                : tab === "sale"
+                  ? "Không có đợt sale phù hợp"
+                  : "Không có combo phù hợp"}
+            </h2>
+            <p className="max-w-md text-body-sm text-fg-muted">
+              {activeItems.length === 0
+                ? tab === "sale"
                   ? "Tạo đợt sale đầu tiên để áp dụng giảm giá theo thời gian cho sản phẩm."
-                  : "Thử đổi trạng thái lọc hoặc từ khóa tìm kiếm."}
-              </p>
-              {promotions.length === 0 ? (
+                  : canCreateCombo
+                    ? "Tạo combo gồm 1 xe đạp chính và từ 1 phụ kiện kèm theo với mức giảm cố định."
+                    : "Cần ít nhất 1 xe đạp và 1 phụ kiện trong danh mục sản phẩm để tạo combo."
+                : "Thử đổi trạng thái lọc hoặc từ khóa tìm kiếm."}
+            </p>
+            {activeItems.length === 0 ? (
+              tab === "sale" ? (
                 <StoreButton
                   variant="secondary"
                   disabled={products.length === 0}
-                  onClick={() => setEditor("new")}
+                  onClick={() => setSaleEditor("new")}
                 >
                   Tạo đợt sale đầu tiên
                 </StoreButton>
               ) : (
                 <StoreButton
                   variant="secondary"
-                  onClick={() => {
-                    setStatusFilter("all");
-                    setQuery("");
-                  }}
+                  disabled={!canCreateCombo}
+                  onClick={() => setComboEditor("new")}
                 >
-                  Xóa bộ lọc
+                  Tạo combo đầu tiên
                 </StoreButton>
-              )}
-            </div>
-          ) : (
-            <div className="max-h-[65dvh] overflow-auto">
-              <table className="w-full text-left text-body-sm">
-                <thead className="sticky top-0 z-10 border-b border-border bg-bg-subtle text-caption text-fg-muted">
-                  <tr>
-                    <th scope="col" className="px-4 py-2.5">Đợt sale & sản phẩm áp dụng</th>
-                    <th scope="col" className="px-4 py-2.5 text-right">Mức giảm</th>
-                    <th scope="col" className="hidden px-4 py-2.5 md:table-cell">Hiệu lực</th>
-                    <th scope="col" className="px-4 py-2.5">Trạng thái</th>
-                    <th scope="col" className="px-3 py-2.5 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {visiblePromotions.map((promotion) => {
-                    const status = computePromotionStatus(promotion, now);
-                    const productNames = promotion.product_ids.map(
-                      (id) => productNameById.get(id) ?? `SP #${id}`,
-                    );
-                    const summaryNames =
-                      productNames.length <= 2
-                        ? productNames.join(", ")
-                        : `${productNames.slice(0, 2).join(", ")} +${productNames.length - 2}`;
+              )
+            ) : (
+              <StoreButton
+                variant="secondary"
+                onClick={() => {
+                  setStatusFilter("all");
+                  setQuery("");
+                }}
+              >
+                Xóa bộ lọc
+              </StoreButton>
+            )}
+          </div>
+        ) : tab === "sale" ? (
+          <div className="max-h-[65dvh] overflow-auto">
+            <table className="w-full text-left text-body-sm">
+              <thead className="sticky top-0 z-10 border-b border-border bg-bg-subtle text-caption text-fg-muted">
+                <tr>
+                  <th scope="col" className="px-4 py-2.5">Đợt sale &amp; sản phẩm áp dụng</th>
+                  <th scope="col" className="px-4 py-2.5 text-right">Mức giảm</th>
+                  <th scope="col" className="hidden px-4 py-2.5 md:table-cell">Hiệu lực</th>
+                  <th scope="col" className="px-4 py-2.5">Trạng thái</th>
+                  <th scope="col" className="px-3 py-2.5 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {visiblePromotions.map((promotion) => {
+                  const status = computePromotionStatus(promotion, now);
+                  const productNames = promotion.product_ids.map(
+                    (id) => productNameById.get(id) ?? `SP #${id}`,
+                  );
+                  const summaryNames = summarizeNames(productNames, "Chưa chọn sản phẩm");
 
-                    return (
-                      <tr key={promotion.id} className="min-h-11 hover:bg-bg-subtle">
-                        <th scope="row" className="px-4 py-2.5 text-left font-medium text-fg">
-                          <div>{promotion.name}</div>
-                          <div className="text-caption font-normal text-fg-muted">
-                            {summaryNames}
-                          </div>
-                          <div className="mt-0.5 text-caption font-normal tabular-nums text-fg-muted md:hidden">
-                            {formatWindowDate(promotion.starts_at)} →{" "}
-                            {formatWindowDate(promotion.ends_at)}
-                          </div>
-                        </th>
-                        <td className="px-4 py-2.5 text-right tabular-nums">
-                          <span className="inline-flex h-6 items-center rounded-sm bg-accent-600 px-2 text-caption text-neutral-0">
-                            -{formatDiscountPercent(promotion.discount_value)}
-                          </span>
-                        </td>
-                        <td className="hidden px-4 py-2.5 text-caption tabular-nums text-fg-muted md:table-cell">
-                          <div>{formatWindowDate(promotion.starts_at)}</div>
-                          <div>→ {formatWindowDate(promotion.ends_at)}</div>
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <span
-                            className={`inline-flex h-6 items-center rounded-sm px-2 text-caption whitespace-nowrap ${statusClasses[status]}`}
+                  return (
+                    <tr key={promotion.id} className="min-h-11 hover:bg-bg-subtle">
+                      <th scope="row" className="px-4 py-2.5 text-left font-medium text-fg">
+                        <div>{promotion.name}</div>
+                        <div className="text-caption font-normal text-fg-muted">
+                          {summaryNames}
+                        </div>
+                        <div className="mt-0.5 text-caption font-normal tabular-nums text-fg-muted md:hidden">
+                          {formatWindowDate(promotion.starts_at)} →{" "}
+                          {formatWindowDate(promotion.ends_at)}
+                        </div>
+                      </th>
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        <span className="inline-flex h-6 items-center rounded-sm bg-accent-600 px-2 text-caption text-neutral-0">
+                          -{formatDiscountPercent(promotion.discount_value)}
+                        </span>
+                      </td>
+                      <td className="hidden px-4 py-2.5 text-caption tabular-nums text-fg-muted md:table-cell">
+                        <div>{formatWindowDate(promotion.starts_at)}</div>
+                        <div>→ {formatWindowDate(promotion.ends_at)}</div>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span
+                          className={`inline-flex h-6 items-center rounded-sm px-2 text-caption whitespace-nowrap ${statusClasses[status]}`}
+                        >
+                          {promotionStatusLabel(status)}
+                        </span>
+                      </td>
+                      <td className="px-2 py-1">
+                        <div className="flex justify-end">
+                          <StoreButton
+                            variant="ghost"
+                            className="size-11 px-0"
+                            aria-label={`Sửa đợt sale ${promotion.name}`}
+                            title="Sửa đợt sale"
+                            onClick={() => {
+                              setNotice("");
+                              setSaleEditor(promotion);
+                            }}
                           >
-                            {promotionStatusLabel(status)}
-                          </span>
-                        </td>
-                        <td className="px-2 py-1">
-                          <div className="flex justify-end">
-                            <StoreButton
-                              variant="ghost"
-                              className="size-11 px-0"
-                              aria-label={`Sửa đợt sale ${promotion.name}`}
-                              title="Sửa đợt sale"
-                              onClick={() => {
-                                setNotice("");
-                                setEditor(promotion);
-                              }}
-                            >
-                              <Pencil aria-hidden className="size-4" />
-                            </StoreButton>
-                            <StoreButton
-                              variant="ghost"
-                              className="size-11 px-0 text-danger-600"
-                              aria-label={`Xóa đợt sale ${promotion.name}`}
-                              title="Xóa đợt sale"
-                              onClick={() => {
-                                setDeleteError("");
-                                setDeleteTarget(promotion);
-                              }}
-                            >
-                              <Trash2 aria-hidden className="size-4" />
-                            </StoreButton>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
+                            <Pencil aria-hidden className="size-4" />
+                          </StoreButton>
+                          <StoreButton
+                            variant="ghost"
+                            className="size-11 px-0 text-danger-600"
+                            aria-label={`Xóa đợt sale ${promotion.name}`}
+                            title="Xóa đợt sale"
+                            onClick={() => {
+                              setDeleteError("");
+                              setDeleteTarget(promotion);
+                            }}
+                          >
+                            <Trash2 aria-hidden className="size-4" />
+                          </StoreButton>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="max-h-[65dvh] overflow-auto">
+            <table className="w-full text-left text-body-sm">
+              <thead className="sticky top-0 z-10 border-b border-border bg-bg-subtle text-caption text-fg-muted">
+                <tr>
+                  <th scope="col" className="px-4 py-2.5">Tên combo</th>
+                  <th scope="col" className="px-4 py-2.5">Xe chính</th>
+                  <th scope="col" className="hidden px-4 py-2.5 sm:table-cell">Phụ kiện kèm theo</th>
+                  <th scope="col" className="px-4 py-2.5 text-right">Mức giảm</th>
+                  <th scope="col" className="hidden px-4 py-2.5 md:table-cell">Hiệu lực</th>
+                  <th scope="col" className="px-4 py-2.5">Trạng thái</th>
+                  <th scope="col" className="px-3 py-2.5 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {visiblePromotions.map((promotion) => {
+                  const status = computePromotionStatus(promotion, now);
+                  const { bicycles, accessories, unknownIds } = splitComboProducts(
+                    promotion.product_ids,
+                    productById,
+                  );
+                  const bikeLabel = summarizeNames(
+                    bicycles.map((item) => item.name),
+                    "Chưa gán xe chính",
+                  );
+                  const accessoryLabels = [
+                    ...accessories.map((item) => item.name),
+                    ...unknownIds.map((id) => `SP #${id}`),
+                  ];
+                  const accessorySummary = summarizeNames(accessoryLabels, "Chưa gán phụ kiện");
 
-      {editor && (
+                  return (
+                    <tr key={promotion.id} className="min-h-11 hover:bg-bg-subtle">
+                      <th scope="row" className="px-4 py-2.5 text-left font-medium text-fg">
+                        <div>{promotion.name}</div>
+                        <div className="mt-0.5 text-caption font-normal text-fg-muted sm:hidden">
+                          Phụ kiện: {accessorySummary}
+                        </div>
+                        <div className="mt-0.5 text-caption font-normal tabular-nums text-fg-muted md:hidden">
+                          {formatWindowDate(promotion.starts_at)} →{" "}
+                          {formatWindowDate(promotion.ends_at)}
+                        </div>
+                      </th>
+                      <td className="px-4 py-2.5 text-fg">{bikeLabel}</td>
+                      <td className="hidden px-4 py-2.5 text-fg-muted sm:table-cell">
+                        {accessorySummary}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        <span className="inline-flex h-6 items-center rounded-sm bg-accent-600 px-2 text-caption whitespace-nowrap text-neutral-0">
+                          -{formatVnd(promotion.discount_value)}
+                        </span>
+                      </td>
+                      <td className="hidden px-4 py-2.5 text-caption tabular-nums text-fg-muted md:table-cell">
+                        <div>{formatWindowDate(promotion.starts_at)}</div>
+                        <div>→ {formatWindowDate(promotion.ends_at)}</div>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span
+                          className={`inline-flex h-6 items-center rounded-sm px-2 text-caption whitespace-nowrap ${statusClasses[status]}`}
+                        >
+                          {promotionStatusLabel(status)}
+                        </span>
+                      </td>
+                      <td className="px-2 py-1">
+                        <div className="flex justify-end">
+                          <StoreButton
+                            variant="ghost"
+                            className="size-11 px-0"
+                            aria-label={`Sửa combo ${promotion.name}`}
+                            title="Sửa combo"
+                            onClick={() => {
+                              setNotice("");
+                              setComboEditor(promotion);
+                            }}
+                          >
+                            <Pencil aria-hidden className="size-4" />
+                          </StoreButton>
+                          <StoreButton
+                            variant="ghost"
+                            className="size-11 px-0 text-danger-600"
+                            aria-label={`Xóa combo ${promotion.name}`}
+                            title="Xóa combo"
+                            onClick={() => {
+                              setDeleteError("");
+                              setDeleteTarget(promotion);
+                            }}
+                          >
+                            <Trash2 aria-hidden className="size-4" />
+                          </StoreButton>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {saleEditor && (
         <SalePromotionEditor
-          promotion={editor === "new" ? null : editor}
+          promotion={saleEditor === "new" ? null : saleEditor}
           products={products}
-          onClose={() => setEditor(null)}
+          onClose={() => setSaleEditor(null)}
           onSaved={(saved, created) => {
             setNotice(
               created
                 ? `Đã tạo đợt sale “${saved.name}”.`
                 : `Đã cập nhật đợt sale “${saved.name}”.`,
             );
-            setEditor(null);
+            setSaleEditor(null);
+            setAttempt((value) => value + 1);
+          }}
+        />
+      )}
+
+      {comboEditor && (
+        <ComboPromotionEditor
+          promotion={comboEditor === "new" ? null : comboEditor}
+          products={products}
+          onClose={() => setComboEditor(null)}
+          onSaved={(saved, created) => {
+            setNotice(
+              created
+                ? `Đã tạo combo “${saved.name}”.`
+                : `Đã cập nhật combo “${saved.name}”.`,
+            );
+            setComboEditor(null);
             setAttempt((value) => value + 1);
           }}
         />
@@ -442,10 +627,12 @@ export function AdminPromotions() {
         <DialogContent showCloseButton={!deleting} className="p-6">
           <DialogHeader>
             <DialogTitle className="pr-5 text-h3">
-              Xóa đợt sale “{deleteTarget?.name}”?
+              Xóa {deleteKindLabel} “{deleteTarget?.name}”?
             </DialogTitle>
             <DialogDescription>
-              Đợt sale sẽ bị xóa khỏi hệ thống và sản phẩm sẽ quay về giá gốc ngay lập tức. Nếu đợt sale đã từng được áp dụng trên đơn hàng, hệ thống sẽ từ chối xóa để bảo toàn lịch sử.
+              {deleteTarget?.kind === "combo"
+                ? "Combo sẽ bị xóa khỏi hệ thống và ngừng áp dụng ngay lập tức. Nếu combo đã từng được áp dụng trên đơn hàng, hệ thống sẽ từ chối xóa để bảo toàn lịch sử."
+                : "Đợt sale sẽ bị xóa khỏi hệ thống và sản phẩm sẽ quay về giá gốc ngay lập tức. Nếu đợt sale đã từng được áp dụng trên đơn hàng, hệ thống sẽ từ chối xóa để bảo toàn lịch sử."}
             </DialogDescription>
           </DialogHeader>
           {deleteError && (
@@ -466,7 +653,7 @@ export function AdminPromotions() {
               loading={deleting}
               onClick={() => void confirmDelete()}
             >
-              Xóa đợt sale
+              Xóa {deleteKindLabel}
             </StoreButton>
           </div>
         </DialogContent>

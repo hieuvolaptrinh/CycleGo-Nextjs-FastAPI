@@ -60,7 +60,7 @@ export function StorefrontAccountMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger aria-label={`Tài khoản: ${name}`} className={accountTrigger}>
         <UserRound aria-hidden="true" className="size-5 shrink-0 text-emerald-700" />
-        <span className="max-w-[min(7rem,27vw)] truncate sm:max-w-32">{name}</span>
+        <span className="hidden max-w-[min(7rem,27vw)] truncate sm:inline sm:max-w-32">{name}</span>
         <ChevronDown aria-hidden="true" className="size-3.5 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-44">

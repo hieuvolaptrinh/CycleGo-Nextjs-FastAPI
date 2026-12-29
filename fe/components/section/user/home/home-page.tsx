@@ -1,215 +1,91 @@
-import { ArrowRight, ArrowUpRight, CircleHelp, Tag } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import Image from "next/image";
-import { GravelFeatureImage } from "./gravel-feature-image";
 import Link from "next/link";
-
 import { cache, Suspense } from "react";
 import { homeCategories, type Category } from "@/lib/home-categories";
 import { apiRequest } from "@/lib/api/client";
-import { ProductCard, type StoreProductCardModel } from "@/components/storefront/product-card";
+import type { StoreProductCardModel } from "@/components/storefront/product-card";
 import { StoreSkeleton } from "@/components/storefront/skeleton";
 import { HomeHero } from "./home-hero";
+import { HomeMotion } from "./home-motion";
+import { BikeShowcase } from "./bike-showcase";
+import { AccessoryStory } from "./accessory-story";
+import "./home.css";
+import "./cinematic.css";
 
 const bikesHref = "/products?type=bike";
-const componentsHref = "/products?type=part";
-
 const getBikeLines = cache(async () => {
   try {
     return homeCategories(await apiRequest<Category[]>("/categories", { signal: AbortSignal.timeout(5000) }));
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 });
-
-const homeLinks = [
-  {
-    title: "Khuyến mãi",
-    description: "Xem các ưu đãi hiện có cho xe đạp và phụ kiện.",
-    href: "/promotions",
-    label: "Xem ưu đãi",
-    icon: Tag,
-  },
-  {
-    title: "Hỗ trợ khách hàng",
-    description: "Tìm hướng dẫn chọn cỡ xe, chọn linh kiện và tra cứu đơn hàng.",
-    href: "/support",
-    label: "Xem hướng dẫn",
-    icon: CircleHelp,
-  },
+const rideStories = [
+  { image: "road", title: "Đường trường", english: "ROAD", description: "Tìm nhịp điệu trên những con đường dài.", query: "đường trường", number: "01" },
+  { image: "gravel", title: "Đường sỏi", english: "GRAVEL", description: "Rẽ một hướng khác. Khám phá nhiều hơn.", query: "gravel", number: "02" },
+  { image: "trail", title: "Địa hình", english: "MTB", description: "Theo dấu những cung đường chưa biết.", query: "địa hình", number: "03" },
 ];
 
 export function HomePage() {
   return (
-    <main lang="vi" className="mx-auto w-full max-w-7xl space-y-12 px-4 pt-4 pb-14 sm:space-y-16 sm:px-6 sm:pt-6 sm:pb-18 lg:space-y-20 lg:px-8">
-      <HomeHero />
-      <Suspense fallback={<StoreSkeleton className="h-60" />}>
-        <Categories />
-      </Suspense>
-      <Suspense fallback={<StoreSkeleton className="h-60" />}>
-        <FeaturedProducts
-          type="part"
-          title="Mua phụ kiện và linh kiện"
-          browseLabel="Xem tất cả phụ kiện"
-        />
-        <FeaturedProducts type="bike" title="Xe đạp nổi bật" browseLabel="Xem tất cả xe" />
-      </Suspense>
-      <Suspense fallback={<StoreSkeleton className="h-60" />}>
-        <GravelFeature />
-      </Suspense>
-      <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">
-        {homeLinks.map(({ title, description, href, label, icon: Icon }) => (
-          <section
-            key={href}
-            className="flex flex-col items-start gap-4 rounded-md border border-slate-200 bg-slate-50 px-5 py-6 sm:flex-row sm:px-6"
-          >
-            <div className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-[#173350]">
-              <Icon aria-hidden="true" className="size-5" />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold tracking-tight">{title}</h2>
-              <p className="mt-1 text-sm leading-6 text-zinc-600">{description}</p>
-              <Link
-                href={href}
-                className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-semibold text-[#173350] hover:underline"
-              >
-                {label} <ArrowRight aria-hidden="true" className="size-4" />
-              </Link>
-            </div>
-          </section>
-        ))}
-      </div>
-    </main>
+    <HomeMotion>
+      <main lang="vi" className="cycle-home">
+        <HomeHero />
+        <div className="home-ticker" aria-label="Tinh thần CycleGo">
+          <span>ĐẠP XA HƠN</span><span aria-hidden="true">✳</span><span>KHÁM PHÁ NHIỀU HƠN</span><span aria-hidden="true">✳</span><span>THEO CÁCH CỦA BẠN</span><span aria-hidden="true">✳</span><span className="home-ticker-last">RIDE YOUR OWN WAY</span>
+        </div>
+        <section id="bo-suu-tap" className="home-section home-collections" aria-labelledby="collection-title">
+          <div className="home-section-heading" data-home-reveal>
+            <div><p className="home-kicker">01 / CHỌN CUNG ĐƯỜNG</p><h2 id="collection-title">MỖI HÀNH TRÌNH.<br /><span>MỘT CHẤT RIÊNG.</span></h2></div>
+            <p className="home-section-description">Từ phố quen đến những lối rẽ mới.<br />Luôn có một chiếc xe hợp với cách bạn đi.</p>
+          </div>
+          <Suspense fallback={<StoreSkeleton className="h-80" />}><RideCollections /></Suspense>
+        </section>
+        <Suspense fallback={<div className="home-section"><StoreSkeleton className="h-72" /></div>}><FeaturedProducts /></Suspense>
+        <AccessoryStory />
+      </main>
+    </HomeMotion>
   );
 }
 
-async function Categories() {
+async function RideCollections() {
   const categories = await getBikeLines();
-  if (!categories?.length) {
-    return (
-      <section className="rounded-lg bg-slate-50 p-6 text-center">
-        <p role="status">{categories ? "Chưa có dòng xe để hiển thị." : "Chưa tải được danh mục xe."}</p>
-        <Link href={bikesHref} className="inline-flex min-h-11 items-center font-semibold underline">
-          Xem tất cả xe đạp
-        </Link>
-      </section>
-    );
-  }
   return (
-    <section aria-labelledby="category-title">
-      <h2 id="category-title" className="text-3xl font-bold tracking-tight sm:text-4xl">
-        Mua sắm theo dòng xe đạp
-      </h2>
-      <ul className="mt-5 grid grid-cols-1 gap-3 sm:mt-6 sm:grid-cols-3 sm:gap-4 lg:gap-5">
-        {categories.map(({ name, image, href }) => (
-          <li key={href}>
-            <Link
-              href={href}
-              className="group block overflow-hidden rounded-md border border-zinc-200 bg-white hover:border-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-            >
-              <div className="relative aspect-[3/2] overflow-hidden bg-slate-50">
-                <Image
-                  src={`/images/cyclego/${image}.webp`}
-                  alt=""
-                  fill
-                  sizes="(min-width: 1280px) 389px, (min-width: 640px) 33vw, 100vw"
-                  className="object-cover"
-                />
-              </div>
-              <div className="flex min-h-14 items-center justify-between gap-1.5 px-3 py-2.5 sm:px-4">
-                <span className="text-sm leading-tight font-semibold sm:text-base">{name}</span>
-                <ArrowUpRight
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-[#173350] group-hover:text-emerald-600"
-                />
-              </div>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="home-collection-grid">
+      {rideStories.map((ride) => {
+        const category = categories?.find((line) => line.image === ride.image);
+        const href = category?.href ?? `${bikesHref}&${new URLSearchParams({ q: ride.query })}`;
+        return (
+          <Link key={ride.image} href={href} className={`home-collection-card home-collection-${ride.image}`} data-home-reveal>
+            <div className="home-collection-top"><span>{ride.number} / {ride.english}</span><ArrowUpRight aria-hidden="true" size={21} /></div>
+            <div className="home-collection-image"><Image src={`/images/cyclego/${ride.image}.webp`} alt={`Ảnh minh họa xe ${ride.title.toLowerCase()}`} fill sizes="(min-width: 1280px) 400px, (min-width: 768px) 33vw, 90vw" /></div>
+            <div className="home-collection-copy"><h3>{category?.name ?? ride.title}</h3><p>{ride.description}</p></div>
+          </Link>
+        );
+      })}
+    </div>
   );
 }
 
-async function FeaturedProducts({
-  type,
-  title,
-  browseLabel,
-}: {
-  type: "bike" | "part";
-  title: string;
-  browseLabel: string;
-}) {
-  const productType = type === "bike" ? "bicycle" : "accessory";
-  let featured: StoreProductCardModel[];
+async function FeaturedProducts() {
+  let products: StoreProductCardModel[] = [];
+  let unavailable = false;
   try {
     const page = await apiRequest<{ items: StoreProductCardModel[] }>(
-      `/products?product_type=${productType}&page_size=3`,
+      "/products?product_type=bicycle&page_size=6", { signal: AbortSignal.timeout(5000) },
     );
-    featured = page.items;
-  } catch {
-    return (
-      <Link
-        href={type === "bike" ? bikesHref : componentsHref}
-        className="flex min-h-11 items-center justify-between gap-2 rounded-md border border-slate-200 px-4 font-semibold text-[#173350] hover:border-emerald-400"
-      >
-        {browseLabel} <ArrowRight aria-hidden="true" className="size-4" />
-      </Link>
-    );
-  }
-  if (!featured.length) return null;
-
-  const headingId = `featured-${type}`;
-
+    products = page.items;
+  } catch { unavailable = true; }
   return (
-    <section aria-labelledby={headingId}>
-      <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2">
-        <h2 id={headingId} className="text-3xl font-bold tracking-tight sm:text-4xl">
-          {title}
-        </h2>
-        <Link
-          href={type === "bike" ? bikesHref : componentsHref}
-          className="inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-semibold text-[#173350] hover:underline"
-        >
-          {browseLabel} <ArrowRight aria-hidden="true" className="size-4" />
-        </Link>
+    <section id="xe-dang-ban" className="home-section home-featured" aria-labelledby="featured-title">
+      <div className="home-section-heading" data-home-reveal>
+        <div><p className="home-kicker">02 / TÌM BẠN ĐỒNG HÀNH</p><h2 id="featured-title">SẴN SÀNG CHO<br /><span>VÒNG QUAY MỚI.</span></h2></div>
+        <Link href={bikesHref} className="home-text-link">Xem tất cả xe <ArrowUpRight aria-hidden="true" size={21} /></Link>
       </div>
-      <ul className="mt-4 grid gap-4 sm:mt-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
-        {featured.map((product) => (
-          <li key={product.slug}>
-            <ProductCard product={product} />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-async function GravelFeature() {
-  const gravel = (await getBikeLines())?.find((line) => line.image === "gravel");
-  if (!gravel) return null;
-  return (
-    <section
-      aria-labelledby="gravel-feature-title"
-      className="grid overflow-hidden rounded-md border border-slate-200 bg-slate-50  md:grid-cols-2"
-    >
-      <GravelFeatureImage src="/images/cyclego/gravel.webp" />
-      <div className="flex flex-col items-start justify-center p-6 sm:p-9 lg:p-13">
-        <h2
-          id="gravel-feature-title"
-          className="text-3xl font-bold tracking-tight text-emerald-950 lg:text-5xl"
-        >
-          Khám phá dòng xe gravel
-        </h2>
-        <p className="mt-3 max-w-[42ch] leading-7 text-zinc-700">
-          Lốp rộng và tư thế lái ổn định giúp bạn chuyển từ đường nhựa sang đường sỏi trên cùng một chiếc xe.
-        </p>
-        <Link
-          href={gravel.href}
-          className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-lg border border-emerald-200 bg-white px-4 text-sm font-semibold text-emerald-900 hover:bg-emerald-100"
-        >
-          Xem xe gravel <ArrowRight aria-hidden="true" className="size-4" />
-        </Link>
-      </div>
+      {products.length ? (
+        <BikeShowcase products={products} />
+      ) : (
+        <div className="home-product-empty"><p role="status">{unavailable ? "Chưa tải được danh sách xe. Bạn có thể thử lại ở cửa hàng." : "Chưa có xe để hiển thị tại đây."}</p><Link href={bikesHref}>Khám phá cửa hàng <ArrowUpRight aria-hidden="true" size={18} /></Link></div>
+      )}
     </section>
   );
 }

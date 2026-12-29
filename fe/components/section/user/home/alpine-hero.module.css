@@ -1,0 +1,66 @@
+.hero { container-type:inline-size; --baseline:18%; position:relative; isolation:isolate; overflow:hidden; color:white; height:clamp(610px,82svh,850px); background:#163337; touch-action:pan-y; user-select:none; }
+.landscape,.shade { position:absolute; inset:0; pointer-events:none; }
+.scenery { position:absolute; inset:0; z-index:-3; isolation:isolate; overflow:hidden; background:#000; }
+.landscape { inset:0 -6%; mix-blend-mode:plus-lighter; will-change:transform,opacity; }
+.road { position:absolute; inset:auto 0 calc(var(--baseline) - 30px); height:52px; pointer-events:none;
+  background:linear-gradient(0deg,#171a19 0%,#3b403d 16%,transparent 18%,#151c2045 85%,#dbd8c66b),url("/images/cyclego/road-surface.webp") center / auto 100%;
+  box-shadow:0 10px 18px #08101070; }
+
+.landscape img { object-fit:cover; }
+.shade { z-index:-2; background:linear-gradient(180deg,#0b1c209e,transparent 44%),linear-gradient(0deg,#071112 0%,#07111280 19%,transparent 47%); }
+.copy { position:absolute; top:6%; z-index:2; }
+.copy { right:4.5%; text-align:right; text-shadow:0 2px 10px #101916; }
+.hero .copy h1 { font-size:clamp(22px,2.3vw,36px); line-height:1.15; letter-spacing:-.035em; }
+.headlines { position:absolute; z-index:2; top:6%; left:4.5%; max-width:43%; display:grid; text-shadow:0 2px 10px #101916; }
+.headlines p { grid-area:1/1; font-size:clamp(24px,2vw,30px); font-weight:600; line-height:1.2; letter-spacing:-.03em; text-wrap:balance; }
+.leaders { position:absolute; inset:0; width:100%; height:100%; fill:none; stroke:#ffffffe0; }
+.leaders path { vector-effect:non-scaling-stroke; stroke-width:1px; }
+.counter { position:absolute; left:0; font:600 11px/1.4 monospace; letter-spacing:.15em; }
+.stage { position:absolute; pointer-events:none; left:16%; right:16%; bottom:var(--baseline); height:64%; }
+.model { container-type:size; display:grid; place-items:end center; position:absolute; inset:0; transform-origin:center bottom; will-change:transform; }
+.bike { display:block; width:100%; height:100%; filter:drop-shadow(0 12px 7px #07101280); }
+.assembly { position:relative; }
+.tags { position:absolute; inset:0; margin:0; }
+.tags > div { position:absolute; display:grid; padding:5px 10px; border-left:2px solid #ff8958; border-radius:2px; background:#132022dc; }
+.tags > div:first-child { top:17%; left:10%; }
+.tags > div:last-child { top:22%; right:0; }
+.tags dt,.price span { font-size:11px; }
+.tags dt { color:#d2ded9; }
+.tags dd { margin:0; font-size:13px; font-weight:600; }
+.price { display:flex; justify-content:flex-end; align-items:baseline; gap:8px; padding-top:5px; }
+.price strong { font-size:clamp(17px,1.6vw,25px); }
+
+.controls { position:absolute; inset:auto 4.5% 0; display:flex; justify-content:center; gap:clamp(12px,3vw,52px); align-items:center; border-top:1px solid #ffffff55; }
+.tab { display:grid; justify-items:center; gap:2px; padding:10px 4px; font-size:12px; border-bottom:3px solid transparent; cursor:pointer; }
+.tab img { height:44px; width:90px; object-fit:contain; }
+.tab[aria-pressed=true] { border-color:coral; }
+.arrows { position:absolute; inset:auto 12% calc(100% + 16px); display:flex; justify-content:space-between; pointer-events:none; }
+.arrows button { pointer-events:auto; cursor:pointer; display:grid; place-items:center; width:48px; height:48px; border-radius:50%; border:1px solid #ffffffa6; background:#101614b3; color:white; }
+.arrows button { transition:background-color 160ms ease,border-color 160ms ease; }
+.arrows button[data-selected=true],.arrows button:active { background:#ff7644; border-color:#ff7644; }
+@media(hover:hover){
+ .arrows:has(button:hover) button:not(:hover) { background:#101614b3; border-color:#ffffffa6; }
+ .arrows button:hover { background:#ff7644; border-color:#ff7644; }
+}
+.arrows button:focus-visible { outline:2px solid white; outline-offset:3px; }
+@media(max-width:800px){
+ .hero { --baseline:18%; height:clamp(480px,78svh,660px); }
+ .stage { left:3%; right:3%; height:59%; }
+ .copy { top:5%; }
+ .copy { max-width:48%; }
+ .headlines { top:5%; max-width:39%; }
+ .headlines p { font-size:clamp(17px,3.3vw,23px); }
+ .price { flex-wrap:wrap; gap:2px 6px; }
+ .tags > div { padding:2px 6px; }
+ .tags > div:first-child { left:1%; top:14%; }
+ .tags > div:last-child { top:18%; }
+ .tags dt { font-size:10px; }
+ .tags dd { font-size:11px; }
+ .controls { gap:8px; }
+ .counter { display:none; }
+ .tab img { width:54px; }
+ .arrows { inset-inline:0; bottom:calc(100% + 10px); }
+ .arrows button { width:44px; height:44px; }
+}
+@media(prefers-reduced-motion:reduce){ .model[data-active=false] { visibility:hidden; } .model,.landscape,.wheel { transition:none; transform:none!important; } }
+.wheel { transform-box:fill-box; transform-origin:center; }

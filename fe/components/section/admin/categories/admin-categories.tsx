@@ -428,7 +428,7 @@ export function AdminCategories() {
 
         {loadState.status === "ready" && visibleItems.length > 0 ? (
           <>
-            <div className="max-h-[32rem] overflow-auto">
+            <div className="h-[calc(100dvh-17rem)] overflow-auto">
               <table className="w-full border-collapse text-left text-body-sm">
                 <thead className="sticky top-0 z-10 border-b border-border bg-bg-subtle text-fg-muted">
                   <tr className="h-11">

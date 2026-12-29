@@ -18,7 +18,6 @@ import {
   adminOrderListPath,
   ORDER_STATUS_OPTIONS,
   orderStatusMeta,
-  totalOrderPages,
   type OrderStatusFilter,
   type OrderStatusTone,
 } from "@/lib/admin-order";
@@ -26,6 +25,7 @@ import { formatVnd } from "@/lib/format";
 import type { AdminOrdersPage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { AdminEmpty, AdminHeading } from "../layout/admin-heading";
+import { AdminPagination } from "../layout/admin-pagination";
 
 type Result<T> = { path: string; attempt: number } & ({ data: T } | { error: string });
 
@@ -107,54 +107,13 @@ function LoadError({ message, onRetry }: { message: string; onRetry: () => void 
   );
 }
 
-function Pager({
-  page,
-  pageSize,
-  total,
-  onChange,
-}: {
-  page: number;
-  pageSize: number;
-  total: number;
-  onChange: (page: number) => void;
-}) {
-  const pages = totalOrderPages(total, pageSize);
-  if (pages <= 1) return null;
-  return (
-    <nav
-      aria-label="Phân trang"
-      className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-body-sm"
-    >
-      <span className="text-fg-muted tabular-nums">
-        Trang {page} / {pages}
-      </span>
-      <div className="flex gap-2">
-        <StoreButton
-          variant="secondary"
-          size="sm"
-          disabled={page <= 1}
-          onClick={() => onChange(page - 1)}
-        >
-          Trang trước
-        </StoreButton>
-        <StoreButton
-          variant="secondary"
-          size="sm"
-          disabled={page >= pages}
-          onClick={() => onChange(page + 1)}
-        >
-          Trang sau
-        </StoreButton>
-      </div>
-    </nav>
-  );
-}
 
 export function AdminCustomers() {
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
-  const path = adminCustomerListPath(query, page);
+  const [pageSize, setPageSize] = useState(20);
+  const path = adminCustomerListPath(query, page, pageSize);
   const { current, retry } = useAdminData<AdminCustomerPage>(
     path,
     "Không thể tải danh sách khách hàng.",
@@ -234,16 +193,23 @@ export function AdminCustomers() {
         ) : current.data.items.length === 0 ? (
           <>
             <AdminEmpty>{customerEmptyMessage(query)}</AdminEmpty>
-            <Pager
+            <AdminPagination
+              ariaLabel="Phân trang khách hàng"
               page={page}
-              pageSize={current.data.page_size}
+              pageSize={pageSize}
               total={current.data.total}
-              onChange={setPage}
+              loading={false}
+              sizeOptions={[20, 50, 100]}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
             />
           </>
         ) : (
           <>
-            <div className="max-h-[65dvh] overflow-auto">
+            <div className="h-[calc(100dvh-17rem)] overflow-auto">
               <table className="w-full border-collapse text-left text-body-sm" aria-label="Danh sách khách hàng">
                 <thead className="sticky top-0 z-10 border-b border-border bg-bg-subtle text-caption text-fg-muted">
                   <tr className="h-11">
@@ -286,11 +252,18 @@ export function AdminCustomers() {
                 </tbody>
               </table>
             </div>
-            <Pager
+            <AdminPagination
+              ariaLabel="Phân trang khách hàng"
               page={page}
-              pageSize={current.data.page_size}
+              pageSize={pageSize}
               total={current.data.total}
-              onChange={setPage}
+              loading={false}
+              sizeOptions={[20, 50, 100]}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
             />
           </>
         )}
@@ -302,7 +275,8 @@ export function AdminCustomers() {
 function CustomerOrders({ customerId }: { customerId: number }) {
   const [status, setStatus] = useState<OrderStatusFilter>("");
   const [page, setPage] = useState(1);
-  const path = `${adminOrderListPath("", status, page)}&customer_id=${customerId}`;
+  const [pageSize, setPageSize] = useState(20);
+  const path = `${adminOrderListPath("", status, page, pageSize)}&customer_id=${customerId}`;
   const { current, retry } = useAdminData<AdminOrdersPage>(
     path,
     "Không thể tải đơn hàng của khách này.",
@@ -399,11 +373,18 @@ function CustomerOrders({ customerId }: { customerId: number }) {
               </table>
             </div>
           )}
-          <Pager
+          <AdminPagination
+            ariaLabel="Phân trang đơn của khách hàng"
             page={page}
-            pageSize={current.data.page_size}
+            pageSize={pageSize}
             total={current.data.total}
-            onChange={setPage}
+            loading={false}
+            sizeOptions={[20, 50, 100]}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
           />
         </>
       )}

@@ -26,6 +26,8 @@ class AdminCustomerSummary(BaseModel):
 class AdminCustomerDetail(AdminCustomerSummary):
     order_count: int
     total_spent_minor: int
+    # Tier from completed spend (total_spent_minor); None when no threshold is reached.
+    vip_tier_code: str | None = None
 
 
 class AdminCustomerPage(BaseModel):

@@ -31,4 +31,5 @@ class AdminCustomerService:
                 **AdminCustomerSummary.model_validate(customer).model_dump(),
                 order_count=order_count,
                 total_spent_minor=total_spent,
+                vip_tier_code=self.repository.vip_tier_code(session, total_spent),
             )

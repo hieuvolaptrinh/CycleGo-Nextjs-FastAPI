@@ -4,7 +4,7 @@
 
 Bản production [5bc3b42](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/tree/5bc3b429fd59a5ca87d0085d823e3768a306b4f3) chạy cùng FastAPI và PostgreSQL riêng trên máy. Edge 159.0.4402.78, cảm ứng giả lập 390 × 844 và desktop 1366 × 900. Kết quả dưới đây áp dụng cho cả hai lượt, chưa xác nhận trên môi trường nhóm.
 
-**HN-QA-06 và HN-QA-07 vẫn tái hiện.** Cần Mạnh Huy đối chiếu BS-08, BS-09.
+**HN-QA-06 đã sửa và HN-QA-07 đã sửa trên nhánh `feat/promo-storefront-fe` (kiểm lại 29/12/2026).** Cần Mạnh Huy đối chiếu trên bản deploy.
 
 - **HN-QA-06 · BS-08.** Dữ liệu seed có sale, combo giảm cố định và VIP. Với tài khoản quản trị thử, GET /api/v1/admin/promotions?page=1&page_size=100 trả 500. Trang Ưu đãi báo không thể kết nối đồng thời hiện danh sách rỗng. Log FastAPI ghi PromotionAdminInfo.discount_type chỉ nhận percent trong khi dữ liệu trả fixed. Xem ảnh admin-local.
 - **HN-QA-07 · BS-09.** Khi sale 10% đang hoạt động, GET /api/v1/promotions trả giá gốc 4.500.000 ₫ và giá sau giảm 4.050.000 ₫ cho DEMO-X1-M-BLK. Thẻ danh mục vẫn ghi từ 4.500.000 ₫, chi tiết vẫn là 4.500.000 ₫. Cả hai thiếu giá giảm và giá gạch ngang. Xem ảnh active-list và active-detail.
@@ -36,13 +36,26 @@ Khi có bản sửa, thử lại danh sách admin với nhiều loại ưu đãi
 
 ### HN-QA-06 · Danh sách admin trả 500 với combo giảm cố định
 
-**Còn mở · BS-08.** Dùng PostgreSQL riêng, chạy migration và `seed_shop` để có sale, combo giảm cố định và VIP. Đăng nhập bằng quản trị viên thử, vào Ưu đãi. Kỳ vọng tải được danh sách sale khi đồng thời có combo.
+**Đã sửa · BS-08, kiểm lại 29/12/2026.** Bản sửa nằm ở commit `4e14d97` (đã có trên `main`): schema admin nhận `discount_type` `fixed`. Dùng PostgreSQL riêng, chạy migration và `seed_shop` để có sale, combo giảm cố định và VIP. Đăng nhập bằng quản trị viên thử, vào Ưu đãi. Kỳ vọng tải được danh sách sale khi đồng thời có combo.
+
+Kết quả kiểm lại ngày 29/12/2026 trên database `cyclego_test` đã seed, bằng TestClient trên nhánh `feat/promo-storefront-fe`:
+- GET /api/v1/admin/promotions?page=1&page_size=100 trả 200, gồm sale `Sale 10% Trail X1` (percent 1000) và combo `Combo xe + mũ Trail` (fixed 200000).
+- `?kind=combo` và `?kind=sale` mỗi lượt trả 1 mục.
+- GET /api/v1/promotions trả 200.
+- Test tích hợp `test_promotion_combo_admin.py` và `test_promotion_sale.py`: 24 passed.
+- Chưa kiểm lại trên giao diện trang Ưu đãi và chưa kiểm trên môi trường deploy.
 
 Ở cả hai lượt, GET /api/v1/admin/promotions?page=1&page_size=100 trả 500. Màn hình báo không kết nối được máy chủ và bên dưới vẫn hiện danh sách rỗng. [Truy vấn admin](../../../be/app/repository/promotion_repository.py) lấy cả combo. Log FastAPI ghi lỗi xác thực `PromotionAdminInfo.discount_type` do nhận `fixed` trong khi [schema](../../../be/app/schema/promotion_schema.py) chỉ chấp nhận `percent`. Ảnh local [390](https://drive.google.com/file/d/1JjOf30Ni9d9DoxeQIBEgbfHanVpqjpQb/view?usp=drivesdk) · [1366](https://drive.google.com/file/d/14Dvwq1cAozhHIjrn5eEQwzppCfERiZPy/view?usp=drivesdk). Trên API nhóm, cùng yêu cầu trả 200 khi chưa có bản ghi.
 
 ### HN-QA-07 · Giá sale chưa xuất hiện trên thẻ và chi tiết
 
-**Còn mở · BS-09.** Bật sale 10% cho Trail X1 trong dữ liệu local, đặt thời gian bắt đầu trước và kết thúc sau giờ kiểm thử một giờ. GET /api/v1/promotions trả SKU `DEMO-X1-M-BLK` với giá gốc 4.500.000 ₫, giảm 450.000 ₫ và giá sau giảm 4.050.000 ₫. Kỳ vọng thấy giá mới kèm giá gốc gạch ngang.
+**Đã sửa · BS-09, kiểm lại 29/12/2026.** Bản sửa nằm ở commit `056dbd9` (trả giá sau ưu đãi trên sản phẩm và chi tiết) và `592c73d` (hiển thị trên thẻ và chi tiết), đều trên nhánh `feat/promo-storefront-fe`, chưa vào `main` tại thời điểm kiểm lại. Bật sale 10% cho Trail X1 trong dữ liệu local, đặt thời gian bắt đầu trước và kết thúc sau giờ kiểm thử một giờ. GET /api/v1/promotions trả SKU `DEMO-X1-M-BLK` với giá gốc 4.500.000 ₫, giảm 450.000 ₫ và giá sau giảm 4.050.000 ₫. Kỳ vọng thấy giá mới kèm giá gốc gạch ngang.
+
+Kết quả kiểm lại ngày 29/12/2026 trên database `cyclego_test` đã seed, build production frontend trỏ tới backend test:
+- GET /api/v1/products trả `min_price_minor` 4.500.000 và `min_final_price_minor` 4.050.000 cho Trail X1.
+- GET /api/v1/products/demo-trail-x1 trả `final_price_minor` 4.050.000 cho `DEMO-X1-M-BLK` (giảm 450.000, Sale 10% Trail X1) và 4.140.000 cho `DEMO-X1-L-RED`.
+- Chromium, 390 px và 1366 px: thẻ danh mục hiện 4.050.000 ₫ với 4.500.000 ₫ gạch ngang; trang chi tiết hiện 4.050.000 ₫ với 4.500.000 ₫ gạch ngang và dòng “Đang áp dụng: Sale 10% Trail X1”.
+- Chưa kiểm lại giỏ và Checkout trong bước này.
 
 - [Danh mục](../../../fe/components/section/user/catalog/product-card.tsx) vẫn hiện “từ 4.500.000 ₫”. Ảnh [390](https://drive.google.com/file/d/1ONtQEEZOnPl-_KuClaMh5veq9JkCpaTs/view?usp=drivesdk) · [1366](https://drive.google.com/file/d/17kPdyjgbPI54PWomyVb2hw77mYG4n58I/view?usp=drivesdk).
 - Chi tiết cỡ M đen chỉ hiện 4.500.000 ₫. Ảnh [390](https://drive.google.com/file/d/10tOwgxblQSR3kTQPCLKtWPP4vGq-uevh/view?usp=drivesdk) · [1366](https://drive.google.com/file/d/1EGLn4rtx0kh4CQir_p6TYUfINFz2WI5C/view?usp=drivesdk).
@@ -50,7 +63,7 @@ Khi có bản sửa, thử lại danh sách admin với nhiều loại ưu đãi
 
 ### Điều kiện kiểm tra lại
 
-Sau BS-08, mở danh sách quản trị có cả sale và combo cố định. Sau BS-09, đối chiếu cùng SKU ở thẻ, chi tiết, giỏ và Checkout trước, trong và sau sale. Sau DH03, tạo combo qua admin, kiểm tra gợi ý mua kèm rồi thêm, tăng và xóa phụ kiện. Đối chiếu giảm giá, lý do và số tiền còn lại ở từng bước. Chưa kiểm tra việc lưu giảm giá trên đơn hoàn tất.
+BS-08 và BS-09 đã kiểm lại ngày 29/12/2026 (xem mục HN-QA-06, HN-QA-07). Còn lại: đối chiếu cùng SKU ở giỏ và Checkout trước, trong và sau sale. Sau DH03, tạo combo qua admin, kiểm tra gợi ý mua kèm rồi thêm, tăng và xóa phụ kiện. Đối chiếu giảm giá, lý do và số tiền còn lại ở từng bước. Chưa kiểm tra việc lưu giảm giá trên đơn hoàn tất.
 
 ## Biên bản ngày 24/12/2026 để đối chiếu
 

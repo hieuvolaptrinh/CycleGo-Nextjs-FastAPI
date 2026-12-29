@@ -1,4 +1,5 @@
 import { apiRequest } from "./client"
+import type { NotAppliedReason } from "./cart"
 
 export type DeliveryMethod = "standard" | "express"
 export type ShippingQuote = {
@@ -21,6 +22,7 @@ export type CheckoutQuote = ShippingQuote & {
   discount_minor: number
   total_minor: number
   discounts: OrderDiscount[]
+  not_applied: { promotion_id: number; promotion_name: string; promotion_kind: "sale" | "combo" | "vip"; reason: NotAppliedReason }[]
   items: { variant_id: number; sku: string; product_name: string; size: string | null; color: string | null;
     quantity: number; unit_price_minor: number; line_subtotal_minor: number }[]
 }

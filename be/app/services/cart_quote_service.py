@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.repository.cart_repository import CartRepository
 from app.repository.order_repository import OrderRepository
 from app.schema.cart_schema import CartQuoteResponse
+from app.schema.order_schema import NotAppliedPromotionInfo
 from app.services.checkout_pricing import price_checkout
 
 
@@ -46,4 +47,5 @@ class CartQuoteService:
                 discount_minor=price.discount_minor,
                 total_minor=price.subtotal_minor - price.discount_minor,
                 discounts=price.discounts,
+                not_applied=[NotAppliedPromotionInfo(**item.__dict__) for item in price.not_applied],
             )

@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, Field
 
-from app.schema.order_schema import OrderDiscountInfo
+from app.schema.order_schema import NotAppliedPromotionInfo, OrderDiscountInfo
 
 
 MAX_IDENTIFIER = 2_147_483_647
@@ -49,3 +49,4 @@ class CartQuoteResponse(BaseModel):
     discount_minor: int
     total_minor: int
     discounts: list[OrderDiscountInfo]
+    not_applied: list[NotAppliedPromotionInfo] = []

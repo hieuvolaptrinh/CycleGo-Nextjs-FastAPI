@@ -24,6 +24,8 @@ export type StoreProductCardModel = {
   brand?: { id: number; name: string; slug: string } | null;
   image_url: string | null;
   min_price_minor: number;
+  /** Giá thấp nhất sau ưu đãi đang hiệu lực (BE tính); thiếu thì dùng min_price_minor. */
+  min_final_price_minor?: number;
   max_price_minor: number;
   in_stock: boolean;
   matching_in_stock: boolean;
@@ -55,6 +57,7 @@ export function ProductCard({
 } & ProductCardExtras & { className?: string }) {
   const Wrapper = href ? Link : "article";
   const isRange = product.min_price_minor < product.max_price_minor;
+  const finalPriceMinor = salePriceMinor ?? product.min_final_price_minor;
 
   return (
     <Wrapper
@@ -122,11 +125,11 @@ export function ProductCard({
         ) : null}
 
         <div className="mt-1">
-          {salePriceMinor !== undefined && salePriceMinor < product.min_price_minor ? (
+          {finalPriceMinor !== undefined && finalPriceMinor < product.min_price_minor ? (
             <Price
               size="sm"
               currency={currency}
-              amount={salePriceMinor}
+              amount={finalPriceMinor}
               originalAmount={product.min_price_minor}
             />
           ) : isRange ? (

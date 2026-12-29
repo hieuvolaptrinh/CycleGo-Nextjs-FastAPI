@@ -68,9 +68,14 @@ class PromotionRepository:
         with self.session_factory() as session:
             count = select(func.count()).select_from(Promotion)
             query = select(Promotion)
+            # VIP tiers are not admin-managed promotions; keep them out of the admin list.
+            managed = Promotion.kind.in_(["sale", "combo"])
             if kind is not None:
                 count = count.where(Promotion.kind == kind)
                 query = query.where(Promotion.kind == kind)
+            else:
+                count = count.where(managed)
+                query = query.where(managed)
             total = session.scalar(count) or 0
             promotions = list(
                 session.scalars(

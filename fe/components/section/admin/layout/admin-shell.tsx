@@ -90,8 +90,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     try {
       const { revoked } = await signOut();
       setGuard({ status: "unauthenticated", reason: "missing" });
-      const next = guard.status === "forbidden" ? pathname + window.location.search + window.location.hash : "/admin";
-      router.replace(adminSignInUrl(next, revoked ? undefined : "logout-unconfirmed"));
+      const reason = revoked ? undefined : "logout-unconfirmed";
+      if (guard.status === "forbidden") {
+        router.replace(adminSignInUrl(pathname + window.location.search + window.location.hash, reason));
+      } else {
+        router.replace(reason ? `/sign-in?reason=${reason}` : "/sign-in");
+      }
     } catch {
       leaving.current = false;
       setSignOutError("Không thể đăng xuất. Vui lòng thử lại.");

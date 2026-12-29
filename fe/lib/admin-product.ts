@@ -1,7 +1,7 @@
 import type { AdminProduct } from "./types";
 
-export function productListPath(query: string, page: number) {
-  const params = new URLSearchParams({ page: String(page), page_size: "12" });
+export function productListPath(query: string, page: number, pageSize = 12) {
+  const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
   if (query.trim()) params.set("q", query.trim());
   return "products?" + params;
 }

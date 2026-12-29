@@ -36,6 +36,7 @@ from app.schema.order_schema import (
     ShippingQuoteResponse,
     CheckoutQuoteResponse,
     CheckoutQuoteItem,
+    NotAppliedPromotionInfo,
     OrderDiscountInfo,
 )
 from app.services.inventory_service import InventoryService, ReservationConflict
@@ -301,6 +302,7 @@ class CheckoutOrderService:
             subtotal_minor=price.subtotal_minor, discount_minor=price.discount_minor,
             total_minor=price.subtotal_minor - price.discount_minor + shipping_fee,
             discounts=price.discounts,
+            not_applied=[NotAppliedPromotionInfo(**item.__dict__) for item in price.not_applied],
             items=[CheckoutQuoteItem(
                 variant_id=variant_id, quantity=quantity,
                 sku=sources[variant_id].variant.sku,

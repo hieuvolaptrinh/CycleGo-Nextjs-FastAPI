@@ -26,7 +26,7 @@ def test_cart_quote_matches_checkout_quote_without_address(client, shipping):
     assert preview["total_minor"] == 2_850_000
     assert checkout["total_minor"] - preview["total_minor"] == 60_000  # standard shipping only
     assert preview["discounts"] == checkout["discounts"]
-    assert set(preview) == {"subtotal_minor", "discount_minor", "total_minor", "discounts"}
+    assert set(preview) == {"subtotal_minor", "discount_minor", "total_minor", "discounts", "not_applied"}
 
 
 def test_cart_quote_without_promotion_returns_original_price(client, shipping):
@@ -72,3 +72,25 @@ def test_cart_quote_saves_nothing_and_reserves_no_stock(client, shipping):
     with db.session() as session:
         after = (session.scalar(select(func.sum(Inventory.reserved))), session.scalar(select(func.count(Order.id))))
     assert before == after
+
+
+def test_cart_quote_explains_promotions_not_applied(client, shipping):  # noqa: F811
+    helmet_item = add_helmet(shipping)
+    assert client.delete(f"/api/v1/cart/items/{helmet_item}", headers=shipping["headers"]).status_code == 204
+    offer(shipping, kind="vip")
+    offer(shipping, kind="combo", value=200_000, fixed=True, helmet=True)
+    body = cart_quote(client, shipping).json()["data"]
+    reasons = {item["promotion_kind"]: item["reason"] for item in body["not_applied"]}
+    assert reasons == {"vip": "vip_tier_not_reached", "combo": "combo_products_missing"}
+    assert body["discounts"] == []
+
+
+def test_cart_quote_marks_smaller_offers_as_not_selected(client, shipping):  # noqa: F811
+    add_helmet(shipping)
+    offer(shipping, kind="sale")
+    offer(shipping, kind="combo", value=200_000, fixed=True, helmet=True)
+    body = cart_quote(client, shipping).json()["data"]
+    assert [item["promotion_kind"] for item in body["discounts"]] == ["sale"]
+    assert [(item["promotion_kind"], item["reason"]) for item in body["not_applied"]] == [
+        ("combo", "lower_than_selected"),
+    ]

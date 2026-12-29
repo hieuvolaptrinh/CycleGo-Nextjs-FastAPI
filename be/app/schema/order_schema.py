@@ -41,12 +41,20 @@ class CheckoutQuoteItem(BaseModel):
     line_subtotal_minor: int
 
 
+class NotAppliedPromotionInfo(BaseModel):
+    promotion_id: int
+    promotion_name: str
+    promotion_kind: Literal["sale", "combo", "vip"]
+    reason: Literal["vip_tier_not_reached", "combo_products_missing", "no_eligible_items", "lower_than_selected"]
+
+
 class CheckoutQuoteResponse(ShippingQuoteResponse):
     quote_fingerprint: str = ""
     subtotal_minor: int
     discount_minor: int
     total_minor: int
     discounts: list[OrderDiscountInfo]
+    not_applied: list[NotAppliedPromotionInfo] = []
     items: list[CheckoutQuoteItem]
 
 

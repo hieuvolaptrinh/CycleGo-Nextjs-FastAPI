@@ -60,8 +60,25 @@ class ProductPage(BaseModel):
     total: int
 
 
+class ComboProduct(BaseModel):
+    product_id: int
+    slug: str
+    name: str
+    min_price_minor: int | None
+
+
+class ComboOffer(BaseModel):
+    """An active combo that includes this product; discount is a fixed amount."""
+
+    promotion_id: int
+    name: str
+    discount_minor: int
+    products: list[ComboProduct]
+
+
 class ProductDetail(ProductInfo):
     bicycle_specs: BicycleSpecsInfo | None
     image_urls: list[str]
     variants: list[VariantInfo]
     selected_variant_id: int
+    combo_offers: list[ComboOffer] = []

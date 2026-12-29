@@ -1,4 +1,5 @@
 from collections import defaultdict
+from datetime import datetime, timezone
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 
@@ -13,10 +14,14 @@ from app.model.inventory import Inventory
 from app.model.product import Product
 from app.model.product_image import ProductImage
 from app.model.product_variant import ProductVariant
+from app.model.promotion import Promotion
+from app.model.promotion_product import PromotionProduct
 from app.schema.bicycle_specs_schema import BicycleSpecsInfo
 from app.schema.brand_schema import BrandInfo
 from app.schema.category_schema import CategoryInfo
 from app.schema.product_schema import (
+    ComboOffer,
+    ComboProduct,
     CatalogFilters,
     ProductCard,
     ProductDetail,
@@ -27,7 +32,6 @@ from app.schema.product_variant_schema import VariantInfo
 from app.model.promotion import Promotion
 from app.model.promotion_product import PromotionProduct
 from app.services.promotion_service import pick_best_sale
-from datetime import datetime, timezone
 
 
 class ProductRepository:
@@ -248,7 +252,56 @@ class ProductRepository:
                     for variant, quantity in variants
                 ],
                 selected_variant_id=selected_variant_id,
+                combo_offers=self._combo_offers(session, product.id),
             )
+
+    @staticmethod
+    def _combo_offers(session: Session, product_id: int) -> list[ComboOffer]:
+        now = datetime.now(timezone.utc)
+        promotion_ids = list(session.scalars(
+            select(Promotion.id)
+            .join(PromotionProduct, PromotionProduct.promotion_id == Promotion.id)
+            .where(
+                PromotionProduct.product_id == product_id,
+                Promotion.kind == "combo",
+                Promotion.is_active.is_(True),
+                Promotion.starts_at <= now,
+                Promotion.ends_at >= now,
+            )
+        ))
+        if not promotion_ids:
+            return []
+        promotions = {promotion.id: promotion for promotion in session.scalars(
+            select(Promotion).where(Promotion.id.in_(promotion_ids)).order_by(Promotion.id)
+        )}
+        members: dict[int, list[ComboProduct]] = defaultdict(list)
+        rows = session.execute(
+            select(PromotionProduct.promotion_id, Product.id, Product.slug, Product.name)
+            .join(Product, Product.id == PromotionProduct.product_id)
+            .where(PromotionProduct.promotion_id.in_(promotion_ids), Product.is_active.is_(True))
+            .order_by(PromotionProduct.promotion_id, Product.id)
+        ).all()
+        member_ids = {row[1] for row in rows}
+        min_prices = dict(session.execute(
+            select(ProductVariant.product_id, func.min(ProductVariant.unit_price_minor))
+            .where(ProductVariant.product_id.in_(member_ids), ProductVariant.is_active.is_(True))
+            .group_by(ProductVariant.product_id)
+        ).all())
+        for promotion_id, member_id, slug, name in rows:
+            members[promotion_id].append(ComboProduct(
+                product_id=member_id, slug=slug, name=name, min_price_minor=min_prices.get(member_id),
+            ))
+        return [
+            ComboOffer(
+                promotion_id=promotion_id,
+                name=promotions[promotion_id].name,
+                discount_minor=promotions[promotion_id].discount_value,
+                products=members[promotion_id],
+            )
+            for promotion_id in promotion_ids
+            if any(member.product_id == product_id for member in members[promotion_id])
+            and len(members[promotion_id]) >= 2
+        ]
 
     @staticmethod
     def _product_info(product: Product, category: Category, brand: Brand | None) -> ProductInfo:

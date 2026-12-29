@@ -135,3 +135,82 @@ def test_dashboard_aggregates_paid_revenue_orders_and_low_stock(client, users):
     assert data["inventory_summary"]["low_stock_skus"] == 1
     assert [item["sku"] for item in data["low_stock_items"]] == ["ROAD-M"]
     assert [order["order_code"] for order in data["recent_orders"]] == ["CG-2026-002", "CG-2026-001"]
+
+
+def test_revenue_series_supports_periods_and_brand_product_filters(client, users):
+    from app.model.brand import Brand
+
+    now = datetime.now(timezone.utc)
+    with db.session() as session:
+        category = Category(name="Phụ kiện", slug="phu-kien")
+        session.add(category)
+        session.flush()
+        brand_a = Brand(name="Brand A", slug="brand-a")
+        brand_b = Brand(name="Brand B", slug="brand-b")
+        session.add_all([brand_a, brand_b])
+        session.flush()
+        product_a = Product(category_id=category.id, brand_id=brand_a.id, name="Mũ A", slug="mu-a",
+                            product_type="accessory", is_active=True)
+        product_b = Product(category_id=category.id, brand_id=brand_b.id, name="Bình B", slug="binh-b",
+                            product_type="accessory", is_active=True)
+        session.add_all([product_a, product_b])
+        session.flush()
+        v_a = ProductVariant(product_id=product_a.id, sku="MU-A", unit_price_minor=7000000, is_active=True)
+        v_b = ProductVariant(product_id=product_b.id, sku="BINH-B", unit_price_minor=5000000, is_active=True)
+        session.add_all([v_a, v_b])
+        session.flush()
+
+        def make_order(code, status, payment, created_at):
+            return Order(
+                user_id=users["customer"]["id"], order_code=code, checkout_key=code, checkout_fingerprint=code,
+                status=status, payment_status=payment, created_at=created_at, recipient_name="Test",
+                recipient_phone="0901234567", shipping_address_text="HCM", delivery_method="standard",
+                currency="VND", subtotal_minor=0, discount_minor=0, shipping_fee_minor=0, total_minor=0,
+            )
+
+        paid = make_order("CG-REV-1", "COMPLETED", "PAID", now - timedelta(minutes=10))
+        unpaid = make_order("CG-REV-2", "PENDING_PAYMENT", "UNPAID", now)
+        cancelled = make_order("CG-REV-3", "CANCELLED", "PAID", now)
+        session.add_all([paid, unpaid, cancelled])
+        session.flush()
+        paid.subtotal_minor = paid.total_minor = 12000000
+        session.add_all([
+            OrderItem(order_id=paid.id, variant_id=v_a.id, sku_at_purchase="MU-A", product_name_at_purchase="Mũ A",
+                      unit_price_minor=7000000, quantity=1, line_subtotal_minor=7000000),
+            OrderItem(order_id=paid.id, variant_id=v_b.id, sku_at_purchase="BINH-B", product_name_at_purchase="Bình B",
+                      unit_price_minor=5000000, quantity=1, line_subtotal_minor=5000000),
+        ])
+        unpaid_item = OrderItem(order_id=unpaid.id, variant_id=v_a.id, sku_at_purchase="MU-A",
+                                     product_name_at_purchase="Mũ A", unit_price_minor=7000000, quantity=1,
+                                     line_subtotal_minor=7000000)
+        session.add(unpaid_item)
+        session.commit()
+        brand_a_id, product_b_id = brand_a.id, product_b.id
+
+    headers = users["admin"]["headers"]
+
+    def series(params=""):
+        response = client.get(f"{URL}/revenue{params}", headers=headers)
+        assert response.status_code == 200, response.text
+        return response.json()["data"]
+
+    day = series()
+    assert len(day) == 30
+    assert sum(point["revenue_minor"] for point in day) == 12000000
+    assert sum(point["paid_orders"] for point in day) == 1
+
+    month = series("?period=month")
+    assert len(month) == 12
+    assert month[-1]["revenue_minor"] == 12000000
+    assert month[-1]["paid_orders"] == 1
+
+    year = series("?period=year")
+    assert len(year) == 5
+    assert year[-1]["revenue_minor"] == 12000000
+
+    brand_total = series(f"?brand_id={brand_a_id}")
+    assert sum(point["revenue_minor"] for point in brand_total) == 7000000
+    product_total = series(f"?product_id={product_b_id}")
+    assert sum(point["revenue_minor"] for point in product_total) == 5000000
+
+    assert client.get(f"{URL}/revenue?period=week", headers=headers).status_code == 422

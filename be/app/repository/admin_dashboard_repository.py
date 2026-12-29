@@ -1,5 +1,7 @@
 """Database aggregations for BS-15 admin dashboard."""
 
+from datetime import UTC, date, datetime, time, timedelta
+
 from sqlalchemy import and_, case, func, select
 from sqlalchemy.orm import Session
 
@@ -15,14 +17,90 @@ from app.schema.admin_dashboard_schema import (
     AdminDashboardLowStockItem,
     AdminDashboardRecentOrder,
     AdminDashboardResponse,
+    AdminDashboardRevenuePoint,
 )
 
 LOW_STOCK_THRESHOLD = 3
 LOW_STOCK_LIMIT = 8
 RECENT_ORDERS_LIMIT = 6
+REVENUE_PERIODS: dict[str, tuple[str, int]] = {
+    "day": ("day", 30),
+    "month": ("month", 12),
+    "year": ("year", 5),
+}
+
+
+def _add_months(first_of_month: date, months: int) -> date:
+    index = first_of_month.month - 1 + months
+    return date(first_of_month.year + index // 12, index % 12 + 1, 1)
 
 
 class AdminDashboardRepository:
+    def get_revenue_series(
+        self,
+        session: Session,
+        brand_id: int | None = None,
+        product_id: int | None = None,
+        period: str = "day",
+    ) -> list[AdminDashboardRevenuePoint]:
+        unit, count = REVENUE_PERIODS[period]
+        today = datetime.now(UTC).date()
+        if unit == "day":
+            buckets = [today - timedelta(days=count - 1 - i) for i in range(count)]
+        elif unit == "month":
+            first_of_month = today.replace(day=1)
+            buckets = [_add_months(first_of_month, i - (count - 1)) for i in range(count)]
+        else:
+            buckets = [date(today.year - (count - 1) + i, 1, 1) for i in range(count)]
+        start = buckets[0]
+
+        paid_predicate = and_(
+            func.upper(Order.payment_status) == "PAID",
+            func.upper(Order.status) != "CANCELLED",
+            Order.created_at >= datetime.combine(start, time.min, tzinfo=UTC),
+        )
+        bucket = func.date(func.date_trunc(unit, Order.created_at))
+
+        if brand_id is None and product_id is None:
+            rows = session.execute(
+                select(
+                    bucket.label("bucket"),
+                    func.coalesce(func.sum(Order.total_minor), 0),
+                    func.count(Order.id),
+                )
+                .where(paid_predicate)
+                .group_by(bucket)
+            ).all()
+        else:
+            # Filtered: sum only the matching order lines, so an order is never counted twice.
+            filters = []
+            if product_id is not None:
+                filters.append(Product.id == product_id)
+            if brand_id is not None:
+                filters.append(Product.brand_id == brand_id)
+            rows = session.execute(
+                select(
+                    bucket.label("bucket"),
+                    func.coalesce(func.sum(OrderItem.unit_price_minor * OrderItem.quantity), 0),
+                    func.count(func.distinct(Order.id)),
+                )
+                .select_from(OrderItem)
+                .join(Order, Order.id == OrderItem.order_id)
+                .join(ProductVariant, ProductVariant.id == OrderItem.variant_id)
+                .join(Product, Product.id == ProductVariant.product_id)
+                .where(paid_predicate, *filters)
+                .group_by(bucket)
+            ).all()
+
+        by_bucket: dict[date, tuple[int, int]] = {
+            day: (int(revenue or 0), int(count_ or 0)) for day, revenue, count_ in rows
+        }
+        points = []
+        for day in buckets:
+            revenue, count_ = by_bucket.get(day, (0, 0))
+            points.append(AdminDashboardRevenuePoint(date=day, revenue_minor=revenue, paid_orders=count_))
+        return points
+
     def get_summary(self, session: Session) -> AdminDashboardResponse:
         active_products = (
             session.scalar(

@@ -1,6 +1,6 @@
 """Schemas for BS-15 admin dashboard real-time metrics."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel
 
@@ -38,6 +38,12 @@ class AdminDashboardRecentOrder(BaseModel):
     recipient_name: str
     customer_name: str | None = None
     customer_email: str | None = None
+
+
+class AdminDashboardRevenuePoint(BaseModel):
+    date: date
+    revenue_minor: int
+    paid_orders: int
 
 
 class AdminDashboardResponse(BaseModel):

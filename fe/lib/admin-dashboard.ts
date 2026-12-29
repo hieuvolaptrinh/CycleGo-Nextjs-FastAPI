@@ -33,6 +33,12 @@ export type AdminDashboardRecentOrder = {
   customer_email: string | null;
 };
 
+export type AdminDashboardRevenuePoint = {
+  date: string;
+  revenue_minor: number;
+  paid_orders: number;
+};
+
 export type AdminDashboardSummary = {
   active_products: number;
   total_orders: number;

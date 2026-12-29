@@ -150,12 +150,13 @@ function StockSummary({
           ))}
         </dl>
       </div>
-      <div className="mt-4 border-t border-navy-100 pt-3">
+      <div className="mt-4 flex min-h-32 flex-1 flex-col border-t border-navy-100 pt-3">
         <h3 className="text-[12px] font-semibold text-navy-900">
           Sắp hết / hết hàng
         </h3>
         {items.length ? (
-          <ul className="mt-2 divide-y divide-navy-100">
+          <div className="relative mt-2 flex-1">
+            <ul className="absolute inset-0 divide-y divide-navy-100 overflow-y-auto">
             {items.map((item) => (
               <li key={item.variant_id}>
                 <Link
@@ -189,6 +190,7 @@ function StockSummary({
               </li>
             ))}
           </ul>
+          </div>
         ) : (
           <p className="py-4 text-[12px] text-fg-muted">
             Tất cả mã hàng đang bán đều còn trên 3 chiếc.

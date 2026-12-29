@@ -12,7 +12,7 @@ import type { AdminOrdersPage } from "@/lib/types";
 import { AdminEmpty, AdminHeading } from "../layout/admin-heading";
 
 type Customer = { id: number; full_name: string | null; email: string | null; phone_number: string | null };
-type CustomerDetail = Customer & { order_count: number; total_spent_minor: number };
+type CustomerDetail = Customer & { order_count: number; total_spent_minor: number; vip_tier_code: string | null };
 type CustomerPage = { items: Customer[]; page: number; page_size: number; total: number };
 
 type Result<T> = { path: string; attempt: number } & ({ data: T } | { error: string });
@@ -172,6 +172,7 @@ export function AdminCustomerDetails({ customerId }: { customerId: number }) {
             <CustomerFact label="Số điện thoại">{current.data.phone_number || "—"}</CustomerFact>
             <CustomerFact label="Tổng số đơn">{current.data.order_count}</CustomerFact>
             <CustomerFact label="Chi tiêu từ đơn hoàn tất">{formatVnd(current.data.total_spent_minor)}</CustomerFact>
+            <CustomerFact label="Hạng VIP">{current.data.vip_tier_code ?? "Chưa đạt hạng"}</CustomerFact>
           </dl>
           <CustomerOrders customerId={customerId} />
         </>}

@@ -397,7 +397,7 @@ export function SalePromotionEditor({
                     </p>
                   )}
                   <p className="mt-2 text-caption text-fg-muted">
-                    Giá ước tính phía trình duyệt; số tiền cuối cùng trên đơn do Checkout (DH05) chốt.
+                    Giá ước tính phía trình duyệt; số tiền cuối cùng được hệ thống chốt tại bước thanh toán.
                   </p>
                 </div>
               )}

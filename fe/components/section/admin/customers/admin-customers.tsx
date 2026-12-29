@@ -35,6 +35,14 @@ const detailLink =
 const dateFormat = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" });
 const countFormat = new Intl.NumberFormat("vi-VN");
 
+function formatSafeCount(value: number | null | undefined): string {
+  return typeof value === "number" && Number.isFinite(value) ? countFormat.format(value) : "—";
+}
+
+function formatSafeVnd(value: number | null | undefined): string {
+  return typeof value === "number" && Number.isFinite(value) ? formatVnd(value) : "—";
+}
+
 const ORDER_STATUS_TONE: Record<OrderStatusTone, string> = {
   warning: "bg-warning-50 text-warning-600",
   success: "bg-success-50 text-success-600",
@@ -265,10 +273,10 @@ export function AdminCustomers() {
                         {customer.phone_number || "—"}
                       </td>
                       <td className="hidden h-11 px-3 py-2.5 text-right tabular-nums text-fg-muted sm:table-cell">
-                        {countFormat.format(customer.order_count)}
+                        {formatSafeCount(customer.order_count)}
                       </td>
                       <td className="h-11 px-4 py-2.5 text-right font-medium text-fg tabular-nums whitespace-nowrap">
-                        {formatVnd(customer.total_spent_minor)}
+                        {formatSafeVnd(customer.total_spent_minor)}
                       </td>
                       <td className="h-11 px-4 py-2.5">
                         <VipTierBadge tier={customer.vip_tier} />
@@ -446,10 +454,10 @@ export function AdminCustomerDetails({ customerId }: { customerId: number }) {
               <span className="tabular-nums">{current.data.phone_number || "—"}</span>
             </CustomerFact>
             <CustomerFact label="Tổng số đơn">
-              <span className="tabular-nums">{countFormat.format(current.data.order_count)}</span>
+              <span className="tabular-nums">{formatSafeCount(current.data.order_count)}</span>
             </CustomerFact>
             <CustomerFact label="Chi tiêu đơn hoàn tất">
-              <span className="tabular-nums">{formatVnd(current.data.total_spent_minor)}</span>
+              <span className="tabular-nums">{formatSafeVnd(current.data.total_spent_minor)}</span>
             </CustomerFact>
             <CustomerFact label="Hạng VIP">
               <div className="flex flex-col items-start gap-1">

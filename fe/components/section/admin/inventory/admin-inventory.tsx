@@ -357,7 +357,7 @@ export function AdminInventory() {
                 <dd className="font-semibold tabular-nums text-fg">{variants.length}</dd>
               </div>
               <div>
-                <dt className="text-caption text-fg-muted">Tổng tồn (on_hand)</dt>
+                <dt className="text-caption text-fg-muted">Tổng tồn kho</dt>
                 <dd className="font-semibold tabular-nums text-fg">{totals.onHand}</dd>
               </div>
               <div>
@@ -425,7 +425,7 @@ export function AdminInventory() {
                   <th scope="col" className="px-4 py-2.5">SKU</th>
                   <th scope="col" className="px-4 py-2.5">Size / Màu</th>
                   <th scope="col" className="px-4 py-2.5 text-right">Giá bán</th>
-                  <th scope="col" className="px-4 py-2.5">Tồn kho (on_hand)</th>
+                  <th scope="col" className="px-4 py-2.5">Tồn kho</th>
                   <th scope="col" className="hidden px-4 py-2.5 text-right md:table-cell">Đang giữ</th>
                   <th scope="col" className="px-4 py-2.5 text-right">Còn bán</th>
                   <th scope="col" className="hidden px-4 py-2.5 sm:table-cell">Trạng thái</th>

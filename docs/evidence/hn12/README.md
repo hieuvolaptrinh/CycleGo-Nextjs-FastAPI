@@ -1,6 +1,10 @@
 # HN12 · Kiểm thử liên hoàn luồng mua hàng
 
+**Cập nhật 29/12/2026** · Đã nhận VH07. Luồng mua đến khi tạo và hủy đơn đạt ở hai kích thước. Chưa xác nhận Stripe và Mailtrap thật. [Kết quả và video](vh07-retest.md) · [Đối chiếu HN04–HN12](vh07-mapping.md) · [Phiếu lỗi](Phieu_Loi_BugLog.csv)
+
 Cao Thị Hân · 26/12/2026 · [Phân công, dòng 16](https://docs.google.com/spreadsheets/d/1oWJbf8u5xGzHfyrTXOfbTPt03X9njaRQ/edit?gid=1700282819#gid=1700282819&range=A16:P16) · [Thư mục minh chứng](https://drive.google.com/drive/folders/17viquAaW_I--MhzRKp5d0FtLQH__Ibdq)
+
+## Lượt đầu ngày 26/12/2026
 
 **Cả hai lượt đều tạo được đơn, kiểm tra trạng thái chờ thanh toán và hủy đơn để hoàn tồn.** Hai lỗi vùng bấm đã được sửa. HN-QA-05 cần xác nhận thời điểm cảnh báo vượt tồn. Chưa có bộ ca VH07 của Vy Hậu để đối chiếu, nên bảng dưới dùng tiêu chí HN12 và các bước thực tế đã chạy. Chưa kiểm tra giao dịch Stripe hay thanh toán thành công.
 

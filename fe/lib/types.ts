@@ -153,17 +153,20 @@ export type AdminOrderStatusUpdateResponse = {
 };
 
 export type AdminPromotionStatus = "inactive" | "upcoming" | "active" | "expired";
+export type AdminPromotionKind = "sale" | "combo";
+export type AdminPromotionDiscountType = "percent" | "fixed";
 
 export type AdminPromotion = {
   id: number;
   name: string;
-  kind: "sale";
-  discount_type: "percent";
+  kind: AdminPromotionKind;
+  discount_type: AdminPromotionDiscountType;
   discount_value: number;
   starts_at: string;
   ends_at: string;
   is_active: boolean;
   product_ids: number[];
+  min_quantity?: number;
   status: AdminPromotionStatus;
 };
 

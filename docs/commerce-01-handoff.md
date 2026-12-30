@@ -35,15 +35,17 @@ Analytics lấy đơn `payment_status=PAID` và không `CANCELLED`, trong N ngà
 
 Hạng VIP tiếp tục tính tự động từ chi tiêu đơn COMPLETED theo quy tắc đang có. `variant_ids=[]` nghĩa là không giới hạn SKU; danh sách có giá trị là bộ lọc trên các product đã chọn, mọi ID phải thuộc product_ids. Bộ tính checkout, preview và giá sale công khai cùng tôn trọng giới hạn SKU. Ưu đãi lớn nhất thắng, hòa thì ID nhỏ hơn, không cộng dồn. VIP không được quảng cáo thành giá sale công khai.
 
-## Migration và kiểm tra
+## Kiểm tra trước khi tích hợp
 
 - Chuỗi Alembic: `ce0100000001` (thuộc tính động) → `ce0100000002` (commerce, trigger kho) → `ce0100000003` (FK ưu đãi-SKU).
 - `python -m pytest tests/unit_tests -q`: **124 passed**, gồm SQLite riêng trong bộ nhớ và HTTP qua TestClient; DB_HOST=127.0.0.1, DB_PORT=1 để ngăn truy cập DB thật.
 - `python -m alembic heads`: một head `ce0100000003`; `python -m compileall -q app migrations` và `git diff --check` thành công.
 - Bổ sung test PostgreSQL `test_bulk_inventory_ledger_rollback` và mở rộng test dashboard/product. Chưa chạy integration PostgreSQL, migration upgrade/downgrade thật hoặc contention: Docker daemon không hoạt động tại worker. SQLite không chứng minh hành vi khóa hoặc trigger PostgreSQL.
 
-## Điểm nối còn lại ở nhánh tích hợp
+## Kết quả tích hợp
 
-Frontend `f9be09f` lưu ghi chú order/customer/inventory trong localStorage; chưa gọi API notes. Bộ lọc nhóm khách hiện tính trên trang frontend, chưa dùng nhóm lưu ở DB. Form promotion hiện dùng sale/combo và product IDs, chưa có điều khiển SKU/VIP/preview. Ghi chú inventory riêng và xóa/sửa ghi chú chưa có API; ledger kho là API riêng.
+Admin dùng API cho ghi chú đơn hàng, khách hàng, nhóm khách và hạng VIP. Lịch sử biến động kho lấy từ trigger PostgreSQL. Ghi chú kho riêng và sửa hoặc xóa ghi chú chưa có API.
 
-Các đường dẫn AI do worker AI phụ trách; không được triển khai trong nhánh commerce. Điều phối viên xử lý seed Core insert với option_signature và fixture cart/order. Cần chạy bộ integration trên PostgreSQL test cô lập sau khi tích hợp các nhánh.
+Chạy `python -m alembic upgrade head` trong `be/` để áp dụng cả migration thương mại và AI. Điểm hợp nhất là `cg24merge001`. Đã kiểm tra nâng cấp từ `b521ca7ce110` với hai SKU có tồn kho và hàng đang giữ, đồng thời xác minh rollback điều chỉnh kho không để lại bản ghi lịch sử.
+
+Đã chạy `python -m pytest tests -q` với PostgreSQL 16 và pgvector trong container riêng. Cả 472 test đều qua, bao gồm trường hợp tạo 23 trong 24 tổ hợp và giới hạn ưu đãi cho một SKU. Test AI mô phỏng Cloudflare. Xem [hướng dẫn lập chỉ mục](../be/README-AI.md) trước khi chuyển mô hình.

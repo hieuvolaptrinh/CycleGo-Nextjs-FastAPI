@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatPrice } from "@/lib/storefront/catalog"
+import { formatVariantOptionsLabel } from "@/lib/variant-options"
 
 import { CartSuggestions } from "./cart-suggestions"
 import { useCart } from "./cart-provider"
@@ -80,7 +81,7 @@ export function CartDrawer({ className }: CartDrawerProps = {}) {
                           <ProductThumbnail src={item.image_url || undefined} alt={item.product_name} className="size-20 rounded-lg border-navy-100 bg-navy-50" />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0"><p className="truncate text-sm font-semibold text-navy-900">{item.product_name}</p><p className="mt-1 text-caption text-fg-muted">{[item.size && `Cỡ ${item.size}`, item.color].filter(Boolean).join(" · ") || item.sku}</p></div>
+                              <div className="min-w-0"><p className="truncate text-sm font-semibold text-navy-900">{item.product_name}</p><p className="mt-1 text-caption text-fg-muted">{formatVariantOptionsLabel(item, item.sku)}</p></div>
                               <Button type="button" variant="ghost" size="icon-xs" disabled={isMutating} aria-label={`Xóa ${item.product_name}`} className="text-fg-muted hover:bg-danger-50 hover:text-danger-600" onClick={() => void removeItem(item.id).catch(() => undefined)}><Trash2 className="size-3.5" aria-hidden="true" /></Button>
                             </div>
                             <div className="mt-3 flex items-center justify-between gap-2">

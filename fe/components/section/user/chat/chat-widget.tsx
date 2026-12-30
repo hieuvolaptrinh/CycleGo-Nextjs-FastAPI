@@ -10,6 +10,7 @@ import { StoreButton, storeInputClasses } from "@/components/storefront"
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 import { askChatbot, type ChatAnswer, type ChatProduct } from "@/lib/api/rag"
 import { formatVnd } from "@/lib/format"
+import { formatVariantOptionsLabel } from "@/lib/variant-options"
 
 import { ProductThumbnail } from "../cart/product-thumbnail"
 
@@ -184,7 +185,7 @@ function ProductLink({ product, onNavigate }: { product: ChatProduct; onNavigate
       <span className="min-w-0 flex-1">
         <span className="block text-body-sm font-semibold wrap-anywhere text-navy-900">{product.name}</span>
         <span className="block text-caption text-fg-muted">
-          {[product.size && `Cỡ ${product.size}`, product.color, product.sku].filter(Boolean).join(" · ")}
+          {[formatVariantOptionsLabel(product, ""), product.sku].filter(Boolean).join(" · ")}
         </span>
         <span className="mt-1 flex items-center justify-between gap-2">
           <span className="text-body-sm font-semibold text-brand-700 tabular-nums">{formatVnd(product.unit_price_minor)}</span>

@@ -24,6 +24,7 @@ export type CheckoutQuote = ShippingQuote & {
   discounts: OrderDiscount[]
   not_applied: { promotion_id: number; promotion_name: string; promotion_kind: "sale" | "combo" | "vip"; reason: NotAppliedReason }[]
   items: { variant_id: number; sku: string; product_name: string; size: string | null; color: string | null;
+    options?: Record<string, string> | null; color_hex?: string | null;
     quantity: number; unit_price_minor: number; line_subtotal_minor: number }[]
 }
 
@@ -65,6 +66,8 @@ export type CustomerOrderItem = {
   product_name_at_purchase: string
   size_at_purchase: string | null
   color_at_purchase: string | null
+  options_at_purchase?: Record<string, string> | null
+  color_hex?: string | null
   unit_price_minor: number
   quantity: number
   line_subtotal_minor: number

@@ -11,6 +11,7 @@ import { createCheckoutOrder, getCheckoutQuote, getOrder, type DeliveryMethod, t
 import { persistAddress } from "@/lib/api/profile";
 import { readStockConflicts, type StockConflict } from "@/lib/checkout-stock";
 import { formatVnd as formatPrice } from "@/lib/format";
+import { formatVariantOptionsLabel } from "@/lib/variant-options";
 import { prepareCheckoutAttempt, rememberCheckoutOrder, clearCheckoutAttempt, readExistingOrderCode } from "@/lib/checkout-attempt";
 import { orderHref } from "@/lib/payment";
 import { checkoutPaymentState } from "@/lib/checkout-payment-state";
@@ -249,7 +250,7 @@ function CheckoutForm() {
             const quotedItem = quote?.items.find((entry) => entry.variant_id === item.variant_id);
             return <article key={item.id} className="space-y-2 border-b border-navy-100 pb-4">
               <h3 className="text-h3 text-navy-900">{item.product_name}</h3>
-              <p>{[item.sku, item.size, item.color].filter(Boolean).join(" · ")}</p>
+              <p>{[item.sku, formatVariantOptionsLabel(item, "")].filter(Boolean).join(" · ")}</p>
               <p>{item.quantity} × {formatPrice(quotedItem?.unit_price_minor ?? item.unit_price_minor)} = {formatPrice(quotedItem?.line_subtotal_minor ?? item.line_subtotal_minor)}</p>
               {conflict && <div role="alert" className="space-y-2 text-danger-600">
                 <p>{conflict.available === null ? "Phiên bản này đã ngừng bán hoặc không còn tồn tại."

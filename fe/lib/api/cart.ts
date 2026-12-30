@@ -7,6 +7,8 @@ export type CartItem = {
   product_name: string
   size: string | null
   color: string | null
+  options?: Record<string, string> | null
+  color_hex?: string | null
   image_url: string | null
   unit_price_minor: number
   available_quantity: number

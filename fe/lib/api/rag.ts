@@ -10,6 +10,8 @@ export type ChatProduct = {
   sku: string
   size: string | null
   color: string | null
+  options?: Record<string, string> | null
+  color_hex?: string | null
   unit_price_minor: number
   available_quantity: number
   image_url: string | null

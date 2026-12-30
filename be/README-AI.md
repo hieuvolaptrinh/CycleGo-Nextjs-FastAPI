@@ -38,6 +38,7 @@ thiếu đăng nhập trả 401, tài khoản thường trả 403.
 | GET/PUT/DELETE `/admin/rag/documents/{id}` | Đọc bản gốc / thay nội dung / xóa; PUT dùng cùng body nạp |
 | GET `/admin/rag/documents/{id}/chunks` | `[{chunk_index,content}]`; không trả vector |
 | POST `/admin/rag/sync` | `{updated,unchanged,removed}`; chỉ embed sản phẩm thay đổi hash |
+| GET `/admin/rag/reindex/estimate` | `{documents,chunks,reused,to_embed,estimated_tokens}` cho toàn bộ phần còn lại |
 | POST `/admin/rag/reindex?limit=10` | `{version,processed,ready}`; limit 1–100 tài liệu mỗi lần |
 | POST `/admin/rag/reindex/switch` | `{active_version}`; trả 409 nếu chỉ mục chưa hoàn tất |
 | POST `/admin/rag/reindex/rollback` | `{active_version}`; quay về phiên bản trước |
@@ -82,6 +83,15 @@ Lỗi provider không được tính là lượt chat thành công trong usage.
 Migration `c808ac001024` nối `b521ca7ce110`; tạo bảng BGE song song, giữ nguyên bản gốc
 và bảng vector cũ. Có tài liệu cũ thì active=0, tìm đoạn cũ bằng xếp hạng từ khóa
 PostgreSQL trong thời gian rebuild; không gửi vector mới vào cột vector cũ.
+
+Migration `cg25chunks01` tính SHA-256 trên tiêu đề, ký tự xuống dòng và nội dung từng đoạn.
+Chỉ dùng lại vector có cùng hash và model. Bản cũ thiếu thông tin xác thực đầu vào
+được đánh dấu `unknown`. Ước tính mỗi đầu vào mới duy nhất bằng số byte UTF-8
+chia 3 làm tròn lên, cộng 2 token đặc biệt. Việc tính này không gọi Cloudflare.
+
+Khi admin lưu sản phẩm hoặc biến thể, tác vụ nền đồng bộ riêng sản phẩm đang bán.
+Giá và tồn kho được đọc trực tiếp. Nếu tác vụ lỗi hoặc máy chủ khởi động lại giữa
+chừng, dùng nút đồng bộ sản phẩm để thử lại. Kiểm tra sự kiện `sync_failed` nếu có.
 
 1. Chạy migration trên môi trường được phép.
 2. Gọi reindex nhiều lần đến `ready=true`. Mỗi tài liệu là một checkpoint độc lập;

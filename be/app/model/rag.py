@@ -12,6 +12,7 @@ class Document(SQLModel, table=True):
 
     id: int | None = Field(default=None, primary_key=True)
     title: str
+    catalog_product_id: int | None = Field(default=None, unique=True)
     source_type: str
     content: str
     created_at: datetime = Field(

@@ -1,11 +1,12 @@
 import json
+import logging
 import re
 from time import monotonic
 from threading import Lock
 from collections import OrderedDict
 
 from app.clients.workers_ai import WorkersAI
-from app.repository.rag_index_repository import digest
+from app.repository.rag_index_repository import chunk_key, digest
 from app.services.rag_topics import check_public_document, public_query, topic_for
 
 from app.core.exceptions_handler import AppError, NotFoundError, ValidationError
@@ -101,22 +102,66 @@ class RagService:
         self.vip_service = vip_service
         self.cache = cache
 
+    def estimate_rebuild(self):
+        pending = self.repository.estimate_documents(split_content)
+        sizes = {}
+        total = 0
+        for _, doc in pending:
+            for chunk in split_content(doc):
+                text = f"{doc.title}\n{chunk}"
+                total += 1
+                # Approximation only: three UTF-8 bytes per token, plus special tokens.
+                sizes[chunk_key(text)] = (len(text.encode()) + 2) // 3 + 2
+        known = self.repository.cached_vectors(sizes, estimate=True)
+        missing = sizes.keys() - known.keys()
+        return dict(documents=len(pending), chunks=total, reused=total - len(missing),
+                    to_embed=len(missing), estimated_tokens=sum(sizes[k] for k in missing))
+
     def _prepare(self, request):
         check_public_document(request.title + "\n" + request.content)
         chunks = split_content(request)
         topic = "catalog" if request.source_type == "catalog" else topic_for(request.title + " " + request.content)
         if topic not in ("policy", "catalog"):
             topic = "general"
-        vectors = []
-        for start in range(0, len(chunks), 8):
-            vectors.extend(self.provider.embed([f"{request.title}\n{chunk}" for chunk in chunks[start:start+8]]))
-        return chunks, vectors, topic
+        texts = [f"{request.title}\n{chunk}" for chunk in chunks]
+        keys = [chunk_key(text) for text in texts]
+        inputs = dict(zip(keys, texts, strict=True))
+        vectors = self.repository.cached_vectors(inputs)
+        missing = [key for key in inputs if key not in vectors]
+        for start in range(0, len(missing), 8):
+            batch = missing[start:start+8]
+            fresh = self.provider.embed([inputs[key] for key in batch])
+            vectors.update(zip(batch, fresh, strict=True))
+        return chunks, [vectors[key] for key in keys], topic
 
     def ingest(self, request, admin_id, document_id=None):
         chunks, vectors, topic = self._prepare(request)
         saved = self.repository.save(request, chunks, vectors, topic, document_id)
         log_admin_change(admin_id, "update" if document_id else "create", "rag_document", saved.id)
         return saved
+
+    def sync_product(self, product_id, admin_id):
+        """Run after the product transaction. Manual catalog sync retries any failure."""
+        try:
+            documents = self.repository.catalog_documents(product_id)
+            linked_id, previous = self.repository.linked_document(product_id)
+            if not documents:
+                if linked_id is not None:
+                    self.repository.delete(linked_id)
+                return
+            doc = documents[0]
+            if digest(doc) != previous:
+                chunks, vectors, topic = self._prepare(doc)
+                if self.repository.catalog_documents(product_id) == documents:
+                    saved = self.repository.save(doc, chunks, vectors, topic)
+                    log_admin_change(admin_id, "update", "rag_document", saved.id)
+        except Exception as exc:
+            logger = logging.getLogger(__name__)
+            logger.warning("Catalog sync failed for product %s (%s)", product_id, type(exc).__name__)
+            try:
+                self.repository.event("sync_failed", str(product_id))
+            except Exception:
+                logger.warning("Could not record sync failure for product %s", product_id)
 
     def sync_catalog(self, admin_id):
         documents = self.repository.catalog_documents()

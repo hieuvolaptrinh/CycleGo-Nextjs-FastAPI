@@ -16,6 +16,7 @@ class CatalogDocument(BaseModel):
     """A product written by the catalog sync, never by the ingest form."""
 
     title: str
+    catalog_product_id: int | None = None
     source_type: Literal["catalog"] = "catalog"
     content: str
 

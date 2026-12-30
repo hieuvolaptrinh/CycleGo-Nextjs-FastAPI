@@ -16,6 +16,8 @@ class IndexedChunk(SQLModel, table=True):
     content: str
     topic: str
     source_hash: str
+    chunk_hash: str = Field(max_length=64, index=True)
+    embedding_model: str
     embedding: list[float] = Field(sa_type=VECTOR(1024))
 
 

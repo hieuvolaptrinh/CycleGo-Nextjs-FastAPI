@@ -96,6 +96,33 @@ def test_admin_write_routes_require_role_before_provider_calls(api):
     provider.chat.assert_not_called()
 
 
+def test_reuse_by_model_and_input_across_rebuilds(api):
+    client, provider, repo = api
+    login("admin")
+    docs = BASE + "/admin/rag/documents"
+    index = BASE + "/admin/rag/reindex"
+    payload = dict(title="Hướng dẫn", source_type="json", content='["Khung", "Yên", "Khung"]')
+    doc = client.post(docs, json=payload).json()["data"]["id"]
+    assert len(provider.embed.call_args.args[0]) == 2
+    provider.embed.reset_mock()
+    estimate = client.get(index + "/estimate").json()["data"]
+    assert estimate == dict(documents=1, chunks=3, reused=3, to_embed=0, estimated_tokens=0)
+    with repo.session_factory() as session:
+        assert session.get(AIState, 1).candidate is None
+    assert client.post(index).json()["data"]["ready"]
+    assert client.post(index + "/switch").status_code == 200
+    assert client.post(index).json()["data"]["ready"]
+    provider.embed.assert_not_called()
+    payload["content"] = '["Khung", "Phanh", "Khung"]'
+    assert client.put(f"{docs}/{doc}", json=payload).status_code == 200
+    provider.embed.assert_called_once_with(['Hướng dẫn\n"Phanh"'])
+    assert client.post(index).json()["data"]["ready"]
+    provider.embed.assert_called_once()
+    payload["title"] = "Tên khác"
+    assert client.put(f"{docs}/{doc}", json=payload).status_code == 200
+    assert len(provider.embed.call_args.args[0]) == 2
+
+
 def test_rebuild_resume_switch_and_rollback(api):
     client, provider, repo = api
     login("admin")
@@ -103,9 +130,17 @@ def test_rebuild_resume_switch_and_rollback(api):
     index = BASE+"/admin/rag/reindex"
     body = {"title": "Bảo hành", "source_type": "text", "content": "Bảo hành khung trong một năm."}
     doc = client.post(url, json=body).json()["data"]["id"]
-    client.post(url, json={**body, "title": "Hướng dẫn"})
+    second = {**body, "title": "Hướng dẫn"}
+    second_id = client.post(url, json=second).json()["data"]["id"]
     assert client.post(index+"?limit=1").json()["data"]["ready"] is False
     assert client.post(index+"/switch").status_code == 409
+    # Simulate a vector from a different embedding model. Only this document needs a call.
+    with repo.session_factory() as session:
+        row = session.scalar(select(IndexedChunk).where(IndexedChunk.document_id != doc))
+        row.embedding_model = "another-model"
+        session.commit()
+    estimate = client.get(index + "/estimate").json()["data"]
+    assert estimate["to_embed"] == 1 and estimate["estimated_tokens"] > 0
     provider.embed.side_effect = AppError(429, "AI_LIMIT", "Thử lại sau.")
     assert client.post(index).status_code == 429
     provider.embed.side_effect = lambda texts: [VECTOR for _ in texts]
@@ -115,6 +150,9 @@ def test_rebuild_resume_switch_and_rollback(api):
     assert client.post(index).json()["data"]["processed"] == 1
     assert client.post(index).json()["data"]["processed"] == 0
     assert client.post(index+"/switch").json()["data"]["active_version"] == 2
+    assert client.post(index+"/rollback").status_code == 409
+    # Refresh the incompatible document in both the active and previous indexes.
+    assert client.put(f"{url}/{second_id}", json=second).status_code == 200
     assert client.post(index+"/rollback").json()["data"]["active_version"] == 1
     assert client.get(f"{url}/{doc}").json()["data"]["content"] == "Hai năm."
     assert client.get(f"{url}/{doc}/chunks").json()["data"][0]["content"] == "Hai năm."

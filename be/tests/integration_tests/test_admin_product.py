@@ -440,6 +440,43 @@ def test_validation_conflicts_missing_refs_and_filters(client, users, catalog_re
     assert bike["id"] != acc["id"]
 
 
+def test_auto_sync_after_save_skips_price_and_handles_provider_failure(client, users, catalog_refs, monkeypatch):
+    from app.clients.workers_ai import WorkersAI
+    from app.model.ai import AIState, AIEvent
+    from app.model.rag import Document
+
+    with db.session() as session:
+        session.add(AIState())
+        session.commit()
+    embed = Mock(side_effect=lambda texts: [[1.0] * 1024 for _ in texts])
+    monkeypatch.setattr(WorkersAI, "embed", embed)
+    headers = users["admin"]["headers"]
+    created = client.post(URL, headers=headers, json=_bike_payload(catalog_refs))
+    assert created.status_code == 200, created.text
+    product_id = created.json()["data"]["id"]
+    path = f"{URL}/{product_id}"
+    assert embed.call_count == 1
+    assert client.patch(path, headers=headers, json={"unit_price_minor": 100}).status_code == 200
+    assert embed.call_count == 1
+    version = client.get(path + "/editor", headers=headers).json()["data"]["version"]
+    updated = client.patch(path + "/with-variants", headers=headers,
+                           json={"version": version, "name": "Tên mới", "description": "Khung nhôm"})
+    assert updated.status_code == 200, updated.text
+    assert embed.call_count == 2
+    with db.session() as session:
+        doc = session.scalars(select(Document)).one()
+        assert doc.catalog_product_id == product_id and "Khung nhôm" in doc.content
+        assert "Tên mới" in doc.title
+    embed.side_effect = RuntimeError("Offline")
+    assert client.patch(path, headers=headers, json={"name": "Lưu thành công"}).status_code == 200
+    with db.session() as session:
+        assert session.get(Product, product_id).name == "Lưu thành công"
+        assert session.scalar(select(AIEvent).where(AIEvent.action == "sync_failed"))
+    assert client.patch(path, headers=headers, json={"is_active": False}).status_code == 200
+    with db.session() as session:
+        assert session.scalar(select(Document)) is None
+
+
 def test_editor_round_trip_partial_ebike_matrix(client, users, catalog_refs):
     from itertools import product
 

@@ -143,7 +143,11 @@ def test_rag_http(rag_client, monkeypatch):
     assert {item["title"] for item in client.get(base).json()["data"]} == {"Xe", "FAQ"}
     from app.core.exceptions_handler import AppError
     api.embed.side_effect = AppError(502, "AI_VECTOR", "Vector không hợp lệ.")
-    assert client.post(base, json=payload).status_code == 502
+    calls = api.embed.call_count
+    assert client.post(base, json=payload).status_code == 201
+    assert api.embed.call_count == calls
+    assert client.post(base, json={**payload, "content": "Bảo hành hai năm."}).status_code == 502
+    assert api.embed.call_count == calls + 1
     assert len(client.get(base).json()["data"]) == 2
     assert client.delete(f"{base}/{document['id']}").status_code == 200
     assert client.delete(f"{base}/{document['id']}").status_code == 404

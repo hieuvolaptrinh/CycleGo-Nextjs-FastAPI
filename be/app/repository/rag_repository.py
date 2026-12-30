@@ -47,7 +47,13 @@ class RagRepository(RagIndexRepository):
             session.commit()
             return result.rowcount
 
-    def catalog_documents(self) -> list[CatalogDocument]:
+    def linked_document(self, product_id):
+        with self.session_factory() as session:
+            state(session)
+            row = session.scalar(select(Document).where(Document.catalog_product_id == product_id))
+            return (row.id, digest(row)) if row else (None, None)
+
+    def catalog_documents(self, product_id=None) -> list[CatalogDocument]:
         """One document per product on sale. Price and stock stay out: chat reads them live."""
         query = (
             select(Product, Category.name, Brand.name, BicycleSpecs, ProductVariant)
@@ -58,6 +64,8 @@ class RagRepository(RagIndexRepository):
             .where(Product.is_active.is_(True), ProductVariant.is_active.is_(True))
             .order_by(Product.id, ProductVariant.id)
         )
+        if product_id is not None:
+            query = query.where(Product.id == product_id)
         documents: dict[int, CatalogDocument] = {}
         with self.session_factory() as session:
             for product, category, brand, specs, variant in session.execute(query):
@@ -70,7 +78,9 @@ class RagRepository(RagIndexRepository):
                             ("Cỡ bánh (inch)", specs.wheel_size_inches), ("Khung", specs.frame_material),
                             ("Phanh", specs.brake_type), ("Số tốc độ", specs.gear_count),
                         ]
+                    facts.extend([("Mô tả ngắn", product.short_description or None), ("Mô tả", product.description or None)])
                     document = documents[product.id] = CatalogDocument(
+                        catalog_product_id=product.id,
                         title=f"Sản phẩm: {product.name} ({product.slug})",
                         content="\n".join(f"{label}: {value}" for label, value in facts if value is not None),
                     )

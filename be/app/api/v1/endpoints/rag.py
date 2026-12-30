@@ -113,6 +113,12 @@ def update_document(document_id: DocumentId, request: IngestRequest, admin: Admi
     return service.ingest(request, admin.id, document_id)
 
 
+@router.get("/admin/rag/reindex/estimate")
+@inject
+def estimate_rebuild(admin: Admin, service: Service):
+    return service.estimate_rebuild()
+
+
 @router.post("/admin/rag/reindex")
 @inject
 def rebuild(admin: Admin, service: Service, limit: Annotated[int, Query(ge=1, le=100)] = 10):

@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, BackgroundTasks, Depends, Path
 
 from app.core.container import Container
 from app.core.dependencies import get_admin_user
@@ -17,12 +17,14 @@ from app.schema.admin_inventory_schema import (
     AdminVariantUpdate,
 )
 from app.services.admin_inventory_service import AdminInventoryService
+from app.services.rag_service import RagService
 
 router = APIRouter(prefix="/admin", tags=["admin inventory"])
 ProductId = Annotated[int, Path(gt=0, le=2_147_483_647)]
 VariantId = Annotated[int, Path(gt=0, le=2_147_483_647)]
 Sku = Annotated[str, Path(min_length=1, max_length=64)]
 Admin = Annotated[User, Depends(get_admin_user)]
+RagDependency = Annotated[RagService, Depends(Provide[Container.rag_service])]
 Service = Annotated[
     AdminInventoryService, Depends(Provide[Container.admin_inventory_service])
 ]
@@ -41,12 +43,16 @@ def list_variants(
 @router.post("/products/{product_id}/variants", response_model=AdminVariantResponse)
 @inject
 def create_variant(
+    tasks: BackgroundTasks,
+    rag: RagDependency,
     product_id: ProductId,
     payload: AdminVariantCreate,
     admin: Admin,
     service: Service,
 ) -> AdminVariantResponse:
-    return service.create_variant(product_id, payload, admin.id)
+    result = service.create_variant(product_id, payload, admin.id)
+    tasks.add_task(rag.sync_product, result.product_id, admin.id)
+    return result
 
 
 @router.patch(
@@ -55,13 +61,17 @@ def create_variant(
 )
 @inject
 def update_variant(
+    tasks: BackgroundTasks,
+    rag: RagDependency,
     product_id: ProductId,
     variant_id: VariantId,
     payload: AdminVariantUpdate,
     admin: Admin,
     service: Service,
 ) -> AdminVariantResponse:
-    return service.update_variant(product_id, variant_id, payload, admin.id)
+    result = service.update_variant(product_id, variant_id, payload, admin.id)
+    tasks.add_task(rag.sync_product, result.product_id, admin.id)
+    return result
 
 
 @router.delete(
@@ -70,12 +80,16 @@ def update_variant(
 )
 @inject
 def delete_variant(
+    tasks: BackgroundTasks,
+    rag: RagDependency,
     product_id: ProductId,
     variant_id: VariantId,
     admin: Admin,
     service: Service,
 ) -> AdminVariantDeleteResponse:
-    return service.delete_variant(product_id, variant_id, admin.id)
+    result = service.delete_variant(product_id, variant_id, admin.id)
+    tasks.add_task(rag.sync_product, result.product_id, admin.id)
+    return result
 
 
 @router.patch("/inventory/{sku}", response_model=AdminInventoryResponse)

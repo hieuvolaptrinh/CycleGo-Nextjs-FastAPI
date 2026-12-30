@@ -40,6 +40,17 @@ export const getAdminAiUsage = () =>
 
 export const getAdminRagHistory = () => adminApi.get<AdminAiEvent[]>("rag/history");
 
+export type ReindexEstimate = {
+  documents: number;
+  chunks: number;
+  reused: number;
+  to_embed: number;
+  estimated_tokens: number;
+};
+
+export const estimateRagReindex = () =>
+  adminApi.get<ReindexEstimate>("rag/reindex/estimate");
+
 export const reindexRagBatch = (limit = 10) =>
   adminApi.post<RagReindexResult>(`rag/reindex?limit=${Math.min(100, Math.max(1, limit))}`);
 

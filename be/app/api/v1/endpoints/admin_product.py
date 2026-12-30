@@ -4,7 +4,7 @@ import json
 from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Path, Query, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Path, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 
@@ -26,10 +26,12 @@ from app.schema.admin_product_schema import (
 )
 from app.services.admin_product_service import AdminProductService
 from app.services.product_media import stage_photos
+from app.services.rag_service import RagService
 
 router = APIRouter(prefix="/admin", tags=["admin products"])
 ProductId = Annotated[int, Path(gt=0, le=2_147_483_647)]
 Admin = Annotated[User, Depends(get_admin_user)]
+RagDependency = Annotated[RagService, Depends(Provide[Container.rag_service])]
 Service = Annotated[AdminProductService, Depends(Provide[Container.admin_product_service])]
 
 
@@ -56,11 +58,15 @@ def get_product(
 @router.post("/products", response_model=AdminProductResponse)
 @inject
 def create_product(
+    tasks: BackgroundTasks,
+    rag: RagDependency,
     payload: AdminProductCreate,
     admin: Admin,
     service: Service,
 ) -> AdminProductResponse:
-    return service.create(payload, admin.id)
+    result = service.create(payload, admin.id)
+    tasks.add_task(rag.sync_product, result.id, admin.id)
+    return result
 
 
 Photos = Annotated[list[UploadFile] | None, File()]
@@ -77,18 +83,24 @@ def upload_editor_photos(request: Request, admin: Admin, files: Annotated[list[U
 @router.post("/products/with-images", response_model=AdminProductResponse)
 @inject
 def create_with_images(
+    tasks: BackgroundTasks,
+    rag: RagDependency,
     request: Request,
     admin: Admin,
     service: Service,
     payload: Annotated[str, Form()],
     files: Photos = None,
 ) -> AdminProductResponse:
-    return _save_images(request, admin, service, payload, files or [])
+    result = _save_images(request, admin, service, payload, files or [])
+    tasks.add_task(rag.sync_product, result.id, admin.id)
+    return result
 
 
 @router.patch("/products/{product_id}/with-images", response_model=AdminProductResponse)
 @inject
 def update_with_images(
+    tasks: BackgroundTasks,
+    rag: RagDependency,
     product_id: ProductId,
     request: Request,
     admin: Admin,
@@ -96,7 +108,9 @@ def update_with_images(
     payload: Annotated[str, Form()],
     files: Photos = None,
 ) -> AdminProductResponse:
-    return _save_images(request, admin, service, payload, files or [], product_id)
+    result = _save_images(request, admin, service, payload, files or [], product_id)
+    tasks.add_task(rag.sync_product, result.id, admin.id)
+    return result
 
 
 def _save_images(
@@ -135,22 +149,30 @@ def _save_images(
 @router.patch("/products/{product_id}", response_model=AdminProductResponse)
 @inject
 def update_product(
+    tasks: BackgroundTasks,
+    rag: RagDependency,
     product_id: ProductId,
     payload: AdminProductUpdate,
     admin: Admin,
     service: Service,
 ) -> AdminProductResponse:
-    return service.update(product_id, payload, admin.id)
+    result = service.update(product_id, payload, admin.id)
+    tasks.add_task(rag.sync_product, result.id, admin.id)
+    return result
 
 
 @router.delete("/products/{product_id}", response_model=AdminProductDeleteResponse)
 @inject
 def delete_product(
+    tasks: BackgroundTasks,
+    rag: RagDependency,
     product_id: ProductId,
     admin: Admin,
     service: Service,
 ) -> AdminProductDeleteResponse:
-    return service.delete(product_id, admin.id)
+    result = service.delete(product_id, admin.id)
+    tasks.add_task(rag.sync_product, result.id, admin.id)
+    return result
 
 
 @router.get("/products/{product_id}/editor", response_model=ProductEditorResponse)
@@ -161,11 +183,18 @@ def get_editor(product_id: ProductId, admin: Admin, service: Service):
 
 @router.post("/products/with-variants", response_model=ProductEditorResponse, status_code=201)
 @inject
-def create_editor(payload: ProductEditorCreate, admin: Admin, service: Service):
-    return service.save_editor(None, payload, admin.id)
+def create_editor(tasks: BackgroundTasks, rag: RagDependency, payload: ProductEditorCreate, admin: Admin, service: Service):
+    result = service.save_editor(None, payload, admin.id)
+    tasks.add_task(rag.sync_product, result.id, admin.id)
+    return result
 
 
 @router.patch("/products/{product_id}/with-variants", response_model=ProductEditorResponse)
 @inject
-def update_editor(product_id: ProductId, payload: ProductEditorUpdate, admin: Admin, service: Service):
-    return service.save_editor(product_id, payload, admin.id)
+def update_editor(
+    product_id: ProductId, payload: ProductEditorUpdate, admin: Admin, service: Service,
+    tasks: BackgroundTasks, rag: RagDependency,
+):
+    result = service.save_editor(product_id, payload, admin.id)
+    tasks.add_task(rag.sync_product, result.id, admin.id)
+    return result

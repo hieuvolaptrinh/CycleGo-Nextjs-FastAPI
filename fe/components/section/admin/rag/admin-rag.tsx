@@ -44,6 +44,8 @@ import {
 } from "@/lib/admin-ai";
 import {
   askRagPlayground,
+  estimateRagReindex,
+  type ReindexEstimate,
   listAdminAiModels,
   reindexRagBatch,
   rollbackRagIndex,
@@ -107,6 +109,23 @@ export function AdminRag() {
   const [switchingIndex, setSwitchingIndex] = useState(false);
   const [activeVersion, setActiveVersion] = useState<number | null>(null);
   const [reindexError, setReindexError] = useState("");
+
+  const [estimateRevision, setEstimateRevision] = useState(0);
+  const [estimate, setEstimate] = useState<{ revision: number; data?: ReindexEstimate; error?: string }>();
+  const preview = estimate?.revision === estimateRevision ? estimate : undefined;
+
+  useEffect(() => {
+    if (!estimateRevision) return;
+    let current = true;
+    estimateRagReindex()
+      .then((data) => {
+        if (current) setEstimate({ revision: estimateRevision, data });
+      })
+      .catch((error) => {
+        if (current) setEstimate({ revision: estimateRevision, error: errorText(error) });
+      });
+    return () => { current = false; };
+  }, [estimateRevision]);
 
   // Playground state
   const [models, setModels] = useState<string[]>([]);
@@ -281,6 +300,7 @@ export function AdminRag() {
       setReindexError(errorText(error));
     } finally {
       setReindexing(false);
+      setEstimateRevision((n) => n + 1);
     }
   }
 
@@ -301,6 +321,7 @@ export function AdminRag() {
       setReindexError(errorText(error));
     } finally {
       setSwitchingIndex(false);
+      setEstimateRevision((n) => n + 1);
     }
   }
 
@@ -396,7 +417,9 @@ export function AdminRag() {
         </p>
       ) : null}
 
-      <Tabs defaultValue="knowledge" className="w-full space-y-5">
+      <Tabs defaultValue="knowledge" className="w-full space-y-5"
+        onValueChange={(tab) => { if (tab === "reindex") setEstimateRevision((n) => n + 1); }}
+      >
         <TabsList className="h-11 w-full justify-start rounded-xl border border-border bg-bg p-1 sm:w-fit">
           <TabsTrigger value="knowledge" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
             <BookOpenText aria-hidden className="size-4" />
@@ -852,6 +875,25 @@ export function AdminRag() {
               </p>
             </div>
 
+            <div className="rounded-lg border border-border bg-bg-subtle p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold text-fg">Ước tính cho toàn bộ phần còn lại</h3>
+                <StoreButton variant="secondary" disabled={reindexing || switchingIndex}
+                  onClick={() => setEstimateRevision((n) => n + 1)}>Tính lại</StoreButton>
+              </div>
+              <div aria-live="polite" className="mt-2 text-body-sm text-fg-muted">
+                {preview?.data ? (
+                  <>
+                    <p className="text-lg font-semibold tabular-nums text-fg">
+                      {preview.data.estimated_tokens.toLocaleString("vi-VN")} token đầu vào ước tính
+                    </p>
+                    <p>{preview.data.documents} tài liệu, {preview.data.chunks} đoạn. Tái sử dụng {preview.data.reused} đoạn,
+                      cần tạo {preview.data.to_embed} vector mới.</p>
+                    <p>Ước tính theo độ dài văn bản, gồm tiêu đề. Số token thực tế có thể khác.</p>
+                  </>
+                ) : preview?.error ? <p role="alert">{preview.error}</p> : "Đang tính số token…"}
+              </div>
+            </div>
             {reindexError ? (
               <p role="alert" className="rounded-lg bg-danger-50 p-3 text-body-sm text-danger-600">
                 {reindexError}
@@ -903,7 +945,7 @@ export function AdminRag() {
                 <StoreButton
                   variant="secondary"
                   loading={reindexing}
-                  disabled={reindexing || switchingIndex}
+                  disabled={!preview?.data || reindexing || switchingIndex}
                   onClick={() => void runReindex(false)}
                 >
                   <Play aria-hidden className="size-4" />
@@ -912,7 +954,7 @@ export function AdminRag() {
                 <StoreButton
                   variant="primary"
                   loading={reindexing}
-                  disabled={reindexing || switchingIndex}
+                  disabled={!preview?.data || reindexing || switchingIndex}
                   onClick={() => void runReindex(true)}
                 >
                   <RefreshCw aria-hidden className="size-4" />

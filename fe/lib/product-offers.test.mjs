@@ -23,3 +23,10 @@ test("sale price, including zero, and combo links survive normalization", () => 
     }, combos), { amount, promotion: "Sale", combos });
   }
 });
+
+test("show the base price when the final price is negative", () => {
+  assert.deepEqual(
+    productOffers({ unit_price_minor: 25000000, final_price_minor: -2475000000, discount_minor: 2500000000, promotion_name: "Sai" }),
+    { amount: 25000000, promotion: null, combos: [] },
+  );
+});

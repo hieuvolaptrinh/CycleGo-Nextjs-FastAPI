@@ -123,12 +123,18 @@ def test_admin_creates_sale_and_public_price_is_discounted(client, db, admin):
 
     prices = _public_variants(client)
     m_black = prices["DEMO-X1-M-BLK"]
+    assert m_black["product_slug"] == "demo-trail-x1"
+    assert m_black["product_name"] == "Trail X1"
+    assert m_black["product_type"] == "bicycle"
+    assert m_black["in_stock"] is True
+    assert m_black["image_url"] is None
     assert m_black["original_price_minor"] == 4_500_000
     assert m_black["discount_minor"] == 450_000
     assert m_black["final_price_minor"] == 4_050_000
     assert m_black["promotion_id"] == body["id"]
     # Sale gắn sản phẩm nên áp cho mọi SKU của sản phẩm đó (Q5).
     l_red = prices["DEMO-X1-L-RED"]
+    assert l_red["in_stock"] is False
     assert l_red["discount_minor"] == 460_000
     assert l_red["final_price_minor"] == 4_140_000
     assert "DEMO-HELMET" not in prices  # sản phẩm khác không được gắn

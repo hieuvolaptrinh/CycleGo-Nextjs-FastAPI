@@ -4,7 +4,7 @@ from datetime import datetime
 from app.core.exceptions_handler import ConflictError, NotFoundError, ValidationError
 from app.model.promotion import Promotion
 from app.model.product_variant import ProductVariant
-from app.repository.promotion_repository import PromotionRepository
+from app.repository.promotion_repository import PromotionRepository, SaleVariant
 from app.schema.promotion_schema import (
     MIN_COMBO_PRODUCTS,
     PromotionAdminInfo,
@@ -90,15 +90,16 @@ class PromotionService:
         return PriceQuote(price, amount, price - amount, promotion.id, promotion.name)
 
     def list_public_sales(self, now: datetime) -> list[PublicPromotion]:
-        promotions_by_variant: dict[int, tuple[ProductVariant, list[Promotion]]] = {}
+        promotions_by_variant: dict[int, tuple[SaleVariant, list[Promotion]]] = {}
         promotion_by_id: dict[int, Promotion] = {}
-        for promotion, variant in self.repository.active_sale_variants(now):
-            promotion_by_id[promotion.id] = promotion
-            entry = promotions_by_variant.setdefault(variant.id, (variant, []))
-            entry[1].append(promotion)
+        for row in self.repository.active_sale_variants(now):
+            promotion_by_id[row.promotion.id] = row.promotion
+            _, promotions = promotions_by_variant.setdefault(row.variant.id, (row, []))
+            promotions.append(row.promotion)
 
         grouped: dict[int, list[VariantPrice]] = {}
-        for variant, promotions in promotions_by_variant.values():
+        for row, promotions in promotions_by_variant.values():
+            variant = row.variant
             best = pick_best_sale(variant.unit_price_minor, promotions)
             if best is None:
                 continue
@@ -106,6 +107,11 @@ class PromotionService:
             grouped.setdefault(promotion.id, []).append(
                 VariantPrice(
                     product_id=variant.product_id,
+                    product_slug=row.product.slug,
+                    product_name=row.product.name,
+                    product_type=row.product.product_type,
+                    image_url=row.image_url,
+                    in_stock=row.in_stock,
                     variant_id=variant.id,
                     sku=variant.sku,
                     original_price_minor=variant.unit_price_minor,

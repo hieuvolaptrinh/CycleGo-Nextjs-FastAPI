@@ -1,0 +1,50 @@
+.shade {
+  background: linear-gradient(110deg, rgb(5 20 32 / 85%), transparent 95%),
+    linear-gradient(transparent 40%, rgb(5 20 32 / 80%));
+}
+
+@media (min-width: 64rem) {
+  .shade {
+    background: linear-gradient(rgb(5 20 32 / 65%), transparent 20%, transparent 42%, rgb(5 20 32 / 84%) 65%, rgb(5 20 32 / 94%));
+  }
+}
+
+.form input:not([type="checkbox"]):focus {
+  border-color: var(--color-brand-700);
+  outline: 2px solid var(--color-navy-700);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .photo { animation: reveal 600ms ease-out; }
+  .form { animation: enter 220ms ease-out; }
+  .route {
+    stroke-dasharray: 1;
+    animation: draw 1s linear both;
+  }
+  .pin { animation: appear 120ms ease-out backwards; }
+
+  .form button[type="submit"] {
+    position: relative;
+    overflow: hidden;
+  }
+  .form button[type="submit"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 32%), transparent 65%);
+    transform: translateX(-100%);
+  }
+  .form button[type="submit"]:enabled:is(:hover, :focus-visible)::before {
+    animation: sweep 380ms ease-out;
+  }
+  .form button[type="submit"] svg { transition: translate 180ms ease-out; }
+  .form button[type="submit"]:enabled:is(:hover, :focus-visible) svg { translate: 3px; }
+}
+
+@keyframes reveal { from { transform: scale(1.025); opacity: .85; } }
+@keyframes enter { from { transform: translateY(4px); opacity: .85; } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes sweep { to { transform: translateX(100%); } }

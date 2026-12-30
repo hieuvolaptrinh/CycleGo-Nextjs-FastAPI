@@ -10,17 +10,9 @@ export const metadata: Metadata = {
 };
 
 export default function ProductsPage({ searchParams }: PageProps<"/products">) {
+  // No key here: changing a filter keeps the page and reloads only the results.
   return (
     <Suspense fallback={<CatalogSkeleton />}>
-      <CatalogResults searchParams={searchParams} />
-    </Suspense>
-  );
-}
-
-async function CatalogResults({ searchParams }: Pick<PageProps<"/products">, "searchParams">) {
-  const query = await searchParams;
-  return (
-    <Suspense key={JSON.stringify(query)} fallback={<CatalogSkeleton />}>
       <CatalogSection searchParams={searchParams} />
     </Suspense>
   );

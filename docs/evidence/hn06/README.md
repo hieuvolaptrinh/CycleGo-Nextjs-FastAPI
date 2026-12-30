@@ -1,5 +1,7 @@
 # HN06 · Kiểm thử nút thêm giỏ MC02
 
+**[Kiểm tra lại 30/12/2026 · c2c0e1d](../retest-2026-12-30.md)** · Đạt TC-KH-21 trên máy thử. HN-QA-05 còn chờ thống nhất cảnh báo sớm tại giỏ.
+
 ## HN06 · Kiểm thử lại ngày 27/12/2026 trên main 5bc3b42
 
 Bản production [5bc3b42](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/tree/5bc3b429fd59a5ca87d0085d823e3768a306b4f3) chạy cùng FastAPI và PostgreSQL riêng trên máy. Edge 159.0.4402.78, cảm ứng giả lập 390 × 844 và desktop 1366 × 900. Kết quả dưới đây áp dụng cho cả hai lượt, chưa xác nhận trên môi trường nhóm.

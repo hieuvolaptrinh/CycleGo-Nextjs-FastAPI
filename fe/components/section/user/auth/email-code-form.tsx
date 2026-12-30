@@ -20,7 +20,7 @@ function VerificationCodeInput({ code, onChange, disabled }: { code: string; onC
 
   return (
     <div className="space-y-2">
-      <label htmlFor="verification-code" className="block text-sm font-semibold text-navy-900">Mã xác thực 6 số</label>
+      <label htmlFor="verification-code" className="block text-[0.9375rem] font-medium text-navy-900">Mã xác thực 6 số</label>
       <div className="relative">
         <input
           id="verification-code"
@@ -58,7 +58,7 @@ function VerificationCodeInput({ code, onChange, disabled }: { code: string; onC
         />
         <div aria-hidden="true" className="pointer-events-none grid grid-cols-6 gap-1.5 peer-focus:[&>[data-active=true]]:border-navy-600 peer-focus:[&>[data-active=true]]:ring-2 peer-focus:[&>[data-active=true]]:ring-navy-200/60 peer-disabled:opacity-60 sm:gap-2">
           {Array.from({ length: 6 }, (_, index) => (
-            <span key={index} data-active={index === Math.min(position, 5)} className="grid h-16 place-items-center rounded-md border border-neutral-200 bg-bg-subtle font-mono text-xl font-semibold text-navy-900">
+            <span key={index} data-active={index === Math.min(position, 5)} className="grid h-12 place-items-center rounded-md border border-neutral-200 bg-bg-subtle font-mono text-xl font-semibold text-navy-900">
               {code[index]}
             </span>
           ))}
@@ -163,17 +163,17 @@ function EmailCodeFields({ purpose }: { purpose: "verify" | "reset" }) {
   }
 
   if (purpose === "verify" && !email.trim()) return (
-    <div className="mt-7 space-y-4">
+    <div className="mt-4 space-y-3">
       <p role="alert" className="text-sm leading-6 text-neutral-600">Vui lòng đăng nhập để tiếp tục xác thực email.</p>
-      <Link className={linkClass} href={{ pathname: "/sign-in", query: { next } }}>Đến trang đăng nhập</Link>
+      <Link className={buttonClass} href={{ pathname: "/sign-in", query: { next } }}>Đến trang đăng nhập <ArrowRight aria-hidden="true" className="size-4" /></Link>
     </div>
   );
 
   if (phase === "done") return (
-    <div className="mt-7 space-y-5">
+    <div className="mt-4 space-y-3">
       <div role="status" className="rounded-md border border-navy-200 bg-navy-50 p-5 text-navy-800">
         <CheckCircle2 aria-hidden="true" className="mb-3 size-7" />
-        <h2 className="text-lg font-bold">Đã đặt lại mật khẩu</h2>
+        <h2 className="text-lg font-semibold tracking-tight">Đã đặt lại mật khẩu</h2>
         <p className="mt-2 text-sm leading-6">CycleGo đã đăng xuất tài khoản này ở mọi nơi. Hãy đăng nhập lại bằng mật khẩu mới.</p>
       </div>
       <Link className={buttonClass} href={{ pathname: "/sign-in", query: { next, reason: "password-reset" } }}>Đến trang đăng nhập <ArrowRight aria-hidden="true" className="size-4" /></Link>
@@ -181,16 +181,15 @@ function EmailCodeFields({ purpose }: { purpose: "verify" | "reset" }) {
   );
 
   return (
-    <div className="mt-7">
-      <form className="space-y-5" onSubmit={submit} aria-busy={busy}>
+    <div className="mt-4">
+      <form className="space-y-3" onSubmit={submit} aria-busy={busy}>
         {phase === "request" ? (
           <Field className={inputClass} label="Email" name="email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="ban@example.com" disabled={busy} />
         ) : (
           <>
-            <div className="rounded-md border border-neutral-200 bg-bg-subtle p-4 text-sm leading-6">
-              <p className="flex items-center gap-2 font-semibold"><Mail aria-hidden="true" className="size-4 shrink-0" />Email nhận mã</p>
-              <p className="mt-1 break-all">{email}</p>
-              <p className="mt-2 text-neutral-600">Hãy dùng mã trong email gần nhất trong vòng 10 phút. Nếu hết hạn, bấm Gửi lại mã. Trong một giờ, bạn có thể nhận tối đa 5 mã. Nếu nhập sai 5 lần, hãy chờ một giờ rồi thử lại.</p>
+            <div className="rounded-md border border-neutral-200 bg-bg-subtle px-3 py-2.5 text-sm leading-5">
+              <p className="flex items-start gap-2"><Mail aria-hidden="true" className="mt-0.5 size-4 shrink-0" /><span className="min-w-0 wrap-anywhere"><span className="font-semibold">Email nhận mã</span> · {email}</span></p>
+              <p className="mt-1.5 text-xs leading-5 text-neutral-600">Dùng mã mới nhất trong vòng 10 phút. Bạn có thể nhận tối đa 5 mã mỗi giờ. Nếu nhập sai 5 lần, hãy chờ một giờ.</p>
             </div>
             {purpose === "verify" ? (
               <VerificationCodeInput code={code} onChange={setCode} disabled={busy} />
@@ -203,14 +202,14 @@ function EmailCodeFields({ purpose }: { purpose: "verify" | "reset" }) {
               Ghi nhớ đăng nhập
             </label>}
             {purpose === "reset" && (
-              <>
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div className="relative">
                   <Field className={`${inputClass} pr-14`} label="Mật khẩu mới" name="new_password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={8} maxLength={72} required disabled={busy} aria-describedby="reset-password-hint" />
                   <button className="absolute right-1 bottom-1 grid size-10 cursor-pointer place-items-center rounded-sm text-neutral-600 focus-visible:outline-2 focus-visible:outline-navy-600" type="button" aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}</button>
                 </div>
-                <Field className={inputClass} label="Xác nhận mật khẩu mới" name="confirm_password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={8} maxLength={72} required disabled={busy} />
-                <p id="reset-password-hint" className="text-xs leading-5 text-neutral-600">Mật khẩu mới cần ít nhất 8 ký tự. Sau khi đặt lại, bạn cần dùng mật khẩu mới để đăng nhập lại ở mọi nơi.</p>
-              </>
+                <Field className={inputClass} label="Nhập lại mật khẩu" name="confirm_password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={8} maxLength={72} required disabled={busy} />
+                <p id="reset-password-hint" className="text-xs leading-5 text-neutral-600 sm:col-span-2">Tối thiểu 8 ký tự. Sau khi đặt lại, hãy dùng mật khẩu mới để đăng nhập lại ở mọi nơi.</p>
+              </div>
             )}
           </>
         )}
@@ -231,7 +230,7 @@ function EmailCodeFields({ purpose }: { purpose: "verify" | "reset" }) {
         }}>Dùng email khác</button>
       </div>}
       {phase === "request" && cooldown > 0 && <p role="status" className="mt-3 text-sm text-neutral-600">Bạn có thể gửi lại sau {cooldown}s.</p>}
-      <div className="mt-6 border-t border-neutral-200 pt-5 text-center"><Link className={linkClass} href={{ pathname: "/sign-in", query: { next } }}>Quay lại đăng nhập</Link></div>
+      <div className="mt-2 text-center"><Link className={linkClass} href={{ pathname: "/sign-in", query: { next } }}>Quay lại đăng nhập</Link></div>
     </div>
   );
 }

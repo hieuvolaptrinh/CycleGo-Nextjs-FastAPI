@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Bike, Eye, EyeOff, LoaderCircle, MapPin, Package, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { getCurrentUser, oauthLoginUrl, requestEmailCode, signInWithApi, signUpWithApi, type OAuthProvider } from "@/lib/api/auth";
 import { ApiRequestError } from "@/lib/api/client";
 import { postSignInPath } from "@/lib/admin-guard";
@@ -15,6 +14,8 @@ import { safeReturnPath, oauthAttemptKey } from "./return-path";
 import { EmailCodeForm } from "./email-code-form";
 import { authErrorMessage } from "./auth-errors";
 import { useAuthSuccess } from "./use-auth-success";
+import { AuthBanner } from "./auth-banner";
+import styles from "./journey.module.css";
 
 const authLink = "cursor-pointer inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-semibold text-navy-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700";
 const authInput = "h-12 rounded-md border-neutral-200 bg-neutral-0 px-3.5 text-base text-navy-900 placeholder:text-neutral-400 focus-visible:border-navy-600 focus-visible:ring-navy-200/40";
@@ -22,49 +23,28 @@ const serverToken = () => null;
 
 export function AuthScreen({ mode }: { mode: "sign-in" | "sign-up" | "verify-email" | "forgot-password" }) {
   const isSignUp = mode === "sign-up";
+  const usesEmailCode = mode === "verify-email" || mode === "forgot-password";
   const title = { "sign-in": "Chào mừng trở lại", "sign-up": "Tạo tài khoản", "verify-email": "Xác thực email", "forgot-password": "Quên mật khẩu" }[mode];
-  const description = { "sign-in": "Đăng nhập để tiếp tục hành trình của bạn.", "sign-up": "Đăng ký và xác thực email để bắt đầu.", "verify-email": "Nhập mã 6 số được gửi đến email của bạn.", "forgot-password": "Nhận mã qua email để đặt lại mật khẩu của bạn." }[mode];
+  const description = { "sign-in": "Đăng nhập để tiếp tục hành trình của bạn.", "sign-up": "Đăng ký và xác thực email để bắt đầu.", "verify-email": "Dùng mã 6 số để xác thực địa chỉ email của bạn.", "forgot-password": "Nhận mã qua email để đặt lại mật khẩu." }[mode];
 
   return (
-    <main lang="vi" className="flex-1 bg-bg-subtle px-4 pt-4 pb-10 text-navy-900 sm:px-6 sm:pt-6 sm:pb-16 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        <Link href="/" className={`${authLink} mb-4 text-neutral-600 sm:mb-6`}>
-          <ArrowLeft aria-hidden="true" className="size-4" /> Về cửa hàng
-        </Link>
-        <div className="grid overflow-hidden rounded-lg border border-neutral-200 bg-neutral-0 lg:grid-cols-2">
-          <aside className="flex min-w-0 flex-col bg-navy-900 text-neutral-0">
-            <div className="relative hidden min-h-60 flex-1 lg:block">
-              <Image src="/images/cyclego/hero.webp" alt="Xe đạp gravel trên cung đường núi" fill preload sizes="(min-width: 1280px) 608px, 50vw" className="object-cover object-[65%_center]" />
-              <span className="absolute top-6 left-6 inline-flex items-center gap-2 rounded-md bg-navy-900 px-3 py-2 text-xs font-semibold tracking-wide">
-                <Bike aria-hidden="true" className="size-4 text-brand-400" /> CYCLEGO · CÙNG BẠN TRÊN MỌI CUNG ĐƯỜNG
-              </span>
-            </div>
-            <div className="px-6 py-7 sm:px-9 lg:p-10">
-              <p className="mb-3 text-xs font-semibold tracking-[0.18em] text-brand-400 uppercase">Hành trình của bạn, cùng CycleGo</p>
-              <h2 className="max-w-sm text-3xl leading-tight font-bold tracking-tight sm:text-4xl">
-                {isSignUp ? "Cung đường mới. Đồng hành mới." : "Sẵn sàng cho chuyến đi tiếp theo?"}
-              </h2>
-              <p className="mt-3 max-w-sm text-sm leading-6 text-navy-200">Một tài khoản để chọn chiếc xe yêu thích và quản lý mọi đơn hàng của bạn.</p>
-              <ul className="mt-6 hidden gap-4 border-t border-neutral-0/15 pt-5 text-sm text-navy-100 sm:grid">
-                <li className="flex items-center gap-3"><Package aria-hidden="true" className="size-4 shrink-0 text-brand-400" /> Theo dõi đơn hàng dễ dàng</li>
-                <li className="flex items-center gap-3"><MapPin aria-hidden="true" className="size-4 shrink-0 text-brand-400" /> Lưu địa chỉ cho lần mua tiếp theo</li>
-              </ul>
-            </div>
-          </aside>
-          <section aria-labelledby="auth-title" className="min-w-0 px-6 py-8 sm:px-10 sm:py-10 lg:px-14 lg:py-12">
-            <p className="mb-2 text-xs font-semibold tracking-[0.16em] text-neutral-600 uppercase">Tài khoản CycleGo</p>
-            <h1 id="auth-title" className="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
-            <p className="mt-3 text-sm leading-6 text-neutral-600">
-              {description}
-            </p>
+    <main lang="vi" className="flex min-h-svh flex-1 flex-col bg-neutral-0 text-navy-900">
+      <div className="flex flex-1 flex-col">
+        <div className="grid flex-1 lg:grid-cols-[minmax(0,52fr)_minmax(0,48fr)]">
+          <AuthBanner />
+          <section key={mode} aria-labelledby="auth-title" className={`mx-auto w-full min-w-0 max-w-[30rem] self-center px-4 py-4 sm:px-7 sm:py-6 lg:py-8 ${styles.form}`}>
+            <Link href="/" className={`${authLink} mb-4 text-neutral-600`}>
+              <ArrowLeft aria-hidden="true" className="size-4" /> Về cửa hàng
+            </Link>
+            <h1 id="auth-title" className="text-3xl font-semibold tracking-[-0.02em] sm:text-[2rem] sm:leading-tight">{title}</h1>
+            <p className="mt-2 text-[0.9375rem] leading-6 text-neutral-600">{description}</p>
             <Suspense fallback={<p role="status" className="mt-8 text-sm text-neutral-600">Đang tải biểu mẫu…</p>}>
-              {mode === "verify-email" || mode === "forgot-password"
+              {usesEmailCode
                 ? <EmailCodeForm key={mode} purpose={mode === "verify-email" ? "verify" : "reset"} />
                 : <AuthForm key={mode} isSignUp={isSignUp} />}
             </Suspense>
           </section>
         </div>
-        <p className="mt-5 text-center text-xs leading-5 text-neutral-600">Xe đạp thể thao và phụ kiện cho mọi cung đường.</p>
       </div>
     </main>
   );
@@ -169,7 +149,7 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
 
   return (
     <>
-      <div className="mt-7 grid gap-3 sm:grid-cols-2" aria-label="Đăng nhập bằng mạng xã hội">
+      <div className="mt-3 grid grid-cols-2 gap-2 lg:mt-4" role="group" aria-label={isSignUp ? "Đăng ký bằng mạng xã hội" : "Đăng nhập bằng mạng xã hội"}>
         <button type="button" disabled={isSubmitting} onClick={() => socialSignIn("google")} className="cursor-pointer inline-flex min-h-12 items-center justify-center gap-3 rounded-md border border-neutral-200 bg-neutral-0 px-4 text-sm font-semibold text-navy-900 transition-colors hover:border-navy-200 hover:bg-navy-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-600 disabled:cursor-wait disabled:opacity-50">
           <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0">
             <path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-1.99 3.02v2.52h3.23c1.89-1.74 2.98-4.3 2.98-7.37Z" />
@@ -187,22 +167,24 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
           Facebook
         </button>
       </div>
-      <div className="my-6 flex items-center gap-4 text-xs text-neutral-600"><span className="h-px flex-1 bg-neutral-200" /><span>hoặc tiếp tục bằng email</span><span className="h-px flex-1 bg-neutral-200" /></div>
-      <form className="space-y-5" onSubmit={submit} aria-busy={isSubmitting}>
+      <div className="my-2 flex items-center gap-3 text-xs text-neutral-600 lg:my-3"><span className="h-px flex-1 bg-neutral-200" /><span>hoặc tiếp tục bằng email</span><span className="h-px flex-1 bg-neutral-200" /></div>
+      <form className={isSignUp ? "grid gap-2 sm:grid-cols-2 sm:gap-3" : "space-y-2 lg:space-y-3"} onSubmit={submit} aria-busy={isSubmitting}>
         {reason === "password-reset" && <p role="status" className="rounded-md bg-navy-50 px-4 py-3 text-sm leading-6 text-navy-700">Đã đặt lại mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới.</p>}
         {reason === "expired" && <p role="status" className="rounded-md border border-brand-200 bg-brand-50 px-4 py-3 text-sm leading-6 text-brand-900">Bạn cần đăng nhập lại để tiếp tục.</p>}
         {reason === "logout-unconfirmed" && <p role="status" className="rounded-md bg-navy-50 px-4 py-3 text-sm leading-6 text-navy-700">Bạn đã đăng xuất trong trình duyệt này. CycleGo chưa kiểm tra được việc đăng xuất đã hoàn tất hay chưa.</p>}
         {isSignUp && <Field className={authInput} label="Họ và tên" name="full_name" placeholder="Nguyễn Minh Anh" autoComplete="name" maxLength={100} required />}
-        <Field className={authInput} label="Email" name="email" type="email" placeholder="ban@example.com" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={254} required />
-        {isSignUp && <Field className={authInput} label="Số điện thoại" name="phone_number" type="tel" placeholder="Nhập số điện thoại của bạn" autoComplete="tel" maxLength={30} required />}
-        <div>
+        {isSignUp && <Field className={authInput} label="Số điện thoại" name="phone_number" type="tel" placeholder="090 123 4567" autoComplete="tel" maxLength={30} required />}
+        <div className={isSignUp ? "sm:col-span-2" : undefined}>
+          <Field className={authInput} label="Email" name="email" type="email" placeholder="ban@example.com" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={254} required />
+        </div>
+        <div className="min-w-0">
           <div className="relative">
             <Field
               className={`${authInput} pr-14`}
               label="Mật khẩu"
               name="password"
               type={showPassword ? "text" : "password"}
-              placeholder={isSignUp ? "Tạo mật khẩu của bạn" : "Nhập mật khẩu"}
+              placeholder={isSignUp ? "Tạo mật khẩu" : "Nhập mật khẩu"}
               autoComplete={isSignUp ? "new-password" : "current-password"}
               minLength={isSignUp ? 8 : 6}
               maxLength={isSignUp ? 72 : undefined}
@@ -214,16 +196,16 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
               {showPassword ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
             </button>
           </div>
-          {isSignUp && <p id="password-hint" className="mt-2 text-xs leading-5 text-neutral-600">Sử dụng ít nhất 8 ký tự cho mật khẩu.</p>}
+          {isSignUp && <p id="password-hint" className="mt-2 text-xs leading-5 text-neutral-600">Tối thiểu 8 ký tự.</p>}
         </div>
         {isSignUp && <div>
           <div className="relative">
             <Field
               className={`${authInput} pr-14`}
-              label="Xác nhận mật khẩu"
+              label="Nhập lại mật khẩu"
               name="confirm_password"
               type={showConfirmPassword ? "text" : "password"}
-              placeholder="Nhập lại mật khẩu của bạn"
+              placeholder="Nhập lại"
               autoComplete="new-password"
               minLength={8}
               maxLength={72}
@@ -238,22 +220,24 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
           </div>
           {confirmPasswordError && <p id="confirm-password-error" role="alert" className="mt-2 text-sm leading-6 text-danger-600">{confirmPasswordError}</p>}
         </div>}
-        {!isSignUp && <div className="flex flex-wrap items-center justify-between gap-3">
+        {!isSignUp && <div className="flex flex-wrap items-center justify-between gap-x-3">
           {!adminTarget && <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-navy-800">
             <input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} disabled={isSubmitting} />
             Ghi nhớ đăng nhập
           </label>}
           <Link className={authLink} href={{ pathname: "/forgot-password", query: { next } }}>Quên mật khẩu?</Link>
         </div>}
-        {error && <p role="alert" className="rounded-md border border-danger-600/20 bg-danger-50 px-4 py-3 text-sm leading-6 text-danger-600">{error}</p>}
-        <button type="submit" disabled={!ready || isSubmitting} className="cursor-pointer inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand-600 px-5 py-3 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:opacity-50">
-          {isSubmitting ? <><LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" /> Đang xử lý…</> : <>{isSignUp ? "Tạo tài khoản" : "Đăng nhập"}<ArrowRight aria-hidden="true" className="size-4" /></>}
+        <button type="submit" disabled={!ready || isSubmitting} className="cursor-pointer inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-brand-600 px-5 py-3 text-sm font-bold text-navy-900 motion-safe:transition-colors enabled:hover:bg-brand-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:bg-brand-100 disabled:text-navy-700 sm:col-span-2">
+          {isSubmitting ? (
+            <span role="status" className="inline-flex items-center gap-2">
+              <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin motion-reduce:animate-none" />
+              {isSignUp ? "Đang xử lý…" : "Đang mở khóa hành trình…"}
+            </span>
+          ) : <>{isSignUp ? "Đăng ký" : "Đăng nhập"}<ArrowRight aria-hidden="true" className="size-4" /></>}
         </button>
+        {error && <p role="alert" className="rounded-md border border-danger-600/20 bg-danger-50 px-4 py-3 text-sm leading-6 text-danger-600 sm:col-span-2">{error}</p>}
       </form>
-      <p className="mt-4 flex items-center justify-center gap-2 text-xs leading-5 text-neutral-600">
-        <ShieldCheck aria-hidden="true" className="size-4 shrink-0" /> Thông tin đăng nhập của bạn được bảo vệ.
-      </p>
-      <p className="mt-6 border-t border-neutral-200 pt-5 text-center text-sm text-neutral-600">
+      <p className="mt-2 text-center text-sm text-neutral-600">
         {isSignUp ? "Bạn đã có tài khoản?" : "Bạn mới đến CycleGo?"}{" "}
         <Link className={authLink} href={{ pathname: isSignUp ? "/sign-in" : "/sign-up", query: { next } }}>
           {isSignUp ? "Đăng nhập" : "Đăng ký ngay"}

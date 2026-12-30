@@ -12,7 +12,7 @@ export const textAction =
 
 export function Field({ label, ...input }: ComponentProps<typeof Input> & { label: string }) {
   return (
-    <label className="grid min-w-0 gap-2 text-sm font-medium text-zinc-800">
+    <label className="grid min-w-0 gap-2 text-[0.9375rem] font-medium text-navy-900">
       <span>{label}</span>
       <Input
         className="h-12 rounded-xl border-zinc-200 bg-white px-3 text-zinc-900 focus-visible:border-emerald-700 focus-visible:ring-emerald-700/20"

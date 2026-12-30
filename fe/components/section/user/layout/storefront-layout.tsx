@@ -1,6 +1,7 @@
+import { CycleGoLogo } from "@/components/cyclego-logo";
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUp, ArrowUpRight, Bike, LifeBuoy } from "lucide-react";
+import { ArrowUp, ArrowUpRight, LifeBuoy } from "lucide-react";
 
 import { AuthSuccessNotice } from "@/components/section/user/auth/use-auth-success";
 import { CartDrawer } from "@/components/section/user/cart/cart-drawer";
@@ -17,6 +18,7 @@ const shopLinks = [
 ];
 
 const cartLink = { label: "Giỏ hàng", href: "/cart" };
+const homeLink = { label: "Trang chủ", href: "/" };
 
 const footerGroups = [
   {
@@ -75,12 +77,7 @@ export function StorefrontLayout({ children }: { children: ReactNode }) {
 function BrandLink() {
   return (
     <Link href="/" className="inline-flex w-fit items-center gap-2.5 rounded-lg">
-      <span className="grid size-9 place-items-center rounded-xl bg-[#173350] text-white">
-        <Bike aria-hidden="true" className="size-5" />
-      </span>
-      <span className="text-[1.4rem] leading-none font-bold tracking-[-0.065em]">
-        CycleGo
-      </span>
+      <CycleGoLogo className="h-auto w-32 sm:w-40" />
     </Link>
   );
 }
@@ -94,6 +91,15 @@ function StorefrontHeader() {
       >
         Đến nội dung chính
       </a>
+      <Suspense fallback={<ShopHeaderContent />}>
+        <ShopHeaderContent />
+      </Suspense>
+    </header>
+  );
+}
+
+function ShopHeaderContent() {
+  return (
       <div className="storefront-header-inner mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center px-4 sm:px-6 md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-5 lg:px-8 xl:grid-cols-[auto_minmax(0,1fr)_auto_auto] xl:gap-x-8">
         <div className="flex h-16 items-center md:h-18">
           <BrandLink />
@@ -103,7 +109,7 @@ function StorefrontHeader() {
           aria-label="Điều hướng chính"
           className="col-span-2 row-start-3 flex min-w-0 items-center justify-between gap-x-2 overflow-x-auto border-t border-zinc-100 md:col-span-3 md:row-start-2 md:justify-center md:gap-x-8 xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:border-0"
         >
-          {[...shopLinks, cartLink].map(({ label, href }) => (
+          {[homeLink, ...shopLinks].map(({ label, href }) => (
             <Link
               key={href}
               href={href}
@@ -118,7 +124,6 @@ function StorefrontHeader() {
           <CartDrawer className="min-h-11" />
         </div>
       </div>
-    </header>
   );
 }
 

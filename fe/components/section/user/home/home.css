@@ -6,8 +6,6 @@
   color: var(--home-ink);
   overflow: clip;
 }
-.storefront-shell:has(.cycle-home) .storefront-header { background: #f5f4ef; border-color: #e7e7df; }
-.storefront-shell:has(.cycle-home) .storefront-header form[role="search"] { background: #ebece5; border-color: transparent; }
 #bo-suu-tap { scroll-margin-top: 100px; }
 .cycle-home *, .cycle-home *::before, .cycle-home *::after { box-sizing: border-box; }
 .cycle-home a { -webkit-tap-highlight-color: transparent; }

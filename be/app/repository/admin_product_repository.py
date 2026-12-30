@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.model.bicycle_specs import BicycleSpecs
 from app.model.brand import Brand
+from app.model.promotion_variant import PromotionVariant
 from app.model.cart_item import CartItem
 from app.model.category import Category
 from app.model.inventory import Inventory
@@ -237,9 +238,9 @@ class AdminProductRepository:
         self, session: Session, product_id: int, variant_ids: list[int]
     ) -> bool:
         if variant_ids:
-            for model in (OrderItem, InventoryReservation, CartItem):
+            for model in (OrderItem, InventoryReservation, CartItem, PromotionVariant):
                 found = session.scalar(
-                    select(model.id).where(model.variant_id.in_(variant_ids)).limit(1)
+                    select(model.variant_id).where(model.variant_id.in_(variant_ids)).limit(1)
                 )
                 if found is not None:
                     return True

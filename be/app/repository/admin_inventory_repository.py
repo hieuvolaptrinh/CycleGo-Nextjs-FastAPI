@@ -5,6 +5,7 @@ import re
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app.model.promotion_variant import PromotionVariant
 from app.model.cart_item import CartItem
 from app.model.inventory import Inventory
 from app.model.inventory_reservation import InventoryReservation
@@ -145,9 +146,9 @@ class AdminInventoryRepository:
         return variant
 
     def has_blocking_references(self, session: Session, variant_id: int) -> bool:
-        for model in (OrderItem, InventoryReservation, CartItem):
+        for model in (OrderItem, InventoryReservation, CartItem, PromotionVariant):
             found = session.scalar(
-                select(model.id).where(model.variant_id == variant_id).limit(1)
+                select(model.variant_id).where(model.variant_id == variant_id).limit(1)
             )
             if found is not None:
                 return True

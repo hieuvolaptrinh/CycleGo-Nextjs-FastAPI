@@ -27,7 +27,7 @@ def _to_summary(
     customer: User, order_count: int, total_spent: int, tiers: list[VipTier]
 ) -> AdminCustomerSummary:
     return AdminCustomerSummary(
-        id=customer.id,
+        id=customer.id, group_id=customer.group_id,
         full_name=customer.full_name,
         email=customer.email,
         phone_number=customer.phone_number,

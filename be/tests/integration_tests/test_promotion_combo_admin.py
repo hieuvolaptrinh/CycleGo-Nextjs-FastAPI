@@ -109,7 +109,8 @@ def test_admin_list_filters_by_kind(client, db, admin):
     assert sale_id not in ids("?kind=combo")
     assert sale_id in ids("?kind=sale")
     assert combo_id not in ids("?kind=sale")
-    assert client.get(f"{API}/admin/promotions?kind=vip", headers=admin).status_code == 422
+    assert client.get(f"{API}/admin/promotions?kind=vip", headers=admin).status_code == 200
+    assert client.get(f"{API}/admin/promotions?kind=invalid", headers=admin).status_code == 422
 
 
 def test_public_price_list_excludes_combo(client, db, admin):
@@ -174,7 +175,7 @@ def test_admin_created_combo_applies_at_quote_and_drops_when_item_removed(client
     assert current["discounts"] == []
 
 
-def test_admin_list_hides_vip_promotions_without_error(client, db, admin):
+def test_admin_list_includes_managed_vip_promotions(client, db, admin):
     now = datetime.now(timezone.utc)
     with app_db.session() as session:
         tier = VipTier(code="VIPHIDE", min_completed_spend_minor=1)
@@ -187,4 +188,4 @@ def test_admin_list_hides_vip_promotions_without_error(client, db, admin):
         session.commit()
     response = client.get(f"{API}/admin/promotions", headers=admin)
     assert response.status_code == 200, response.text
-    assert "VIP hidden" not in {item["name"] for item in response.json()["data"]["items"]}
+    assert "VIP hidden" in {item["name"] for item in response.json()["data"]["items"]}

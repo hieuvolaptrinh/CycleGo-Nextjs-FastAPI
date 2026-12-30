@@ -15,6 +15,7 @@ from app.repository.admin_product_repository import AdminProductRepository
 from app.services.admin_brand_service import AdminBrandService
 from app.services.admin_category_service import AdminCategoryService
 from app.services.admin_customer_service import AdminCustomerService
+from app.services.admin_commerce_service import AdminCommerceService
 from app.services.admin_dashboard_service import AdminDashboardService
 from app.services.admin_inventory_service import AdminInventoryService
 from app.services.admin_order_service import AdminOrderService
@@ -63,6 +64,7 @@ class Container(containers.DeclarativeContainer):
             "app.api.v1.endpoints.admin_brand",
             "app.api.v1.endpoints.admin_category",
             "app.api.v1.endpoints.admin_customer",
+            "app.api.v1.endpoints.admin_commerce",
             "app.api.v1.endpoints.admin_dashboard",
             "app.api.v1.endpoints.admin_inventory",
             "app.api.v1.endpoints.admin_order",
@@ -99,6 +101,7 @@ class Container(containers.DeclarativeContainer):
         repository=admin_customer_repository,
         session_factory=db.provided.session,
     )
+    admin_commerce_service = providers.Factory(AdminCommerceService, session_factory=db.provided.session)
     admin_dashboard_repository = providers.Factory(AdminDashboardRepository)
     admin_dashboard_service = providers.Factory(
         AdminDashboardService,

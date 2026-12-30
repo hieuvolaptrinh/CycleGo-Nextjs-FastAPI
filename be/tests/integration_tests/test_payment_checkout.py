@@ -18,6 +18,7 @@ from app.core.exceptions_handler import AppError, NotFoundError
 from app.model.order import Order
 from app.model.payment import Payment
 from app.model.payment_event import PaymentEvent
+from app.model.admin_commerce import CustomerGroup, InventoryMovement
 from app.model.user import User
 from app.model.shop import Brand, Category, Product, ProductVariant, Inventory, OrderItem, InventoryReservation
 from app.services.inventory_service import InventoryService
@@ -41,7 +42,7 @@ def sessions():
         with engine.begin() as conn:
             conn.execute(CreateSchema(schema))
             SQLModel.metadata.create_all(conn, tables=[m.__table__ for m in (
-                User, Brand, Category, Product, ProductVariant, Inventory, Order, OrderItem,
+                CustomerGroup, InventoryMovement, User, Brand, Category, Product, ProductVariant, Inventory, Order, OrderItem,
                 InventoryReservation, Payment, PaymentEvent,
             )])
         factory = sessionmaker(engine, autoflush=False)

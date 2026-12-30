@@ -114,6 +114,20 @@ def test_public_list_empty_without_sales(client, db):
     assert response.json()["data"] == []
 
 
+def test_sku_sale_preserves_public_details_and_excludes_siblings(client, db, admin):
+    sku = "DEMO-X1-M-BLK"
+    payload = _payload(db, variant_ids=[_variant_id(db, sku)])
+    created = client.post(f"{API}/admin/promotions", json=payload, headers=admin)
+    assert created.status_code == 201, created.text
+    offers = _public_variants(client)
+    assert set(offers) == {sku}
+    assert offers[sku]["product_slug"] == "demo-trail-x1"
+    assert offers[sku]["final_price_minor"] == 4_050_000
+    detail = client.get(f"{API}/products/demo-trail-x1").json()["data"]
+    discounts = {row["sku"]: row["discount_minor"] for row in detail["variants"]}
+    assert discounts == {sku: 450_000, "DEMO-X1-L-RED": 0}
+
+
 def test_admin_creates_sale_and_public_price_is_discounted(client, db, admin):
     created = client.post(f"{API}/admin/promotions", json=_payload(db), headers=admin)
     assert created.status_code == 201

@@ -165,6 +165,8 @@ class CartRepository:
                 product_name=product.name,
                 size=variant.size,
                 color=variant.color,
+                options=variant.options,
+                color_hex=variant.color_hex,
                 image_url=url,
                 unit_price_minor=variant.unit_price_minor,
                 available_quantity=int(quantity),

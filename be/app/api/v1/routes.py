@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+from app.api.v1.endpoints.admin_commerce import router as admin_commerce_router
 from app.api.v1.endpoints.admin_brand import router as admin_brand_router
 from app.api.v1.endpoints.admin_dashboard import router as admin_dashboard_router
 from app.api.v1.endpoints.admin_order import router as admin_order_router
@@ -20,10 +21,11 @@ from app.api.v1.endpoints.product import router as product_router
 from app.api.v1.endpoints.promotion import router as promotion_router
 from app.api.v1.endpoints.user import router as user_router
 from app.api.v1.endpoints.vip import router as vip_router
-from app.rag.router import router as rag_router
+from app.api.v1.endpoints.rag import router as rag_router
 
 routers = APIRouter()
 router_list = [
+    admin_commerce_router,
     admin_brand_router,
     admin_dashboard_router,
     admin_order_router,

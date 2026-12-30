@@ -18,6 +18,10 @@ class AdminDashboardService:
         self.repository = repository
         self.session_factory = session_factory
 
+    def analytics(self, days: int):
+        with self.session_factory() as session:
+            return self.repository.analytics(session, days)
+
     def get_summary(self) -> AdminDashboardResponse:
         with self.session_factory() as session:
             return self.repository.get_summary(session)

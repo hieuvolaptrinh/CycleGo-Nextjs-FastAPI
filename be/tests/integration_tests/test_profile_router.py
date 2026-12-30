@@ -23,6 +23,7 @@ from app.model.auth_session import AuthSession
 from app.model.email_code import EmailCode
 from app.repository.email_code_repository import EmailCodeRepository
 from app.services.mail_service import MailService
+from app.model.admin_commerce import CustomerGroup
 from app.model.user import User
 from app.model.user_address import UserAddress
 from app.repository.address_repository import AddressRepository
@@ -46,7 +47,8 @@ def account_api(monkeypatch):
     try:
         with engine.begin() as conn:
             conn.execute(CreateSchema(schema))
-            SQLModel.metadata.create_all(conn, tables=[m.__table__ for m in (User, AuthSession, UserAddress, EmailCode)])
+            models = (CustomerGroup, User, AuthSession, UserAddress, EmailCode)
+            SQLModel.metadata.create_all(conn, tables=[m.__table__ for m in models])
         sessions = sessionmaker(engine, autoflush=False)
         container = app_creator.container
         with (container.user_repository.override(UserRepository(sessions)),

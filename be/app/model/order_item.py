@@ -1,4 +1,4 @@
-from sqlalchemy import BigInteger, CheckConstraint
+from sqlalchemy import BigInteger, CheckConstraint, JSON
 from sqlmodel import Field
 
 from app.model.shop_record import ShopRecord
@@ -19,3 +19,5 @@ class OrderItem(ShopRecord, table=True):
     color_at_purchase: str | None = None
     unit_price_minor: int = Field(sa_type=BigInteger)
     quantity: int
+    options_at_purchase: dict[str, str] = Field(default_factory=dict, sa_type=JSON)
+    color_hex_at_purchase: str | None = None

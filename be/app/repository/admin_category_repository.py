@@ -41,6 +41,7 @@ class AdminCategoryRepository:
                 id=category.id,
                 name=category.name,
                 slug=category.slug,
+                attributes=category.attributes,
                 product_count=count,
             )
             for category, count in session.execute(statement)

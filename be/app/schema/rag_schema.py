@@ -44,10 +44,32 @@ class Source(ChunkInfo):
     similarity: float
 
 
+ChatModel = Literal["@cf/mistralai/mistral-small-3.1-24b-instruct", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"]
+Mode = Literal["economy", "balanced", "deep"]
+
+
+class AISettings(BaseModel):
+    chat_model: ChatModel
+    analysis_model: ChatModel
+    mode: Mode
+
+
+class SettingsPatch(BaseModel):
+    chat_model: ChatModel | None = None
+    analysis_model: ChatModel | None = None
+    mode: Mode | None = None
+
+    model_config = {"extra": "forbid"}
+
+
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
 
     model_config = {"str_strip_whitespace": True}
+
+
+class AdminChatRequest(ChatRequest):
+    model: ChatModel | None = None
 
 
 class ChatProduct(BaseModel):
@@ -57,12 +79,18 @@ class ChatProduct(BaseModel):
     sku: str
     size: str | None
     color: str | None
+    options: dict[str, str] = Field(default_factory=dict)
+    color_hex: str | None = None
     unit_price_minor: int
     available_quantity: int
     image_url: str | None
 
 
-class ChatResponse(BaseModel):
+class PublicChatResponse(BaseModel):
     answer: str
     sources: list[Source]
-    products: list[ChatProduct] = []
+    products: list[ChatProduct] = Field(default_factory=list)
+
+
+class ChatResponse(PublicChatResponse):
+    metrics: dict | None = None

@@ -1,10 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Award, Search, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { ArrowLeft, Award, Crown, Search, Users, UsersRound, Wallet, X } from "lucide-react";
+import { toast } from "sonner";
 import { StoreButton, storeInputClasses } from "@/components/storefront";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { adminApi, ApiRequestError } from "@/lib/api";
+import {
+  assignCustomerGroup,
+  listCustomerGroups,
+  type AdminCustomerGroup,
+} from "@/lib/api/admin-commerce";
 import {
   adminCustomerListPath,
   customerDisplayName,
@@ -12,6 +20,7 @@ import {
   vipTierMeta,
   type AdminCustomerDetail,
   type AdminCustomerPage,
+  type AdminCustomerSummary,
   type AdminVipTier,
 } from "@/lib/admin-customer";
 import {
@@ -24,14 +33,20 @@ import {
 import { formatVnd } from "@/lib/format";
 import type { AdminOrdersPage } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { AdminEmpty, AdminHeading } from "../layout/admin-heading";
+import { AdminDataTable } from "../layout/admin-data-table";
+import { AdminEmpty, AdminHeading, AdminKpiCard } from "../layout/admin-heading";
+import { AdminNotesPanel } from "../layout/admin-notes-panel";
 import { AdminPagination } from "../layout/admin-pagination";
+import { AdminCustomerGroupsManager } from "./admin-customer-groups";
+import { AdminVipTiersManager } from "./admin-vip-tiers";
 
 type Result<T> = { path: string; attempt: number } & ({ data: T } | { error: string });
+type CustomerSegmentFilter = "all" | "vip" | "member" | "high-spend" | "new";
 
-const card = "min-w-0 overflow-hidden rounded-lg border border-navy-100 bg-bg";
+const HIGH_SPEND_THRESHOLD = 10_000_000;
+const card = "min-w-0 overflow-hidden rounded-xl border border-border bg-bg shadow-2xs";
 const detailLink =
-  "font-semibold text-navy-900 underline-offset-4 hover:text-brand-900 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
+  "font-semibold text-navy-900 underline-offset-4 hover:text-brand-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
 const dateFormat = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" });
 const countFormat = new Intl.NumberFormat("vi-VN");
 
@@ -50,6 +65,14 @@ const ORDER_STATUS_TONE: Record<OrderStatusTone, string> = {
   info: "bg-navy-50 text-info-600",
   muted: "bg-bg-subtle text-fg-muted",
 };
+
+const SEGMENT_FILTERS: Array<{ value: CustomerSegmentFilter; label: string }> = [
+  { value: "all", label: "Tất cả" },
+  { value: "vip", label: "Khách VIP" },
+  { value: "member", label: "Thành viên thường" },
+  { value: "high-spend", label: "Chi tiêu ≥ 10 triệu" },
+  { value: "new", label: "Chưa có đơn" },
+];
 
 function useAdminData<T>(path: string, fallback: string) {
   const [attempt, setAttempt] = useState(0);
@@ -77,12 +100,47 @@ function useAdminData<T>(path: string, fallback: string) {
   return { current, retry: () => setAttempt((previous) => previous + 1) };
 }
 
+function useCustomerGroups() {
+  const [groups, setGroups] = useState<AdminCustomerGroup[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      setLoading(true);
+      setError("");
+      try {
+        const items = await listCustomerGroups(controller.signal);
+        if (!controller.signal.aborted) setGroups(items);
+      } catch (cause) {
+        if (controller.signal.aborted) return;
+        setError(
+          cause instanceof ApiRequestError && [404, 405, 501].includes(cause.status)
+            ? "Endpoint /admin/customer-groups chưa sẵn sàng trên máy chủ hiện tại."
+            : cause instanceof Error
+              ? cause.message
+              : "Không tải được danh sách nhóm khách hàng.",
+        );
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [tick]);
+
+  const reload = useCallback(() => setTick((n) => n + 1), []);
+  return { groups, loading, error, reload };
+}
+
 function VipTierBadge({ tier }: { tier: AdminVipTier | null | undefined }) {
   const meta = vipTierMeta(tier);
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-caption font-medium whitespace-nowrap",
+        "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-caption font-medium whitespace-nowrap",
         meta.tone === "vip"
           ? "bg-brand-100 text-brand-900"
           : "bg-navy-50 text-navy-700",
@@ -96,7 +154,7 @@ function VipTierBadge({ tier }: { tier: AdminVipTier | null | undefined }) {
 
 function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 bg-danger-50 px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-danger-50 px-4 py-3">
       <p role="alert" className="text-body-sm text-danger-600">
         {message}
       </p>
@@ -107,16 +165,83 @@ function LoadError({ message, onRetry }: { message: string; onRetry: () => void 
   );
 }
 
-
 export function AdminCustomers() {
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
+  const [segmentFilter, setSegmentFilter] = useState<CustomerSegmentFilter>("all");
+  const [groupFilter, setGroupFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+  const [assigningId, setAssigningId] = useState<number | null>(null);
+  const [groupOverrides, setGroupOverrides] = useState<Record<number, number | null>>({});
+
   const path = adminCustomerListPath(query, page, pageSize);
   const { current, retry } = useAdminData<AdminCustomerPage>(
     path,
     "Không thể tải danh sách khách hàng.",
+  );
+  const {
+    groups,
+    loading: loadingGroups,
+    error: groupsError,
+    reload: reloadGroups,
+  } = useCustomerGroups();
+
+  const pageData = current && "data" in current ? current.data : null;
+
+  const effectiveItems = useMemo(() => {
+    const items = pageData?.items ?? [];
+    return items.map((customer) =>
+      Object.hasOwn(groupOverrides, customer.id)
+        ? { ...customer, group_id: groupOverrides[customer.id] }
+        : customer,
+    );
+  }, [pageData, groupOverrides]);
+
+  const filteredItems = useMemo(() => {
+    return effectiveItems.filter((customer) => {
+      const isVip = vipTierMeta(customer.vip_tier).tone === "vip";
+      if (segmentFilter === "vip" && !isVip) return false;
+      if (segmentFilter === "member" && isVip) return false;
+      if (segmentFilter === "high-spend" && (customer.total_spent_minor ?? 0) < HIGH_SPEND_THRESHOLD) {
+        return false;
+      }
+      if (segmentFilter === "new" && (customer.order_count ?? 0) !== 0) return false;
+
+      if (groupFilter === "none" && customer.group_id != null) return false;
+      if (groupFilter !== "all" && groupFilter !== "none") {
+        if (String(customer.group_id ?? "") !== groupFilter) return false;
+      }
+      return true;
+    });
+  }, [effectiveItems, segmentFilter, groupFilter]);
+
+  const stats = useMemo(() => {
+    const vipCount = effectiveItems.filter((c) => vipTierMeta(c.vip_tier).tone === "vip").length;
+    const totalSpend = effectiveItems.reduce((s, c) => s + (c.total_spent_minor ?? 0), 0);
+    const totalOrders = effectiveItems.reduce((s, c) => s + (c.order_count ?? 0), 0);
+    return { vipCount, totalSpend, totalOrders };
+  }, [effectiveItems]);
+
+  const handleAssignGroup = useCallback(
+    async (customerId: number, rawGroupId: string) => {
+      const nextGroupId = rawGroupId ? Number(rawGroupId) : null;
+      setAssigningId(customerId);
+      try {
+        await assignCustomerGroup(customerId, nextGroupId);
+        setGroupOverrides((prev) => ({ ...prev, [customerId]: nextGroupId }));
+        toast.success(
+          nextGroupId
+            ? "Đã gán nhóm khách hàng thành công."
+            : "Đã gỡ nhóm khách hàng.",
+        );
+      } catch (cause) {
+        toast.error(cause instanceof Error ? cause.message : "Không thể cập nhật nhóm khách hàng.");
+      } finally {
+        setAssigningId(null);
+      }
+    },
+    [],
   );
 
   function search(event: FormEvent<HTMLFormElement>) {
@@ -128,147 +253,293 @@ export function AdminCustomers() {
   function clearSearch() {
     setInput("");
     setQuery("");
+    setSegmentFilter("all");
+    setGroupFilter("all");
     setPage(1);
   }
 
+  const columns = useMemo<ColumnDef<AdminCustomerSummary, unknown>[]>(
+    () => [
+      {
+        id: "name",
+        accessorFn: (row) => customerDisplayName(row),
+        header: "Khách hàng",
+        cell: ({ row }) => {
+          const customer = row.original;
+          return (
+            <div>
+              <Link className={detailLink} href={`/admin/customers/${customer.id}`}>
+                {customerDisplayName(customer)}
+              </Link>
+              <p className="mt-0.5 text-caption text-fg-muted break-all md:hidden">
+                {customer.email || "—"}
+              </p>
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: "email",
+        header: "Email",
+        meta: {
+          headerClassName: "hidden md:table-cell",
+          cellClassName: "hidden md:table-cell text-fg-muted break-all",
+        },
+        cell: ({ row }) => row.original.email || "—",
+      },
+      {
+        accessorKey: "phone_number",
+        header: "Số điện thoại",
+        meta: {
+          headerClassName: "hidden xl:table-cell",
+          cellClassName: "hidden xl:table-cell tabular-nums text-fg-muted",
+        },
+        cell: ({ row }) => row.original.phone_number || "—",
+      },
+      {
+        id: "group_id",
+        header: "Nhóm khách hàng",
+        enableSorting: false,
+        cell: ({ row }) => {
+          const customer = row.original;
+          return (
+            <select
+              aria-label={`Chọn nhóm cho ${customerDisplayName(customer)}`}
+              value={customer.group_id ? String(customer.group_id) : ""}
+              disabled={assigningId === customer.id || loadingGroups || Boolean(groupsError)}
+              onChange={(e) => void handleAssignGroup(customer.id, e.target.value)}
+              className="h-8 max-w-44 rounded-md border border-border bg-bg px-2 text-caption text-fg focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-60"
+            >
+              <option value="">Chưa gán nhóm</option>
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          );
+        },
+      },
+      {
+        accessorKey: "order_count",
+        header: "Số đơn",
+        meta: {
+          headerClassName: "hidden sm:table-cell text-right",
+          cellClassName: "hidden sm:table-cell text-right tabular-nums text-fg-muted",
+        },
+        cell: ({ row }) => formatSafeCount(row.original.order_count),
+      },
+      {
+        accessorKey: "total_spent_minor",
+        header: "Chi tiêu hoàn tất",
+        meta: {
+          headerClassName: "text-right",
+          cellClassName: "text-right font-semibold text-navy-900 tabular-nums whitespace-nowrap",
+        },
+        cell: ({ row }) => formatSafeVnd(row.original.total_spent_minor),
+      },
+      {
+        id: "vip_tier",
+        accessorFn: (row) => vipTierMeta(row.vip_tier).label,
+        header: "Hạng VIP",
+        cell: ({ row }) => <VipTierBadge tier={row.original.vip_tier} />,
+      },
+    ],
+    [assigningId, groups, groupsError, handleAssignGroup, loadingGroups],
+  );
+
   return (
-    <>
+    <div className="space-y-5">
       <AdminHeading
-        title="Khách hàng"
-        description="Tìm khách hàng theo tên hoặc email, theo dõi tổng chi tiêu đơn hoàn tất và hạng VIP."
+        eyebrow="Bán hàng & Khách"
+        title="Khách hàng, Nhóm &amp; Hạng VIP"
+        description="Quản lý hồ sơ khách hàng, gán nhóm khách hàng, cấu hình ngưỡng hạng VIP và ghi chú chăm sóc trên máy chủ."
       />
-      <section aria-label="Danh sách khách hàng" className={card}>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
-          <form
-            role="search"
-            className="flex w-full items-center gap-2 sm:max-w-md"
-            onSubmit={search}
-          >
-            <div className="relative min-w-0 flex-1">
-              <label htmlFor="admin-customer-search" className="sr-only">
-                Tìm khách hàng theo tên hoặc email
-              </label>
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
-              />
-              <input
-                id="admin-customer-search"
-                type="search"
-                value={input}
-                maxLength={254}
-                placeholder="Tìm theo tên hoặc email…"
-                onChange={(event) => setInput(event.target.value)}
-                className={cn(storeInputClasses, "pl-9 pr-10")}
-              />
-              {input ? (
-                <button
-                  type="button"
-                  aria-label="Xóa từ khóa tìm kiếm"
-                  onClick={clearSearch}
-                  className="absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-sm text-fg-muted hover:bg-bg-subtle hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
-                >
-                  <X aria-hidden="true" className="size-4" />
-                </button>
-              ) : null}
-            </div>
-            <StoreButton type="submit" variant="secondary" size="md">
-              Tìm
-            </StoreButton>
-          </form>
 
-          {current && "data" in current ? (
-            <p className="text-body-sm text-fg-muted tabular-nums">
-              Tổng {countFormat.format(current.data.total)} khách hàng
-            </p>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <AdminKpiCard
+          label="Tổng khách hàng"
+          value={pageData ? countFormat.format(pageData.total) : "—"}
+          icon={Users}
+          tone="navy"
+        />
+        <AdminKpiCard
+          label="Khách VIP (trang này)"
+          value={pageData ? countFormat.format(stats.vipCount) : "—"}
+          icon={Crown}
+          tone="brand"
+        />
+        <AdminKpiCard
+          label="Số nhóm khách hàng"
+          value={loadingGroups ? "—" : countFormat.format(groups.length)}
+          icon={UsersRound}
+          tone="success"
+        />
+        <AdminKpiCard
+          label="Chi tiêu hoàn tất (trang này)"
+          value={pageData ? formatVnd(stats.totalSpend) : "—"}
+          hint={`${countFormat.format(stats.totalOrders)} đơn hàng`}
+          icon={Wallet}
+          tone="warning"
+        />
+      </div>
+
+      <Tabs defaultValue="customers" className="w-full space-y-5">
+        <TabsList className="h-11 w-full justify-start rounded-xl border border-border bg-bg p-1 sm:w-fit">
+          <TabsTrigger value="customers" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+            <Users aria-hidden className="size-4" />
+            Danh sách khách
+          </TabsTrigger>
+          <TabsTrigger value="groups" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+            <UsersRound aria-hidden className="size-4" />
+            Nhóm khách hàng ({groups.length})
+          </TabsTrigger>
+          <TabsTrigger value="vip-tiers" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+            <Award aria-hidden className="size-4" />
+            Hạng VIP
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="customers" className="space-y-4">
+          {current && "error" in current ? (
+            <LoadError message={current.error} onRetry={retry} />
           ) : null}
-        </div>
 
-        {!current ? (
-          <p role="status" className="p-4 text-body-sm text-fg-muted">
-            Đang tải khách hàng…
-          </p>
-        ) : "error" in current ? (
-          <LoadError message={current.error} onRetry={retry} />
-        ) : current.data.items.length === 0 ? (
-          <>
-            <AdminEmpty>{customerEmptyMessage(query)}</AdminEmpty>
-            <AdminPagination
-              ariaLabel="Phân trang khách hàng"
-              page={page}
-              pageSize={pageSize}
-              total={current.data.total}
-              loading={false}
-              sizeOptions={[20, 50, 100]}
-              onPageChange={setPage}
-              onPageSizeChange={(size) => {
-                setPageSize(size);
-                setPage(1);
-              }}
-            />
-          </>
-        ) : (
-          <>
-            <div className="h-[calc(100dvh-17rem)] overflow-auto">
-              <table className="w-full border-collapse text-left text-body-sm" aria-label="Danh sách khách hàng">
-                <thead className="sticky top-0 z-10 border-b border-border bg-bg-subtle text-caption text-fg-muted">
-                  <tr className="h-11">
-                    <th scope="col" className="px-4 py-2.5 font-semibold">Khách hàng</th>
-                    <th scope="col" className="hidden px-4 py-2.5 font-semibold md:table-cell">Email</th>
-                    <th scope="col" className="hidden px-4 py-2.5 font-semibold xl:table-cell">Số điện thoại</th>
-                    <th scope="col" className="hidden px-3 py-2.5 text-right font-semibold whitespace-nowrap sm:table-cell">Số đơn</th>
-                    <th scope="col" className="px-4 py-2.5 text-right font-semibold whitespace-nowrap">Chi tiêu hoàn tất</th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold whitespace-nowrap">Hạng VIP</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {current.data.items.map((customer) => (
-                    <tr key={customer.id} className="min-h-11 transition-colors hover:bg-bg-subtle/60">
-                      <th scope="row" className="h-11 px-4 py-2.5 text-left font-medium">
-                        <Link className={detailLink} href={`/admin/customers/${customer.id}`}>
-                          {customerDisplayName(customer)}
-                        </Link>
-                        <div className="mt-0.5 text-caption font-normal text-fg-muted break-all md:hidden">
-                          {customer.email || "—"}
-                        </div>
-                      </th>
-                      <td className="hidden h-11 px-4 py-2.5 text-fg-muted break-all md:table-cell">
-                        {customer.email || "—"}
-                      </td>
-                      <td className="hidden h-11 px-4 py-2.5 tabular-nums text-fg-muted xl:table-cell">
-                        {customer.phone_number || "—"}
-                      </td>
-                      <td className="hidden h-11 px-3 py-2.5 text-right tabular-nums text-fg-muted sm:table-cell">
-                        {formatSafeCount(customer.order_count)}
-                      </td>
-                      <td className="h-11 px-4 py-2.5 text-right font-medium text-fg tabular-nums whitespace-nowrap">
-                        {formatSafeVnd(customer.total_spent_minor)}
-                      </td>
-                      <td className="h-11 px-4 py-2.5">
-                        <VipTierBadge tier={customer.vip_tier} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <AdminPagination
-              ariaLabel="Phân trang khách hàng"
-              page={page}
-              pageSize={pageSize}
-              total={current.data.total}
-              loading={false}
-              sizeOptions={[20, 50, 100]}
-              onPageChange={setPage}
-              onPageSizeChange={(size) => {
-                setPageSize(size);
-                setPage(1);
-              }}
-            />
-          </>
-        )}
-      </section>
-    </>
+          <AdminDataTable
+            ariaLabel="Danh sách khách hàng"
+            data={filteredItems}
+            columns={columns}
+            loading={!current}
+            showColumnToggle
+            getRowId={(row) => String(row.id)}
+            toolbar={
+              <div className="flex w-full flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div role="group" aria-label="Phân khúc khách hàng" className="flex flex-wrap gap-1.5">
+                    {SEGMENT_FILTERS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        aria-pressed={segmentFilter === opt.value}
+                        onClick={() => setSegmentFilter(opt.value)}
+                        className={cn(
+                          "h-9 rounded-lg px-3 text-caption font-medium transition-colors",
+                          segmentFilter === opt.value
+                            ? "bg-brand-600 text-white"
+                            : "bg-navy-50 text-navy-700 hover:bg-navy-100",
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {groups.length > 0 ? (
+                    <select
+                      aria-label="Lọc theo nhóm khách hàng"
+                      value={groupFilter}
+                      onChange={(e) => setGroupFilter(e.target.value)}
+                      className="h-9 rounded-lg border border-border bg-bg px-2.5 text-caption text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
+                    >
+                      <option value="all">Tất cả nhóm</option>
+                      <option value="none">Chưa gán nhóm</option>
+                      {groups.map((g) => (
+                        <option key={g.id} value={String(g.id)}>
+                          {g.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                </div>
+
+                <form
+                  role="search"
+                  className="flex w-full items-center gap-2 sm:w-auto"
+                  onSubmit={search}
+                >
+                  <div className="relative min-w-0 flex-1 sm:w-64">
+                    <label htmlFor="admin-customer-search" className="sr-only">
+                      Tìm khách hàng theo tên hoặc email
+                    </label>
+                    <Search
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
+                    />
+                    <input
+                      id="admin-customer-search"
+                      type="search"
+                      value={input}
+                      maxLength={254}
+                      placeholder="Tìm theo tên hoặc email…"
+                      onChange={(event) => setInput(event.target.value)}
+                      className={cn(storeInputClasses, "h-10 pl-9 pr-9 text-body-sm")}
+                    />
+                    {input ? (
+                      <button
+                        type="button"
+                        aria-label="Xóa từ khóa tìm kiếm"
+                        onClick={clearSearch}
+                        className="absolute top-1/2 right-1 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-sm text-fg-muted hover:bg-bg-subtle hover:text-fg"
+                      >
+                        <X aria-hidden="true" className="size-4" />
+                      </button>
+                    ) : null}
+                  </div>
+                  <StoreButton type="submit" variant="secondary" size="sm" className="h-10">
+                    Tìm
+                  </StoreButton>
+                </form>
+              </div>
+            }
+            emptyState={
+              <div className="grid justify-items-center gap-2 px-4 py-12 text-center">
+                <Users aria-hidden className="size-8 text-fg-muted" />
+                <p className="font-semibold text-navy-900">
+                  {segmentFilter !== "all" || groupFilter !== "all"
+                    ? "Không có khách hàng nào trong nhóm lọc này"
+                    : customerEmptyMessage(query)}
+                </p>
+                {segmentFilter !== "all" || groupFilter !== "all" || query ? (
+                  <StoreButton variant="secondary" onClick={clearSearch}>
+                    Xóa bộ lọc
+                  </StoreButton>
+                ) : null}
+              </div>
+            }
+            footer={
+              pageData ? (
+                <AdminPagination
+                  ariaLabel="Phân trang khách hàng"
+                  page={page}
+                  pageSize={pageSize}
+                  total={pageData.total}
+                  loading={!current}
+                  sizeOptions={[20, 50, 100]}
+                  onPageChange={setPage}
+                  onPageSizeChange={(size) => {
+                    setPageSize(size);
+                    setPage(1);
+                  }}
+                />
+              ) : null
+            }
+          />
+        </TabsContent>
+
+        <TabsContent value="groups">
+          <AdminCustomerGroupsManager
+            groups={groups}
+            loading={loadingGroups}
+            error={groupsError}
+            onReload={reloadGroups}
+          />
+        </TabsContent>
+
+        <TabsContent value="vip-tiers">
+          <AdminVipTiersManager />
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 }
 
@@ -285,7 +556,7 @@ function CustomerOrders({ customerId }: { customerId: number }) {
   return (
     <section className={card} aria-labelledby="customer-orders">
       <div className="space-y-3 border-b border-border p-4">
-        <h2 id="customer-orders" className="text-h3 text-navy-900">
+        <h2 id="customer-orders" className="text-body font-semibold text-navy-900">
           Lịch sử đơn hàng
         </h2>
         <div role="group" aria-label="Lọc đơn theo trạng thái" className="flex flex-wrap gap-1.5">
@@ -301,9 +572,9 @@ function CustomerOrders({ customerId }: { customerId: number }) {
                   setPage(1);
                 }}
                 className={cn(
-                  "inline-flex h-9 items-center rounded-md px-3 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600",
+                  "inline-flex h-9 items-center rounded-lg px-3 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600",
                   active
-                    ? "bg-brand-600 text-neutral-0"
+                    ? "bg-brand-600 text-white"
                     : "bg-navy-50 text-navy-700 hover:bg-navy-100",
                 )}
               >
@@ -319,7 +590,9 @@ function CustomerOrders({ customerId }: { customerId: number }) {
           Đang tải đơn hàng…
         </p>
       ) : "error" in current ? (
-        <LoadError message={current.error} onRetry={retry} />
+        <div className="p-4">
+          <LoadError message={current.error} onRetry={retry} />
+        </div>
       ) : (
         <>
           {current.data.items.length === 0 ? (
@@ -328,7 +601,10 @@ function CustomerOrders({ customerId }: { customerId: number }) {
             </AdminEmpty>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-body-sm" aria-label="Đơn hàng của khách">
+              <table
+                className="w-full border-collapse text-left text-body-sm"
+                aria-label="Đơn hàng của khách"
+              >
                 <thead className="border-b border-border bg-bg-subtle text-caption text-fg-muted">
                   <tr className="h-11">
                     <th scope="col" className="px-4 py-2.5 font-semibold">Mã đơn</th>
@@ -341,7 +617,10 @@ function CustomerOrders({ customerId }: { customerId: number }) {
                   {current.data.items.map((order) => {
                     const meta = orderStatusMeta(order.status);
                     return (
-                      <tr key={order.order_code} className="min-h-11 transition-colors hover:bg-bg-subtle/60">
+                      <tr
+                        key={order.order_code}
+                        className="min-h-11 transition-colors hover:bg-bg-subtle/60"
+                      >
                         <td className="h-11 px-4 py-2.5 font-mono">
                           <Link
                             className={detailLink}
@@ -356,14 +635,14 @@ function CustomerOrders({ customerId }: { customerId: number }) {
                         <td className="h-11 px-4 py-2.5">
                           <span
                             className={cn(
-                              "inline-flex items-center rounded-sm px-2 py-0.5 text-caption font-medium whitespace-nowrap",
+                              "inline-flex items-center rounded-full px-2.5 py-0.5 text-caption font-medium whitespace-nowrap",
                               ORDER_STATUS_TONE[meta.tone],
                             )}
                           >
                             {meta.label}
                           </span>
                         </td>
-                        <td className="h-11 px-4 py-2.5 text-right font-medium text-fg tabular-nums whitespace-nowrap">
+                        <td className="h-11 px-4 py-2.5 text-right font-semibold text-navy-900 tabular-nums whitespace-nowrap">
                           {formatVnd(order.total_minor)}
                         </td>
                       </tr>
@@ -406,14 +685,33 @@ export function AdminCustomerDetails({ customerId }: { customerId: number }) {
     `customers/${customerId}`,
     "Không thể tải thông tin khách hàng.",
   );
+  const { groups, loading: loadingGroups, error: groupsError } = useCustomerGroups();
+  const [groupOverride, setGroupOverride] = useState<number | null | undefined>(undefined);
+  const [assigning, setAssigning] = useState(false);
 
-  const tierMeta = current && "data" in current ? vipTierMeta(current.data.vip_tier) : null;
+  const detail = current && "data" in current ? current.data : null;
+  const tierMeta = detail ? vipTierMeta(detail.vip_tier) : null;
+  const activeGroupId = groupOverride !== undefined ? groupOverride : (detail?.group_id ?? null);
+
+  async function handleAssign(rawVal: string) {
+    const nextGroupId = rawVal ? Number(rawVal) : null;
+    setAssigning(true);
+    try {
+      await assignCustomerGroup(customerId, nextGroupId);
+      setGroupOverride(nextGroupId);
+      toast.success(nextGroupId ? "Đã cập nhật nhóm khách hàng." : "Đã gỡ nhóm khách hàng.");
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Không thể gán nhóm khách hàng.");
+    } finally {
+      setAssigning(false);
+    }
+  }
 
   return (
-    <>
+    <div className="space-y-5">
       <Link
         href="/admin/customers"
-        className="mb-3 inline-flex min-h-11 items-center gap-1.5 rounded-md text-body-sm font-medium text-fg-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-md text-body-sm font-medium text-fg-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
       >
         <ArrowLeft aria-hidden="true" className="size-4" /> Danh sách khách hàng
       </Link>
@@ -426,13 +724,31 @@ export function AdminCustomerDetails({ customerId }: { customerId: number }) {
       ) : (
         <>
           <AdminHeading
+            eyebrow="Hồ sơ khách hàng"
             title={customerDisplayName(current.data)}
             description={`Mã khách hàng #${customerId} · Hạng VIP tính tự động từ tổng chi tiêu đơn đã hoàn tất.`}
+            action={<VipTierBadge tier={current.data.vip_tier} />}
           />
-          <dl className={`${card} mb-5 grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-5`}>
+          <dl className={cn(card, "grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-6")}>
             <CustomerFact label="Email">{current.data.email || "—"}</CustomerFact>
             <CustomerFact label="Số điện thoại">
               <span className="tabular-nums">{current.data.phone_number || "—"}</span>
+            </CustomerFact>
+            <CustomerFact label="Nhóm khách hàng">
+              <select
+                aria-label="Gán nhóm khách hàng"
+                value={activeGroupId ? String(activeGroupId) : ""}
+                disabled={assigning || loadingGroups || Boolean(groupsError)}
+                onChange={(e) => void handleAssign(e.target.value)}
+                className="h-9 w-full rounded-md border border-border bg-bg px-2 text-caption font-medium text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
+              >
+                <option value="">Chưa gán nhóm</option>
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
             </CustomerFact>
             <CustomerFact label="Tổng số đơn">
               <span className="tabular-nums">{formatSafeCount(current.data.order_count)}</span>
@@ -451,9 +767,19 @@ export function AdminCustomerDetails({ customerId }: { customerId: number }) {
               </div>
             </CustomerFact>
           </dl>
-          <CustomerOrders customerId={customerId} />
+
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+            <CustomerOrders customerId={customerId} />
+            <AdminNotesPanel
+              entity="customer"
+              entityId={customerId}
+              title="Ghi chú chăm sóc khách hàng"
+              placeholder="VD: Khách thích dòng xe địa hình khung M, ưu tiên liên hệ qua điện thoại…"
+              className="self-start"
+            />
+          </div>
         </>
       )}
-    </>
+    </div>
   );
 }

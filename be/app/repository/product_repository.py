@@ -32,6 +32,7 @@ from app.schema.product_variant_schema import VariantInfo
 from app.model.promotion import Promotion
 from app.model.promotion_product import PromotionProduct
 from app.services.promotion_service import pick_best_sale
+from app.repository.promotion_repository import PromotionRepository
 
 
 class ProductRepository:
@@ -60,9 +61,11 @@ class ProductRepository:
             ).all()
             for promotion, product_id in rows:
                 promotions_by_product[product_id].append(promotion)
+        targets = PromotionRepository.variant_targets(session, [p.id for offers in promotions_by_product.values() for p in offers])
         quotes: dict[int, tuple[int, str | None]] = {}
         for variant in variants:
-            best = pick_best_sale(variant.unit_price_minor, promotions_by_product[variant.product_id])
+            best = pick_best_sale(variant.unit_price_minor, [p for p in promotions_by_product[variant.product_id]
+                                   if not targets[p.id] or variant.id in targets[p.id]])
             quotes[variant.id] = (best[1], best[0].name) if best else (0, None)
         return quotes
 
@@ -235,6 +238,8 @@ class ProductRepository:
 
             return ProductDetail(
                 **self._product_info(product, category, brand).model_dump(),
+                description=product.description,
+                short_description=product.short_description,
                 bicycle_specs=BicycleSpecsInfo.model_validate(specs) if specs else None,
                 image_urls=images[None],
                 variants=[
@@ -243,6 +248,8 @@ class ProductRepository:
                         sku=variant.sku,
                         size=variant.size,
                         color=variant.color,
+                        options=variant.options,
+                        color_hex=variant.color_hex,
                         unit_price_minor=variant.unit_price_minor,
                         final_price_minor=variant.unit_price_minor - quotes[variant.id][0],
                         discount_minor=quotes[variant.id][0],

@@ -65,6 +65,8 @@ class AdminVariantResponse(BaseModel):
     sku: str
     size: str | None
     color: str | None
+    options: dict[str, str] = {}
+    color_hex: str | None = None
     unit_price_minor: int
     is_active: bool
     on_hand: int

@@ -51,13 +51,13 @@ def promotion_status(promotion: Promotion, now: datetime) -> PromotionStatus:
         return "inactive"
     if now < promotion.starts_at:
         return "upcoming"
-    if now > promotion.ends_at:
+    if promotion.ends_at is not None and now > promotion.ends_at:
         return "expired"
     return "active"
 
 
 def to_admin_info(
-    promotion: Promotion, links: list[tuple[int, int]], now: datetime
+    promotion: Promotion, links: list[tuple[int, int]], now: datetime, variant_ids=()
 ) -> PromotionAdminInfo:
     # One min_quantity is shared by all products of a promotion (set on create/patch).
     return PromotionAdminInfo(
@@ -70,6 +70,7 @@ def to_admin_info(
         ends_at=promotion.ends_at,
         is_active=promotion.is_active,
         product_ids=[product_id for product_id, _ in links],
+        variant_ids=sorted(variant_ids), vip_tier_id=promotion.vip_tier_id,
         min_quantity=links[0][1] if links else 1,
         status=promotion_status(promotion, now),
     )
@@ -79,11 +80,29 @@ class PromotionService:
     def __init__(self, repository: PromotionRepository) -> None:
         self.repository = repository
 
+    def preview(self, payload):
+        from app.services.checkout_pricing import price_checkout
+        from app.schema.promotion_schema import PromotionPreviewResponse
+        with self.repository.session_factory() as session, session.begin():
+            if not self.repository.customer_exists(session, payload.customer_id):
+                raise NotFoundError("Không tìm thấy khách hàng")
+            quantities = {item.variant_id: item.quantity for item in payload.items}
+            sources = self.repository.preview_sources(session, list(quantities))
+            if sources.keys() != quantities.keys():
+                raise NotFoundError("Không tìm thấy SKU đang bán")
+            price = price_checkout(session, payload.customer_id, sources, quantities)
+            return PromotionPreviewResponse(
+                subtotal_minor=price.subtotal_minor, discount_minor=price.discount_minor,
+                total_minor=price.subtotal_minor - price.discount_minor,
+                discounts=price.discounts, not_applied=[item.__dict__ for item in price.not_applied],
+            )
+
     # Shared pricing entry point.
     def sale_quote(self, variant: ProductVariant, now: datetime) -> PriceQuote:
         price = variant.unit_price_minor
         promotions = self.repository.active_sales_for_product(variant.product_id, now)
-        best = pick_best_sale(price, promotions)
+        targets = self.repository.targets([p.id for p in promotions])
+        best = pick_best_sale(price, [p for p in promotions if not targets[p.id] or variant.id in targets[p.id]])
         if best is None:
             return PriceQuote(price, 0, price, None, None)
         promotion, amount = best
@@ -138,7 +157,8 @@ class PromotionService:
         self, page: int, page_size: int, now: datetime, kind: str | None = None
     ) -> PromotionAdminPage:
         promotions, links, total = self.repository.list_admin(page, page_size, kind)
-        items = [to_admin_info(p, links.get(p.id, []), now) for p in promotions]
+        targets = self.repository.targets([p.id for p in promotions])
+        items = [to_admin_info(p, links.get(p.id, []), now, targets[p.id]) for p in promotions]
         return PromotionAdminPage(items=items, page=page, page_size=page_size, total=total)
 
     def get_admin(self, promotion_id: int, now: datetime) -> PromotionAdminInfo:
@@ -146,10 +166,11 @@ class PromotionService:
         if found is None:
             raise NotFoundError(detail=f"Promotion {promotion_id} not found")
         promotion, links = found
-        return to_admin_info(promotion, links, now)
+        return to_admin_info(promotion, links, now, self.repository.targets([promotion_id])[promotion_id])
 
     def create(self, payload: PromotionCreate, now: datetime) -> PromotionAdminInfo:
         self._ensure_products_exist(payload.product_ids)
+        self._ensure_targets(payload.variant_ids, payload.product_ids, payload.vip_tier_id)
         values = payload.model_dump(exclude={"product_ids", "min_quantity"})
         promotion_id = self.repository.create(values, payload.product_ids, payload.min_quantity)
         return self.get_admin(promotion_id, now)
@@ -163,9 +184,16 @@ class PromotionService:
         product_ids = changes.pop("product_ids", None)
         min_quantity = changes.pop("min_quantity", None)
 
+        effective_products = product_ids if product_ids is not None else [pid for pid, _ in links]
+        if current.kind != "vip" and not effective_products:
+            raise ValidationError("Cần chọn sản phẩm áp dụng")
+        if current.kind != "vip" and changes.get("vip_tier_id") is not None:
+            raise ValidationError("Chỉ ưu đãi VIP được gán hạng")
+        effective_variants = changes.get("variant_ids", self.repository.targets([promotion_id])[promotion_id])
+        self._ensure_targets(effective_variants, effective_products, changes.get("vip_tier_id", current.vip_tier_id))
         starts_at = changes.get("starts_at", current.starts_at)
         ends_at = changes.get("ends_at", current.ends_at)
-        message = window_error(starts_at, ends_at)
+        message = window_error(starts_at, ends_at) if ends_at is not None else None
         if message:
             raise ValidationError(
                 detail="Invalid request data",
@@ -207,6 +235,10 @@ class PromotionService:
         if used:
             raise ConflictError(detail=f"Ưu đãi đã áp dụng cho {used} đơn, không thể xóa")
         self.repository.delete(promotion_id)
+
+    def _ensure_targets(self, variant_ids, product_ids, tier_id):
+        if not self.repository.validate_targets(variant_ids, product_ids, tier_id):
+            raise ValidationError("SKU phải thuộc sản phẩm áp dụng và hạng VIP phải tồn tại")
 
     def _ensure_products_exist(self, product_ids: list[int]) -> None:
         missing = sorted(set(product_ids) - self.repository.existing_product_ids(product_ids))

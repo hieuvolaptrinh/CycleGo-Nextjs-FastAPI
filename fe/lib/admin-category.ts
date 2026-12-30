@@ -1,7 +1,10 @@
+export type AdminCategoryAttributes = Record<string, string[]>;
+
 export type AdminCategory = {
   id: number;
   name: string;
   slug: string;
+  attributes?: AdminCategoryAttributes;
   product_count: number;
 };
 
@@ -15,11 +18,13 @@ export type AdminCategoryPage = {
 export type AdminCategoryCreatePayload = {
   name: string;
   slug: string;
+  attributes?: AdminCategoryAttributes;
 };
 
 export type AdminCategoryUpdatePayload = {
   name?: string;
   slug?: string;
+  attributes?: AdminCategoryAttributes;
 };
 
 export type AdminCategoryDeleteResponse = {
@@ -30,6 +35,7 @@ export type AdminCategoryDeleteResponse = {
 export type CategoryDraft = {
   name: string;
   slug: string;
+  attributes?: AdminCategoryAttributes;
 };
 
 export type CategoryFieldErrors = Partial<Record<"name" | "slug", string>>;
@@ -102,11 +108,58 @@ export function validateCategoryDraft(values: CategoryDraft): CategoryFieldError
   return errors;
 }
 
+export function normalizeCategoryAttributes(
+  raw: AdminCategoryAttributes | undefined,
+): AdminCategoryAttributes {
+  const result: AdminCategoryAttributes = {};
+  if (!raw || typeof raw !== "object") return result;
+  for (const [rawKey, rawValues] of Object.entries(raw)) {
+    const key = rawKey.trim();
+    if (!key) continue;
+    const seen = new Set<string>();
+    const values: string[] = [];
+    for (const item of Array.isArray(rawValues) ? rawValues : []) {
+      const val = String(item).trim();
+      const lower = val.toLowerCase();
+      if (val && !seen.has(lower)) {
+        seen.add(lower);
+        values.push(val);
+      }
+    }
+    result[key] = values;
+  }
+  return result;
+}
+
+function attributesEqual(
+  a: AdminCategoryAttributes | undefined,
+  b: AdminCategoryAttributes | undefined,
+): boolean {
+  const na = normalizeCategoryAttributes(a);
+  const nb = normalizeCategoryAttributes(b);
+  const keysA = Object.keys(na).sort();
+  const keysB = Object.keys(nb).sort();
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every((key, idx) => {
+    if (key !== keysB[idx]) return false;
+    const va = na[key];
+    const vb = nb[key];
+    return va.length === vb.length && va.every((v, i) => v === vb[i]);
+  });
+}
+
 export function buildCategoryCreatePayload(values: CategoryDraft): AdminCategoryCreatePayload {
-  return {
+  const payload: AdminCategoryCreatePayload = {
     name: values.name.trim(),
     slug: values.slug.trim(),
   };
+  if (values.attributes !== undefined) {
+    const normalized = normalizeCategoryAttributes(values.attributes);
+    if (Object.keys(normalized).length > 0) {
+      payload.attributes = normalized;
+    }
+  }
+  return payload;
 }
 
 /**
@@ -114,7 +167,7 @@ export function buildCategoryCreatePayload(values: CategoryDraft): AdminCategory
  * Trả về `null` nếu dữ liệu sau khi trim không đổi để tránh gọi PATCH rỗng (422).
  */
 export function buildCategoryUpdatePayload(
-  original: Pick<AdminCategory, "name" | "slug">,
+  original: Pick<AdminCategory, "name" | "slug" | "attributes">,
   values: CategoryDraft,
 ): AdminCategoryUpdatePayload | null {
   const name = values.name.trim();
@@ -126,6 +179,12 @@ export function buildCategoryUpdatePayload(
   }
   if (slug !== original.slug) {
     payload.slug = slug;
+  }
+  if (
+    values.attributes !== undefined &&
+    !attributesEqual(original.attributes, values.attributes)
+  ) {
+    payload.attributes = normalizeCategoryAttributes(values.attributes);
   }
 
   return Object.keys(payload).length > 0 ? payload : null;

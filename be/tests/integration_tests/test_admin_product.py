@@ -384,3 +384,85 @@ def test_validation_conflicts_missing_refs_and_filters(client, users, catalog_re
     assert client.patch(f"{URL}/99999", headers=users["admin"]["headers"], json={"name": "X"}).status_code == 404
     assert client.delete(f"{URL}/99999", headers=users["admin"]["headers"]).status_code == 404
     assert bike["id"] != acc["id"]
+
+
+def test_editor_round_trip_partial_ebike_matrix(client, users, catalog_refs):
+    from itertools import product
+
+    headers = users["admin"]["headers"]
+    combinations = product(("Đen", "Đỏ", "Trắng"), ("M", "L"), ("10Ah", "15Ah"), ("Pro", "Standard"))
+    rows = [
+        dict(sku=f"EB-{index}", options={"Màu sắc": color, "Size": size, "Pin": battery, "Bản": edition},
+             unit_price_minor=12_000_000 + index * 100_000, on_hand=index, is_active=True,
+             image_urls=[f"/ebike-{index}.jpg"])
+        for index, (color, size, battery, edition) in enumerate(combinations)
+        if index != 7
+    ]
+    created = client.post(URL + "/with-variants", headers=headers, json=_bike_payload(catalog_refs, variants=rows))
+    assert created.status_code == 201, created.text
+    item = created.json()["data"]
+    saved = client.get(f"{URL}/{item['id']}/editor", headers=headers).json()["data"]
+    assert len(saved["variants"]) == 23
+    by_sku = {v["sku"]: v for v in saved["variants"]}
+    for row in rows:
+        assert all(by_sku[row["sku"]][field] == value for field, value in row.items())
+    public = client.get("/api/v1/products/" + item["slug"]).json()["data"]
+    assert {v["sku"] for v in public["variants"]} == set(by_sku)
+
+
+def test_dynamic_editor_atomicity_and_version(client, users, catalog_refs):
+    headers = users["admin"]["headers"]
+    row = {"sku": "L-1", "options": {"Size": "L", "Màu sắc": "Đỏ", "Phanh": "Đĩa"},
+           "unit_price_minor": 100, "color_hex": "#ff0000", "on_hand": 4,
+           "image_urls": ["/do.jpg"], "is_active": True}
+    other = dict(row, sku="L-2", options={**row["options"], "Phanh": "Cơ"}, unit_price_minor=200)
+    payload = dict(_bike_payload(catalog_refs), variants=[row, other], description="Mô tả")
+    response = client.post(URL + "/with-variants", json=payload, headers=headers)
+    assert response.status_code == 201, response.text
+    data = response.json()["data"]
+    path = f"{URL}/{data['id']}"
+    assert data == client.get(path + "/editor", headers=headers).json()["data"]
+    rows = data["variants"]
+    update = {"version": data["version"], "variants": [dict(rows[0], options=other["options"])]}
+    assert client.patch(path + "/with-variants", json=update, headers=headers).status_code == 409
+    assert data == client.get(path + "/editor", headers=headers).json()["data"]
+    update["variants"] = [dict(rows[0], sku=rows[1]["sku"]), dict(rows[1], sku=rows[0]["sku"])]
+    saved = client.patch(path + "/with-variants", json=update, headers=headers)
+    assert saved.status_code == 200, saved.text
+    assert [v["id"] for v in saved.json()["data"]["variants"]] == [v["id"] for v in rows]
+    assert client.patch(path + "/with-variants", json=update, headers=headers).status_code == 409
+    detail = client.get("/api/v1/products/" + payload["slug"]).json()["data"]
+    assert detail["description"] == "Mô tả"
+    assert {v["options"]["Phanh"] for v in detail["variants"]} == {"Đĩa", "Cơ"}
+    assert [v["unit_price_minor"] for v in detail["variants"]] == [100, 200]
+
+
+def test_bulk_inventory_ledger_rollback(client, users, catalog_refs):
+    """Trigger PostgreSQL phải cùng commit/rollback với thay đổi tồn kho."""
+    from app.model.admin_commerce import InventoryMovement
+
+    headers = users["admin"]["headers"]
+    variant = dict(sku="LEDGER-1", options={}, color_hex=None, image_urls=[],
+                   unit_price_minor=100, on_hand=5, is_active=True)
+    response = client.post(URL + "/with-variants", headers=headers,
+                           json=dict(_bike_payload(catalog_refs), variants=[variant]))
+    assert response.status_code == 201, response.text
+    product = response.json()["data"]
+    vid = product["variants"][0]["id"]
+    with db.session() as session:
+        session.get(Inventory, vid).reserved = 3
+        session.commit()
+        before = session.scalar(select(func.count()).select_from(InventoryMovement))
+    failed = client.post("/api/v1/admin/inventory/bulk", headers=headers,
+                         json={"items": [{"sku": "LEDGER-1", "on_hand": 1}]})
+    assert failed.status_code == 409, failed.text
+    with db.session() as session:
+        assert session.scalar(select(func.count()).select_from(InventoryMovement)) == before
+        assert session.get(Inventory, vid).on_hand == 5
+    saved = client.post("/api/v1/admin/inventory/bulk", headers=headers,
+                        json={"items": [{"sku": "LEDGER-1", "on_hand": 8}]})
+    assert saved.status_code == 200, saved.text
+    movements = client.get("/api/v1/admin/inventory/movements?sku=LEDGER-1", headers=headers)
+    assert movements.status_code == 200, movements.text
+    latest = movements.json()["data"][0]
+    assert (latest["on_hand_before"], latest["on_hand_after"], latest["reserved_after"]) == (5, 8, 3)

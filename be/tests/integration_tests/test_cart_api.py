@@ -114,6 +114,8 @@ def test_add_new_item_creates_row(client, cart_seed):
             "product_name": "Trail X1",
             "size": "M",
             "color": "Black",
+            "options": {"Size": "M", "Màu sắc": "Black"},
+            "color_hex": None,
             "image_url": "https://example.test/x1.jpg",
             "unit_price_minor": 12_000_000,
             "available_quantity": 2,

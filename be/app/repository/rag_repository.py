@@ -1,8 +1,4 @@
-from collections.abc import Callable
-from contextlib import AbstractContextManager
-
 from sqlalchemy import delete, func, literal, or_, select
-from sqlalchemy.orm import Session
 
 from app.model.bicycle_specs import BicycleSpecs
 from app.model.brand import Brand
@@ -12,78 +8,41 @@ from app.model.product import Product
 from app.model.product_image import ProductImage
 from app.model.product_variant import ProductVariant
 
-from .model import Chunk, Document
-from .schemas import CatalogDocument, ChatProduct, ChunkInfo, DocumentInfo, IngestRequest, Source
+from app.model.rag import Document
+from app.model.ai import AIEvent
+from app.schema.rag_schema import CatalogDocument, ChatProduct
 
 
-class RagRepository:
-    def __init__(self, session_factory: Callable[[], AbstractContextManager[Session]]):
-        self.session_factory = session_factory
+from app.repository.rag_index_repository import RagIndexRepository, state, digest
 
-    def save(self, request: IngestRequest | CatalogDocument, chunks: list[str], vectors: list[list[float]]) -> DocumentInfo:
-        with self.session_factory() as session:
-            session.execute(delete(Document).where(Document.title == request.title))
-            document = Document(**request.model_dump())
-            session.add(document)
-            session.flush()
-            for index, (content, vector) in enumerate(zip(chunks, vectors, strict=True)):
-                session.add(Chunk(
-                    document_id=document.id, chunk_index=index, content=content, embedding=vector
-                ))
-            result = DocumentInfo(
-                id=document.id, title=document.title, source_type=document.source_type,
-                chunk_count=len(chunks),
-            )
-            session.commit()
-            return result
 
+def variant_options(variant):
+    return getattr(variant, "options", None) or {
+        key: value for key, value in (("Size", variant.size), ("Màu sắc", variant.color)) if value
+    }
+
+
+class RagRepository(RagIndexRepository):
     def delete(self, document_id: int) -> bool:
         with self.session_factory() as session:
+            state(session, lock=True)
             result = session.execute(delete(Document).where(Document.id == document_id))
+            if result.rowcount:
+                session.add(AIEvent(action="delete", topic=str(document_id)))
             session.commit()
             return result.rowcount > 0
 
-    def documents(self) -> list[DocumentInfo]:
-        query = (
-            select(Document.id, Document.title, Document.source_type, func.count(Chunk.id).label("chunk_count"))
-            .join(Chunk, Chunk.document_id == Document.id)
-            .group_by(Document.id)
-            .order_by(Document.id.desc())
-        )
+    def synced_hashes(self) -> dict[str, str]:
+        query = select(Document).where(Document.source_type == "catalog")
         with self.session_factory() as session:
-            return [DocumentInfo(**row) for row in session.execute(query).mappings()]
-
-    def chunks(self, document_id: int) -> list[ChunkInfo]:
-        query = (
-            select(Chunk.chunk_index, Chunk.content)
-            .where(Chunk.document_id == document_id)
-            .order_by(Chunk.chunk_index)
-        )
-        with self.session_factory() as session:
-            return [ChunkInfo(**row) for row in session.execute(query).mappings()]
-
-    def search(self, vector: list[float]) -> list[Source]:
-        distance = Chunk.embedding.cosine_distance(vector)
-        query = (
-            select(Chunk.document_id, Document.title, Chunk.chunk_index, Chunk.content,
-                   (1 - distance).label("similarity"))
-            .join(Document, Document.id == Chunk.document_id)
-            .order_by(distance, Chunk.id)
-            .limit(5)
-        )
-        with self.session_factory() as session:
-            return [Source(**row) for row in session.execute(query).mappings()]
-
-    def synced_contents(self) -> dict[str, str]:
-        query = select(Document.title, Document.content).where(Document.source_type == "catalog")
-        with self.session_factory() as session:
-            return dict(session.execute(query).tuples().all())
+            return {doc.title: digest(doc) for doc in session.scalars(query)}
 
     def remove_synced_except(self, titles: list[str]) -> int:
         query = delete(Document).where(
             Document.source_type == "catalog", Document.title.not_in(titles)
         )
         with self.session_factory() as session:
+            state(session, lock=True)
             result = session.execute(query)
             session.commit()
             return result.rowcount
@@ -115,11 +74,11 @@ class RagRepository:
                         title=f"Sản phẩm: {product.name} ({product.slug})",
                         content="\n".join(f"{label}: {value}" for label, value in facts if value is not None),
                     )
-                options = [f"size {variant.size}" if variant.size else None, variant.color]
+                options = [f"{key}: {value}" for key, value in variant_options(variant).items()]
                 document.content += f"\nPhiên bản {variant.sku}: " + (", ".join(filter(None, options)) or "tiêu chuẩn")
         return list(documents.values())
 
-    def mentioned_variants(self, text: str) -> list[ChatProduct]:
+    def mentioned_variants(self, text: str, limit: int) -> list[ChatProduct]:
         """Active variants whose product name or SKU appears in the text, in stock first."""
         haystack = func.lower(literal(text))
         available = func.coalesce(Inventory.on_hand - Inventory.reserved, 0)
@@ -135,9 +94,8 @@ class RagRepository:
         )
         query = (
             select(
-                ProductVariant.id.label("variant_id"), Product.name, Product.slug,
-                ProductVariant.sku, ProductVariant.size, ProductVariant.color,
-                ProductVariant.unit_price_minor, available.label("available_quantity"),
+                ProductVariant, Product.name, Product.slug,
+                available.label("available_quantity"),
                 image.label("image_url"),
             )
             .join(Product, Product.id == ProductVariant.product_id)
@@ -151,7 +109,12 @@ class RagRepository:
                 ),
             )
             .order_by((available > 0).desc(), ProductVariant.unit_price_minor, ProductVariant.id)
-            .limit(50)
+            .limit(limit)
         )
         with self.session_factory() as session:
-            return [ChatProduct(**row) for row in session.execute(query).mappings()]
+            return [ChatProduct(
+                variant_id=variant.id, sku=variant.sku, size=variant.size, color=variant.color,
+                options=variant_options(variant), color_hex=getattr(variant, "color_hex", None),
+                unit_price_minor=variant.unit_price_minor, name=name, slug=slug,
+                available_quantity=quantity, image_url=url,
+            ) for variant, name, slug, quantity, url in session.execute(query)]

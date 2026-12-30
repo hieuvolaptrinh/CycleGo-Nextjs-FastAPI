@@ -14,6 +14,7 @@ export type AdminDashboardLowStockItem = {
   sku: string;
   size: string | null;
   color: string | null;
+  options?: Record<string, string> | null;
   image_url: string | null;
   on_hand: number;
   reserved: number;
@@ -50,9 +51,75 @@ export type AdminDashboardSummary = {
   recent_orders: AdminDashboardRecentOrder[];
 };
 
+export type AdminAnalyticsTopProduct = {
+  product_id: number;
+  name: string;
+  quantity: number;
+};
+
+export type AdminAnalyticsTopSku = {
+  sku: string;
+  quantity: number;
+  available_quantity: number;
+};
+
+/**
+ * Shared v1 contract for GET /admin/dashboard/analytics?days=30
+ */
+export type AdminDashboardAnalytics = {
+  top_products: AdminAnalyticsTopProduct[];
+  status_counts: Record<string, number>;
+  top_skus: AdminAnalyticsTopSku[];
+  revenue_minor: number;
+  paid_orders: number;
+};
+
+export type OrderStatusSlice = {
+  status: string;
+  label: string;
+  count: number;
+  fill: string;
+};
+
+const ORDER_STATUS_CHART_META: Record<string, { label: string; fill: string }> = {
+  PENDING_PAYMENT: { label: "Chờ thanh toán", fill: "#f59e0b" },
+  PAID: { label: "Đã thanh toán", fill: "#10b981" },
+  PROCESSING: { label: "Đang xử lý", fill: "#1e3a5f" },
+  SHIPPING: { label: "Đang giao", fill: "#2563eb" },
+  COMPLETED: { label: "Hoàn tất", fill: "#047857" },
+  CANCELLED: { label: "Đã hủy", fill: "#94a3b8" },
+};
+
+export function buildOrderStatusChartData(
+  statusCounts: Record<string, number> | null | undefined,
+): OrderStatusSlice[] {
+  if (!statusCounts || typeof statusCounts !== "object") return [];
+  return Object.entries(statusCounts)
+    .map(([rawStatus, rawCount]) => {
+      const status = rawStatus.trim().toUpperCase();
+      const count = Math.max(0, Number(rawCount) || 0);
+      const meta = ORDER_STATUS_CHART_META[status] ?? { label: status, fill: "#64748b" };
+      return { status, label: meta.label, count, fill: meta.fill };
+    })
+    .filter((entry) => entry.count > 0)
+    .sort((a, b) => b.count - a.count);
+}
+
+export function analyticsPath(days: number): string {
+  const safeDays = Number.isInteger(days) && days >= 1 && days <= 366 ? days : 30;
+  return `dashboard/analytics?days=${safeDays}`;
+}
+
 export function formatLowStockVariantLabel(
-  item: Pick<AdminDashboardLowStockItem, "sku" | "size" | "color">,
+  item: Pick<AdminDashboardLowStockItem, "sku" | "size" | "color" | "options">,
 ): string {
+  if (item.options && Object.keys(item.options).length > 0) {
+    const attrs = Object.values(item.options)
+      .map((v) => v.trim())
+      .filter(Boolean)
+      .join(" / ");
+    return attrs ? `${item.sku} · ${attrs}` : item.sku;
+  }
   const attributes = [item.size, item.color].filter(Boolean).join(" / ");
   return attributes ? `${item.sku} · ${attributes}` : item.sku;
 }
@@ -76,9 +143,9 @@ export function stockSummarySegments(summary: AdminDashboardInventorySummary) {
   return {
     total,
     groups: [
-      { name: "Trên 3 chiếc", count: healthy, color: "text-navy-700", start: 0 },
-      { name: "Còn 1–3 chiếc", count: low, color: "text-brand-600", start: healthy },
-      { name: "Hết hàng", count: empty, color: "text-danger-600", start: healthy + low },
+      { name: "Trên 3 chiếc", count: healthy, color: "text-navy-700", fill: "#1e3a5f", start: 0 },
+      { name: "Còn 1–3 chiếc", count: low, color: "text-brand-600", fill: "#f97316", start: healthy },
+      { name: "Hết hàng", count: empty, color: "text-danger-600", fill: "#dc2626", start: healthy + low },
     ],
   };
 }

@@ -93,6 +93,8 @@ class AdminOrderService:
                         product_name_at_purchase=item.product_name_at_purchase,
                         size_at_purchase=item.size_at_purchase,
                         color_at_purchase=item.color_at_purchase,
+                        options_at_purchase=item.options_at_purchase,
+                        color_hex_at_purchase=item.color_hex_at_purchase,
                         unit_price_minor=item.unit_price_minor,
                         quantity=item.quantity,
                         line_subtotal_minor=item.unit_price_minor * item.quantity,

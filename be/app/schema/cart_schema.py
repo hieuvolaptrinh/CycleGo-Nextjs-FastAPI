@@ -29,6 +29,8 @@ class CartItemInfo(BaseModel):
     product_name: str
     size: str | None
     color: str | None
+    options: dict[str, str] = {}
+    color_hex: str | None = None
     image_url: str | None
     unit_price_minor: int
     available_quantity: int

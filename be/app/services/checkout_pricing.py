@@ -51,6 +51,7 @@ def price_checkout(
     subtotal = sum(product_totals.values())
     now = OrderRepository.database_time(session)
     promotions, links = PromotionRepository.checkout_candidates(session, now)
+    targets = PromotionRepository.variant_targets(session, [p.id for p in promotions])
     spend = PromotionRepository.completed_spend(session, user_id)
     tiers = PromotionRepository.eligible_vip_tiers(session, spend)
     # (promotion, amount, skip reason) for every candidate; the largest positive amount wins.
@@ -59,15 +60,25 @@ def price_checkout(
         if promotion.kind == "vip" and promotion.vip_tier_id not in tiers:
             scored.append((promotion, 0, "vip_tier_not_reached"))
             continue
+        eligible_quantities = product_quantities
+        eligible_totals = product_totals
+        if targets[promotion.id]:
+            eligible_quantities = defaultdict(int)
+            eligible_totals = defaultdict(int)
+            for vid, quantity in quantities.items():
+                if vid in targets[promotion.id]:
+                    variant = sources[vid].variant
+                    eligible_quantities[variant.product_id] += quantity
+                    eligible_totals[variant.product_id] += quantity * variant.unit_price_minor
         requirements = links.get(promotion.id, [])
         eligible = [link.product_id for link in requirements
-                    if product_quantities[link.product_id] >= link.min_quantity]
+                    if eligible_quantities[link.product_id] >= link.min_quantity]
         if promotion.kind == "combo" and (not requirements or len(eligible) != len(requirements)):
             scored.append((promotion, 0, "combo_products_missing"))
             continue
-        base = sum(product_totals[product_id] for product_id in eligible)
+        base = sum(eligible_totals[product_id] for product_id in eligible)
         if promotion.kind == "vip" and not requirements:
-            base = subtotal
+            base = sum(eligible_totals.values())
         amount = promotion.discount_value
         if promotion.discount_type == "percent":
             amount = discount_minor(base, promotion.discount_value)

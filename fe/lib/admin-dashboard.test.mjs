@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  analyticsPath,
+  buildOrderStatusChartData,
   formatLowStockVariantLabel,
   recentOrderCustomerLabel,
   stockSummarySegments,
@@ -18,6 +20,15 @@ test("formatLowStockVariantLabel combines sku, size, and color cleanly", () => {
   assert.equal(
     formatLowStockVariantLabel({ sku: "ACC-02", size: null, color: null }),
     "ACC-02",
+  );
+  assert.equal(
+    formatLowStockVariantLabel({
+      sku: "EBIKE-01",
+      size: null,
+      color: null,
+      options: { "Màu sắc": "Đen", Pin: "48V" },
+    }),
+    "EBIKE-01 · Đen / 48V",
   );
 });
 
@@ -65,4 +76,29 @@ test("stockSummarySegments computes SVG ring offsets without negative counts", (
       { count: 1, start: 9 },
     ],
   );
+});
+
+test("buildOrderStatusChartData localizes and sorts positive status counts", () => {
+  const slices = buildOrderStatusChartData({
+    PENDING_PAYMENT: 2,
+    COMPLETED: 12,
+    CANCELLED: 0,
+    paid: 5,
+  });
+  assert.deepEqual(
+    slices.map((s) => ({ status: s.status, label: s.label, count: s.count })),
+    [
+      { status: "COMPLETED", label: "Hoàn tất", count: 12 },
+      { status: "PAID", label: "Đã thanh toán", count: 5 },
+      { status: "PENDING_PAYMENT", label: "Chờ thanh toán", count: 2 },
+    ],
+  );
+});
+
+test("analyticsPath clamps allowed days values cleanly", () => {
+  assert.equal(analyticsPath(7), "dashboard/analytics?days=7");
+  assert.equal(analyticsPath(30), "dashboard/analytics?days=30");
+  assert.equal(analyticsPath(90), "dashboard/analytics?days=90");
+  assert.equal(analyticsPath(365), "dashboard/analytics?days=365");
+  assert.equal(analyticsPath(999), "dashboard/analytics?days=30");
 });

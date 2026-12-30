@@ -122,6 +122,17 @@ const COLOR_SWATCH_MAP: Array<[RegExp, string]> = [
   [/olive|army|camo/i, "#4D7C0F"],
   [/violet|purple|plum/i, "#7C3AED"],
   [/yellow|volt|lime/i, "#CA8A04"],
+  // Plain Vietnamese names come last, after the more specific shades above.
+  [/xanh (lá|rêu|ngọc)/i, "#16A34A"],
+  [/xanh/i, "#2563EB"],
+  [/đỏ/i, "#DC2626"],
+  [/cam/i, "#F97316"],
+  [/vàng/i, "#FACC15"],
+  [/hồng/i, "#F472B6"],
+  [/tím/i, "#7C3AED"],
+  [/nâu/i, "#92400E"],
+  [/trắng/i, "#F8FAFC"],
+  [/bạc|xám/i, "#94A3B8"],
 ];
 
 export function getColorSwatchHex(colorName: string): string {

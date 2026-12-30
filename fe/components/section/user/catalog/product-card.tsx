@@ -74,13 +74,13 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
   return (
     <article
       className={cn(
-        "group relative flex flex-col overflow-hidden rounded-2xl border border-[#D8EAE0] bg-white transition-all duration-200 hover:-translate-y-0.5 hover:border-[#047857]/40 hover:shadow-[0_14px_34px_-16px_rgba(4,120,87,0.22)]",
+        "group relative flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-600/40 hover:shadow-[0_14px_34px_-16px_rgba(19,43,79,0.22)]",
         isOutOfStock && "opacity-90"
       )}
     >
       <Link
         href={`/products/${product.slug}`}
-        className="relative block aspect-[4/3] w-full overflow-hidden bg-[#F6FBF8]"
+        className="relative block aspect-[4/3] w-full overflow-hidden bg-neutral-50"
       >
         {primaryImage ? (
           <Image
@@ -95,7 +95,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
             )}
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-[#047857]/40">
+          <div className="flex h-full w-full items-center justify-center text-brand-700/40">
             {product.type === "bike" ? (
               <Bike className="size-12" />
             ) : (
@@ -106,7 +106,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
 
         {/* Top badges */}
         <div className="pointer-events-none absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
-          <Badge className="border border-white/70 bg-white/92 text-[#065F46] shadow-xs backdrop-blur-xs">
+          <Badge className="border border-white/70 bg-white/92 text-navy-900 shadow-xs backdrop-blur-xs">
             {product.type === "bike" ? (
               <Bike className="size-3" />
             ) : (
@@ -115,13 +115,13 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
             {product.type === "bike" ? "Xe đạp" : "Phụ kiện"}
           </Badge>
           {product.featured && (
-            <Badge className="bg-[#047857] text-white shadow-xs">
+            <Badge className="bg-brand-600 text-white shadow-xs">
               <Sparkles className="size-3" />
               Nổi bật
             </Badge>
           )}
           {product.promotionEligible && (
-            <Badge className="border border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]">
+            <Badge className="border border-brand-200 bg-brand-50 text-brand-700">
               Ưu đãi
             </Badge>
           )}
@@ -138,7 +138,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
 
       <div className="flex flex-1 flex-col p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-500">
-          <span className="truncate uppercase tracking-wider text-[#047857]">
+          <span className="truncate uppercase tracking-wider text-brand-700">
             {product.brand}
           </span>
           <span className="truncate text-slate-400">{product.category}</span>
@@ -146,7 +146,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
 
         <Link
           href={`/products/${product.slug}`}
-          className="mt-1.5 line-clamp-2 text-base font-semibold leading-snug text-slate-900 transition-colors group-hover:text-[#047857]"
+          className="mt-1.5 line-clamp-2 text-base font-semibold leading-snug text-slate-900 transition-colors group-hover:text-brand-700"
         >
           {product.name}
         </Link>
@@ -160,7 +160,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
             {highlightSpecs.map(([key, value]) => (
               <span
                 key={key}
-                className="inline-flex max-w-full items-center truncate rounded-md bg-[#F6FBF8] px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-[#D8EAE0]"
+                className="inline-flex max-w-full items-center truncate rounded-md bg-neutral-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-neutral-200"
               >
                 <span className="mr-1 text-slate-400">{key}:</span>
                 <span className="truncate">{value}</span>
@@ -195,7 +195,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
                   ? "text-slate-400"
                   : isLowStock
                     ? "text-amber-700"
-                    : "text-[#047857]"
+                    : "text-brand-700"
               )}
             >
               <span
@@ -205,7 +205,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
                     ? "bg-slate-300"
                     : isLowStock
                       ? "bg-amber-500"
-                      : "bg-[#047857]"
+                      : "bg-brand-600"
                 )}
               />
               {isOutOfStock
@@ -216,7 +216,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
             </span>
           </div>
 
-          <div className="flex items-end justify-between gap-3 border-t border-[#E6F2EC] pt-3">
+          <div className="flex items-end justify-between gap-3 border-t border-neutral-200 pt-3">
             <div>
               {max > min && (
                 <span className="block text-[11px] font-medium text-slate-400">
@@ -231,7 +231,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
             {hasMultipleVariants ? (
               <Link
                 href={`/products/${product.slug}`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#047857]/25 bg-[#F6FBF8] px-3 text-xs font-semibold text-[#047857] transition-colors hover:border-[#047857] hover:bg-[#047857] hover:text-white"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-brand-600/25 bg-neutral-50 px-3 text-xs font-semibold text-brand-700 transition-colors hover:border-brand-600 hover:bg-brand-600 hover:text-white"
               >
                 Tùy chọn
                 <ArrowUpRight className="size-3.5" />
@@ -245,8 +245,8 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
                 className={cn(
                   "h-9 rounded-lg px-3 text-xs font-semibold shadow-none",
                   justAdded
-                    ? "bg-[#065F46] text-white hover:bg-[#065F46]"
-                    : "bg-[#047857] text-white hover:bg-[#065F46]"
+                    ? "bg-navy-900 text-white hover:bg-navy-900"
+                    : "bg-brand-600 text-white hover:bg-brand-700"
                 )}
               >
                 {justAdded ? (

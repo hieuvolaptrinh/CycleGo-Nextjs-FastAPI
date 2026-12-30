@@ -98,6 +98,11 @@ class PromotionAdminPage(BaseModel):
 
 
 class VariantPrice(BaseModel):
+    product_slug: str
+    product_name: str
+    product_type: Literal["bicycle", "accessory"]
+    image_url: str | None
+    in_stock: bool
     product_id: int
     variant_id: int
     sku: str

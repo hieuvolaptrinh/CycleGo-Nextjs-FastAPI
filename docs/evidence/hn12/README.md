@@ -1,5 +1,7 @@
 # HN12 · Kiểm thử liên hoàn luồng mua hàng
 
+**[Kiểm tra lại 30/12/2026 · c2c0e1d](../retest-2026-12-30.md)** · Đặt và hủy đơn đạt ở 390 và 1366 px. Bộ sale gốc đạt 14/14, không tái hiện HN12-VH07-01.
+
 **Cập nhật 29/12/2026** · Đã nhận VH07. Luồng mua đến khi tạo và hủy đơn đạt ở hai kích thước. Chưa xác nhận Stripe và Mailtrap thật. [Kết quả và video](vh07-retest.md) · [Đối chiếu HN04–HN12](vh07-mapping.md) · [Phiếu lỗi](Phieu_Loi_BugLog.csv)
 
 Cao Thị Hân · 26/12/2026 · [Phân công, dòng 16](https://docs.google.com/spreadsheets/d/1oWJbf8u5xGzHfyrTXOfbTPt03X9njaRQ/edit?gid=1700282819#gid=1700282819&range=A16:P16) · [Thư mục minh chứng](https://drive.google.com/drive/folders/17viquAaW_I--MhzRKp5d0FtLQH__Ibdq)

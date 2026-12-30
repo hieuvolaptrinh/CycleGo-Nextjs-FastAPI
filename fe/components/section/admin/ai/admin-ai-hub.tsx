@@ -1,0 +1,836 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import {
+  Activity,
+  AlertCircle,
+  BookOpenText,
+  Bot,
+  Cpu,
+  MessageSquare,
+  RefreshCw,
+  RotateCcw,
+  Send,
+  Settings2,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { toast } from "sonner";
+import { StoreButton, StoreField, StoreSkeleton, storeInputClasses } from "@/components/storefront";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  ADMIN_AI_SUGGESTIONS,
+  AI_MODE_META,
+  formatAiMetricsEntries,
+  normalizeAiUsage,
+  type AdminAiChatResponse,
+  type AdminAiMode,
+  type AdminAiSettings,
+  type AdminAiUsageNormalized,
+} from "@/lib/admin-ai";
+import { ApiRequestError } from "@/lib/api";
+import {
+  askAdminAiChat,
+  getAdminAiSettings,
+  getAdminAiUsage,
+  listAdminAiModels,
+  updateAdminAiSettings,
+} from "@/lib/api/admin-ai";
+import { formatVnd } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { formatVariantOptionsLabel } from "@/lib/variant-options";
+import { AdminHeading, AdminKpiCard } from "../layout/admin-heading";
+
+type ChatTurn = {
+  id: string;
+  question: string;
+  modelUsed?: string;
+  response?: AdminAiChatResponse;
+  error?: string;
+};
+
+const numberFormat = new Intl.NumberFormat("vi-VN");
+
+function friendlyAiError(error: unknown, endpointLabel: string): string {
+  if (error instanceof ApiRequestError && [404, 405, 501].includes(error.status)) {
+    return `Endpoint ${endpointLabel} chưa sẵn sàng trên máy chủ backend hiện tại.`;
+  }
+  return error instanceof Error ? error.message : "Không thể kết nối dịch vụ AI.";
+}
+
+export function AdminAiHub() {
+  const [models, setModels] = useState<string[]>([]);
+  const [modelsNotice, setModelsNotice] = useState("");
+  const [selectedModel, setSelectedModel] = useState("");
+
+  // Settings state
+  const [settings, setSettings] = useState<AdminAiSettings>({
+    chat_model: "",
+    analysis_model: "",
+    mode: "balanced",
+  });
+  const [loadingSettings, setLoadingSettings] = useState(true);
+  const [settingsError, setSettingsError] = useState("");
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  // Usage state
+  const [usage, setUsage] = useState<AdminAiUsageNormalized | null>(null);
+  const [loadingUsage, setLoadingUsage] = useState(true);
+  const [usageError, setUsageError] = useState("");
+  const [usageTick, setUsageTick] = useState(0);
+
+  // Chat state
+  const [turns, setTurns] = useState<ChatTurn[]>([]);
+  const [question, setQuestion] = useState("");
+  const [asking, setAsking] = useState(false);
+  const threadRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    async function loadModelsAndSettings() {
+      setLoadingSettings(true);
+      setSettingsError("");
+      setModelsNotice("");
+
+      const [modelsRes, settingsRes] = await Promise.allSettled([
+        listAdminAiModels(),
+        getAdminAiSettings(),
+      ]);
+
+      if (!active) return;
+
+      if (modelsRes.status === "fulfilled") {
+        const list = Array.isArray(modelsRes.value?.models) ? modelsRes.value.models : [];
+        setModels(list);
+      } else {
+        setModelsNotice(friendlyAiError(modelsRes.reason, "GET /admin/ai/models"));
+      }
+
+      if (settingsRes.status === "fulfilled" && settingsRes.value) {
+        setSettings({
+          chat_model: settingsRes.value.chat_model ?? "",
+          analysis_model: settingsRes.value.analysis_model ?? "",
+          mode: (["economy", "balanced", "deep"].includes(settingsRes.value.mode)
+            ? settingsRes.value.mode
+            : "balanced") as AdminAiMode,
+        });
+      } else if (settingsRes.status === "rejected") {
+        setSettingsError(friendlyAiError(settingsRes.reason, "GET /admin/ai/settings"));
+      }
+
+      setLoadingSettings(false);
+    }
+
+    void loadModelsAndSettings();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function loadUsage() {
+      setLoadingUsage(true);
+      setUsageError("");
+      try {
+        const raw = await getAdminAiUsage();
+        if (!active) return;
+        setUsage(normalizeAiUsage(raw));
+      } catch (cause) {
+        if (!active) return;
+        setUsageError(friendlyAiError(cause, "GET /admin/ai/usage"));
+      } finally {
+        if (active) setLoadingUsage(false);
+      }
+    }
+    void loadUsage();
+    return () => {
+      active = false;
+    };
+  }, [usageTick]);
+
+  useEffect(() => {
+    if (!threadRef.current) return;
+    threadRef.current.scrollTop = threadRef.current.scrollHeight;
+  }, [turns]);
+
+  const modelChoices = useMemo(() => {
+    const merged = new Set<string>(models);
+    if (settings.chat_model) merged.add(settings.chat_model);
+    if (settings.analysis_model) merged.add(settings.analysis_model);
+    return [...merged];
+  }, [models, settings.chat_model, settings.analysis_model]);
+
+  async function handleAsk(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed || asking) return;
+    const turnId = `turn-${Date.now()}`;
+    const chosenModel = selectedModel || undefined;
+    setQuestion("");
+    setAsking(true);
+    setTurns((prev) => [
+      ...prev,
+      { id: turnId, question: trimmed, modelUsed: chosenModel ?? (settings.chat_model || "Mặc định") },
+    ]);
+
+    try {
+      const response = await askAdminAiChat(trimmed, chosenModel);
+      setTurns((prev) =>
+        prev.map((t) => (t.id === turnId ? { ...t, response } : t)),
+      );
+      setUsageTick((v) => v + 1);
+    } catch (cause) {
+      const msg = friendlyAiError(cause, "POST /admin/ai/chat");
+      setTurns((prev) =>
+        prev.map((t) => (t.id === turnId ? { ...t, error: msg } : t)),
+      );
+    } finally {
+      setAsking(false);
+    }
+  }
+
+  async function handleSaveSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (savingSettings) return;
+    setSavingSettings(true);
+    setSettingsError("");
+    try {
+      const updated = await updateAdminAiSettings(settings);
+      setSettings(updated);
+      toast.success("Đã lưu cài đặt mô hình và chế độ AI.");
+    } catch (cause) {
+      const msg = friendlyAiError(cause, "PATCH /admin/ai/settings");
+      setSettingsError(msg);
+      toast.error(msg);
+    } finally {
+      setSavingSettings(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <AdminHeading
+        eyebrow="Trí tuệ nhân tạo"
+        title="Trung tâm Trợ lý AI"
+        description="Hỏi đáp phân tích dữ liệu cửa hàng, chọn mô hình AI linh hoạt, cấu hình chế độ vận hành và theo dõi mức sử dụng."
+        action={
+          <Link
+            href="/admin/rag"
+            className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-bg px-4 text-body-sm font-semibold text-fg transition-colors hover:border-brand-400 hover:text-brand-700"
+          >
+            <BookOpenText aria-hidden className="size-4 text-brand-600" />
+            Kho tri thức RAG &amp; Playground
+          </Link>
+        }
+      />
+
+      <Tabs defaultValue="chat" className="w-full space-y-5">
+        <TabsList className="h-11 w-full justify-start rounded-xl border border-border bg-bg p-1 sm:w-fit">
+          <TabsTrigger value="chat" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+            <MessageSquare aria-hidden className="size-4" />
+            Trợ lý quản trị
+          </TabsTrigger>
+          <TabsTrigger value="settings" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+            <Settings2 aria-hidden className="size-4" />
+            Cài đặt mô hình
+          </TabsTrigger>
+          <TabsTrigger value="usage" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+            <Activity aria-hidden className="size-4" />
+            Thống kê sử dụng
+          </TabsTrigger>
+        </TabsList>
+
+        {/* TAB 1: ADMIN ASSISTANT CHAT */}
+        <TabsContent value="chat" className="space-y-4">
+          <section className="flex flex-col overflow-hidden rounded-xl border border-border bg-bg shadow-2xs">
+            {/* Top Chat Bar with Model Dropdown */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-bg-subtle/70 px-4 py-3">
+              <div className="flex items-center gap-2.5">
+                <span className="grid size-9 place-items-center rounded-lg bg-brand-600 text-white">
+                  <Sparkles aria-hidden className="size-4" />
+                </span>
+                <div>
+                  <h2 className="text-body-sm font-semibold text-navy-900">
+                    Trợ lý quản trị CycleGo
+                  </h2>
+                  <p className="text-caption text-fg-muted">
+                    Chế độ hiện tại:{" "}
+                    <strong className="text-navy-900">{AI_MODE_META[settings.mode].label}</strong>
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-2">
+                  <span className="text-caption font-medium text-fg-muted">Mô hình:</span>
+                  <select
+                    aria-label="Chọn mô hình AI cho hội thoại"
+                    value={selectedModel}
+                    onChange={(e) => setSelectedModel(e.target.value)}
+                    className="h-9 min-w-48 rounded-lg border border-border bg-bg px-2.5 font-mono text-caption text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
+                  >
+                    <option value="">
+                      Mặc định ({settings.chat_model || "theo hệ thống"})
+                    </option>
+                    {modelChoices.map((model) => (
+                      <option key={model} value={model}>
+                        {model}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {turns.length > 0 ? (
+                  <StoreButton
+                    variant="ghost"
+                    size="sm"
+                    disabled={asking}
+                    onClick={() => setTurns([])}
+                  >
+                    <Trash2 aria-hidden className="size-3.5" />
+                    Xóa hội thoại
+                  </StoreButton>
+                ) : null}
+              </div>
+            </div>
+
+            {modelsNotice ? (
+              <div className="flex items-center gap-2 border-b border-border bg-warning-50 px-4 py-2 text-caption text-warning-600">
+                <AlertCircle aria-hidden className="size-3.5 shrink-0" />
+                <span>{modelsNotice}</span>
+              </div>
+            ) : null}
+
+            {/* Chat Thread */}
+            <div
+              ref={threadRef}
+              role="log"
+              aria-label="Nội dung trò chuyện với Trợ lý AI"
+              aria-busy={asking}
+              className="min-h-[24rem] max-h-[34rem] space-y-5 overflow-y-auto p-4 sm:p-5"
+            >
+              {turns.length === 0 ? (
+                <div className="mx-auto max-w-2xl space-y-5 py-6 text-center">
+                  <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-brand-50 text-brand-600">
+                    <Bot aria-hidden className="size-7" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-navy-900">
+                      Hỏi trợ lý AI về doanh thu, kho hàng hoặc sản phẩm
+                    </h3>
+                    <p className="mt-1 text-body-sm text-fg-muted">
+                      Trợ lý kết hợp dữ liệu bán hàng và kho tri thức RAG để trả lời cùng số liệu, thẻ sản phẩm và nguồn trích dẫn.
+                    </p>
+                  </div>
+                  <div className="grid gap-2 text-left sm:grid-cols-2">
+                    {ADMIN_AI_SUGGESTIONS.map((prompt) => (
+                      <button
+                        key={prompt}
+                        type="button"
+                        onClick={() => void handleAsk(prompt)}
+                        className="rounded-xl border border-border bg-bg-subtle/60 p-3 text-caption font-medium text-fg transition-colors hover:border-brand-400 hover:bg-brand-50 hover:text-brand-900"
+                      >
+                        {prompt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                turns.map((turn) => {
+                  const metricEntries = formatAiMetricsEntries(turn.response?.metrics);
+                  return (
+                    <article key={turn.id} className="space-y-3">
+                      <div className="ml-auto max-w-[82%] space-y-1 text-right">
+                        <div className="inline-block rounded-2xl rounded-tr-sm bg-navy-900 px-4 py-2.5 text-left text-body-sm text-white dark:bg-brand-600">
+                          {turn.question}
+                        </div>
+                        {turn.modelUsed ? (
+                          <p className="font-mono text-[11px] text-fg-muted">
+                            Mô hình: {turn.modelUsed}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      {turn.response ? (
+                        <div className="max-w-4xl space-y-3 rounded-2xl rounded-tl-sm border border-border bg-bg-subtle/60 p-4">
+                          <p className="whitespace-pre-line text-body-sm leading-relaxed text-fg">
+                            {turn.response.answer}
+                          </p>
+
+                          {metricEntries.length > 0 ? (
+                            <dl className="flex flex-wrap gap-2 border-t border-border pt-3">
+                              {metricEntries.map((m) => (
+                                <div
+                                  key={m.key}
+                                  className="rounded-lg border border-border bg-bg px-2.5 py-1.5 text-caption"
+                                >
+                                  <dt className="text-[11px] text-fg-muted">{m.label}</dt>
+                                  <dd className="font-semibold text-navy-900 tabular-nums">
+                                    {m.value}
+                                  </dd>
+                                </div>
+                              ))}
+                            </dl>
+                          ) : null}
+
+                          {turn.response.products?.length > 0 ? (
+                            <div className="space-y-2 border-t border-border pt-3">
+                              <p className="text-caption font-semibold text-navy-900">
+                                Sản phẩm liên quan ({turn.response.products.length})
+                              </p>
+                              <ul className="grid gap-2 sm:grid-cols-2">
+                                {turn.response.products.map((item) => (
+                                  <li
+                                    key={item.variant_id}
+                                    className="flex items-center justify-between gap-3 rounded-lg border border-border bg-bg p-2.5 text-caption"
+                                  >
+                                    <div className="min-w-0">
+                                      <Link
+                                        href={`/products/${encodeURIComponent(item.slug)}?variant_id=${item.variant_id}`}
+                                        className="block truncate font-semibold text-navy-900 hover:text-brand-600 hover:underline"
+                                      >
+                                        {item.name}
+                                      </Link>
+                                      <p className="truncate text-[11px] text-fg-muted">
+                                        {item.sku} · {formatVariantOptionsLabel(item, "Mặc định")}
+                                      </p>
+                                    </div>
+                                    <div className="shrink-0 text-right tabular-nums">
+                                      <p className="font-semibold text-brand-600">
+                                        {formatVnd(item.unit_price_minor)}
+                                      </p>
+                                      <p
+                                        className={cn(
+                                          "text-[11px]",
+                                          item.available_quantity > 0
+                                            ? "text-success-600"
+                                            : "text-danger-600",
+                                        )}
+                                      >
+                                        {item.available_quantity > 0
+                                          ? `Còn ${item.available_quantity}`
+                                          : "Hết hàng"}
+                                      </p>
+                                    </div>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ) : null}
+
+                          {turn.response.sources?.length > 0 ? (
+                            <details className="border-t border-border pt-2 text-caption text-fg-muted">
+                              <summary className="cursor-pointer font-medium hover:text-fg">
+                                Nguồn tham khảo ({turn.response.sources.length})
+                              </summary>
+                              <ol className="mt-2 space-y-1.5">
+                                {turn.response.sources.map((src, i) => (
+                                  <li
+                                    key={i}
+                                    className="rounded-lg border border-border bg-bg p-2.5"
+                                  >
+                                    <div className="flex items-center justify-between gap-2 font-semibold text-navy-900">
+                                      <span>
+                                        [{i + 1}] {src.title}
+                                      </span>
+                                      {typeof src.similarity === "number" ? (
+                                        <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[11px] text-brand-700 tabular-nums">
+                                          {Math.round(src.similarity * 100)}% tương đồng
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                    {src.content ? (
+                                      <p className="mt-1 line-clamp-3 text-fg-muted">
+                                        {src.content}
+                                      </p>
+                                    ) : null}
+                                  </li>
+                                ))}
+                              </ol>
+                            </details>
+                          ) : null}
+                        </div>
+                      ) : turn.error ? (
+                        <div
+                          role="alert"
+                          className="max-w-2xl rounded-xl border border-danger-600/25 bg-danger-50 p-3.5 text-body-sm text-danger-600"
+                        >
+                          <p>{turn.error}</p>
+                          <StoreButton
+                            variant="ghost"
+                            size="sm"
+                            className="mt-1 px-0 text-danger-600"
+                            onClick={() => void handleAsk(turn.question)}
+                          >
+                            <RotateCcw aria-hidden className="size-3.5" />
+                            Thử gửi lại
+                          </StoreButton>
+                        </div>
+                      ) : (
+                        <p
+                          role="status"
+                          className="text-body-sm text-fg-muted motion-safe:animate-pulse"
+                        >
+                          Trợ lý AI đang phân tích dữ liệu cửa hàng…
+                        </p>
+                      )}
+                    </article>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Composer */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleAsk(question);
+              }}
+              className="flex gap-2 border-t border-border bg-bg-subtle/60 p-3"
+            >
+              <input
+                aria-label="Nhập câu hỏi cho trợ lý quản trị"
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                maxLength={2000}
+                disabled={asking}
+                placeholder="Hỏi về doanh thu, tồn kho, top sản phẩm hoặc chính sách cửa hàng…"
+                className={cn(storeInputClasses, "flex-1")}
+              />
+              <StoreButton type="submit" loading={asking} disabled={!question.trim() || asking}>
+                <Send aria-hidden className="size-4" />
+                Gửi
+              </StoreButton>
+            </form>
+          </section>
+        </TabsContent>
+
+        {/* TAB 2: AI SETTINGS */}
+        <TabsContent value="settings">
+          <form
+            onSubmit={handleSaveSettings}
+            className="max-w-3xl space-y-5 rounded-xl border border-border bg-bg p-5 shadow-2xs"
+          >
+            <div>
+              <h2 className="text-lg font-bold text-navy-900">Cài đặt mô hình &amp; chế độ AI</h2>
+              <p className="text-body-sm text-fg-muted">
+                Cấu hình mô hình trò chuyện, mô hình phân tích và mức cân bằng chi phí qua{" "}
+                <code className="font-mono text-caption">PATCH /admin/ai/settings</code>.
+              </p>
+            </div>
+
+            {settingsError ? (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-lg bg-warning-50 p-3 text-body-sm text-warning-600"
+              >
+                <AlertCircle aria-hidden className="size-4 shrink-0" />
+                <span>{settingsError}</span>
+              </div>
+            ) : null}
+
+            {loadingSettings ? (
+              <div className="space-y-3">
+                <StoreSkeleton className="h-12 w-full" />
+                <StoreSkeleton className="h-12 w-full" />
+                <StoreSkeleton className="h-28 w-full" />
+              </div>
+            ) : (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <StoreField
+                    label="Mô hình trò chuyện (chat_model)"
+                    htmlFor="ai-chat-model"
+                    hint="Dùng cho hội thoại trực tiếp và truy vấn nhanh."
+                  >
+                    {modelChoices.length > 0 ? (
+                      <select
+                        id="ai-chat-model"
+                        value={settings.chat_model}
+                        disabled={savingSettings}
+                        onChange={(e) =>
+                          setSettings((prev) => ({ ...prev, chat_model: e.target.value }))
+                        }
+                        className={cn(storeInputClasses, "font-mono text-body-sm")}
+                      >
+                        {!settings.chat_model ? <option value="">Chọn mô hình…</option> : null}
+                        {modelChoices.map((model) => (
+                          <option key={model} value={model}>
+                            {model}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        id="ai-chat-model"
+                        value={settings.chat_model}
+                        disabled={savingSettings}
+                        onChange={(e) =>
+                          setSettings((prev) => ({ ...prev, chat_model: e.target.value }))
+                        }
+                        placeholder="VD: gemini-2.5-flash"
+                        className={cn(storeInputClasses, "font-mono text-body-sm")}
+                      />
+                    )}
+                  </StoreField>
+
+                  <StoreField
+                    label="Mô hình phân tích (analysis_model)"
+                    htmlFor="ai-analysis-model"
+                    hint="Dùng cho tác vụ tổng hợp số liệu và báo cáo chuyên sâu."
+                  >
+                    {modelChoices.length > 0 ? (
+                      <select
+                        id="ai-analysis-model"
+                        value={settings.analysis_model}
+                        disabled={savingSettings}
+                        onChange={(e) =>
+                          setSettings((prev) => ({ ...prev, analysis_model: e.target.value }))
+                        }
+                        className={cn(storeInputClasses, "font-mono text-body-sm")}
+                      >
+                        {!settings.analysis_model ? <option value="">Chọn mô hình…</option> : null}
+                        {modelChoices.map((model) => (
+                          <option key={model} value={model}>
+                            {model}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        id="ai-analysis-model"
+                        value={settings.analysis_model}
+                        disabled={savingSettings}
+                        onChange={(e) =>
+                          setSettings((prev) => ({ ...prev, analysis_model: e.target.value }))
+                        }
+                        placeholder="VD: gemini-2.5-pro"
+                        className={cn(storeInputClasses, "font-mono text-body-sm")}
+                      />
+                    )}
+                  </StoreField>
+                </div>
+
+                <fieldset className="space-y-2.5">
+                  <legend className="text-body-sm font-semibold text-navy-900">
+                    Chế độ vận hành (mode)
+                  </legend>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {(["economy", "balanced", "deep"] as const).map((mode) => {
+                      const meta = AI_MODE_META[mode];
+                      const active = settings.mode === mode;
+                      return (
+                        <label
+                          key={mode}
+                          className={cn(
+                            "flex cursor-pointer flex-col justify-between gap-2 rounded-xl border-2 p-3.5 transition-colors",
+                            active
+                              ? "border-brand-600 bg-brand-50/70"
+                              : "border-border bg-bg-subtle/50 hover:border-brand-400",
+                          )}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="font-semibold text-navy-900">{meta.label}</span>
+                            <input
+                              type="radio"
+                              name="ai-mode"
+                              value={mode}
+                              checked={active}
+                              disabled={savingSettings}
+                              onChange={() => setSettings((prev) => ({ ...prev, mode }))}
+                              className="mt-1 size-4 accent-brand-600"
+                            />
+                          </div>
+                          <span className="inline-block w-fit rounded-full bg-bg px-2 py-0.5 text-[11px] font-medium text-brand-700 ring-1 ring-border">
+                            {meta.badge}
+                          </span>
+                          <p className="text-caption leading-relaxed text-fg-muted">
+                            {meta.description}
+                          </p>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                <div className="flex justify-end border-t border-border pt-4">
+                  <StoreButton type="submit" loading={savingSettings}>
+                    Lưu cài đặt AI
+                  </StoreButton>
+                </div>
+              </>
+            )}
+          </form>
+        </TabsContent>
+
+        {/* TAB 3: AI USAGE */}
+        <TabsContent value="usage" className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-navy-900">Thống kê sử dụng AI</h2>
+              <p className="text-caption text-fg-muted">
+                Theo dõi lượt gọi, lượng token và phân bổ theo mô hình từ{" "}
+                <code className="font-mono">GET /admin/ai/usage</code>.
+              </p>
+            </div>
+            <StoreButton
+              variant="secondary"
+              size="sm"
+              disabled={loadingUsage}
+              onClick={() => setUsageTick((v) => v + 1)}
+            >
+              <RefreshCw aria-hidden className="size-3.5" />
+              Làm mới
+            </StoreButton>
+          </div>
+
+          {loadingUsage ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {Array.from({ length: 4 }, (_, i) => (
+                <StoreSkeleton key={i} className="h-28 rounded-xl" />
+              ))}
+            </div>
+          ) : usageError ? (
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-xl border border-warning-600/25 bg-warning-50 p-4 text-body-sm text-warning-600"
+            >
+              <AlertCircle aria-hidden className="size-4 shrink-0" />
+              <span>{usageError}</span>
+            </div>
+          ) : usage ? (
+            <>
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <AdminKpiCard
+                  label="Tổng lượt gọi AI"
+                  value={numberFormat.format(usage.total_requests)}
+                  icon={MessageSquare}
+                  tone="brand"
+                />
+                <AdminKpiCard
+                  label="Tổng token tiêu thụ"
+                  value={numberFormat.format(usage.total_tokens)}
+                  hint={`Vào: ${numberFormat.format(usage.prompt_tokens)} · Ra: ${numberFormat.format(usage.completion_tokens)}`}
+                  icon={Cpu}
+                  tone="navy"
+                />
+                <AdminKpiCard
+                  label="Số mô hình đã dùng"
+                  value={numberFormat.format(usage.by_model.length)}
+                  icon={Sparkles}
+                  tone="success"
+                />
+                <AdminKpiCard
+                  label="Chi phí ước tính (USD)"
+                  value={
+                    usage.estimated_cost_usd !== null
+                      ? `$${usage.estimated_cost_usd.toFixed(4)}`
+                      : "Chưa thống kê"
+                  }
+                  icon={Activity}
+                  tone="warning"
+                />
+              </div>
+
+              <div className="grid gap-4 lg:grid-cols-2">
+                <section className="rounded-xl border border-border bg-bg p-4 sm:p-5">
+                  <h3 className="mb-3 text-body font-semibold text-navy-900">
+                    Lượt sử dụng theo ngày
+                  </h3>
+                  {usage.daily.length === 0 ? (
+                    <p className="py-14 text-center text-caption text-fg-muted">
+                      Chưa có chuỗi dữ liệu sử dụng theo ngày.
+                    </p>
+                  ) : (
+                    <div className="h-64 w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={usage.daily} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                          <XAxis
+                            dataKey="date"
+                            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            allowDecimals={false}
+                            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip
+                            contentStyle={{
+                              borderRadius: 8,
+                              border: "1px solid var(--border)",
+                              backgroundColor: "var(--background)",
+                              fontSize: 12,
+                            }}
+                          />
+                          <Bar dataKey="requests" name="Lượt gọi" fill="#f97316" radius={[4, 4, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+                </section>
+
+                <section className="rounded-xl border border-border bg-bg p-4 sm:p-5">
+                  <h3 className="mb-3 text-body font-semibold text-navy-900">
+                    Phân bổ theo mô hình
+                  </h3>
+                  {usage.by_model.length === 0 ? (
+                    <p className="py-14 text-center text-caption text-fg-muted">
+                      Chưa có số liệu phân bổ theo từng mô hình.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-body-sm">
+                        <thead className="border-b border-border text-caption text-fg-muted">
+                          <tr>
+                            <th className="py-2 pr-3">Mô hình</th>
+                            <th className="px-3 py-2 text-right">Lượt gọi</th>
+                            <th className="px-3 py-2 text-right">Token</th>
+                            <th className="py-2 pl-3 text-right">Chi phí</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {usage.by_model.map((row) => (
+                            <tr key={row.model}>
+                              <td className="py-2.5 pr-3 font-mono text-caption font-semibold text-navy-900">
+                                {row.model}
+                              </td>
+                              <td className="px-3 py-2.5 text-right tabular-nums">
+                                {numberFormat.format(row.requests)}
+                              </td>
+                              <td className="px-3 py-2.5 text-right tabular-nums">
+                                {numberFormat.format(row.tokens)}
+                              </td>
+                              <td className="py-2.5 pl-3 text-right tabular-nums text-fg-muted">
+                                {row.cost_usd !== null && row.cost_usd !== undefined
+                                  ? `$${row.cost_usd.toFixed(4)}`
+                                  : "—"}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              </div>
+            </>
+          ) : null}
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

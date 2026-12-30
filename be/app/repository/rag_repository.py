@@ -1,0 +1,120 @@
+from sqlalchemy import delete, func, literal, or_, select
+
+from app.model.bicycle_specs import BicycleSpecs
+from app.model.brand import Brand
+from app.model.category import Category
+from app.model.inventory import Inventory
+from app.model.product import Product
+from app.model.product_image import ProductImage
+from app.model.product_variant import ProductVariant
+
+from app.model.rag import Document
+from app.model.ai import AIEvent
+from app.schema.rag_schema import CatalogDocument, ChatProduct
+
+
+from app.repository.rag_index_repository import RagIndexRepository, state, digest
+
+
+def variant_options(variant):
+    return getattr(variant, "options", None) or {
+        key: value for key, value in (("Size", variant.size), ("Màu sắc", variant.color)) if value
+    }
+
+
+class RagRepository(RagIndexRepository):
+    def delete(self, document_id: int) -> bool:
+        with self.session_factory() as session:
+            state(session, lock=True)
+            result = session.execute(delete(Document).where(Document.id == document_id))
+            if result.rowcount:
+                session.add(AIEvent(action="delete", topic=str(document_id)))
+            session.commit()
+            return result.rowcount > 0
+
+    def synced_hashes(self) -> dict[str, str]:
+        query = select(Document).where(Document.source_type == "catalog")
+        with self.session_factory() as session:
+            return {doc.title: digest(doc) for doc in session.scalars(query)}
+
+    def remove_synced_except(self, titles: list[str]) -> int:
+        query = delete(Document).where(
+            Document.source_type == "catalog", Document.title.not_in(titles)
+        )
+        with self.session_factory() as session:
+            state(session, lock=True)
+            result = session.execute(query)
+            session.commit()
+            return result.rowcount
+
+    def catalog_documents(self) -> list[CatalogDocument]:
+        """One document per product on sale. Price and stock stay out: chat reads them live."""
+        query = (
+            select(Product, Category.name, Brand.name, BicycleSpecs, ProductVariant)
+            .join(Category, Category.id == Product.category_id)
+            .join(ProductVariant, ProductVariant.product_id == Product.id)
+            .outerjoin(Brand, Brand.id == Product.brand_id)
+            .outerjoin(BicycleSpecs, BicycleSpecs.product_id == Product.id)
+            .where(Product.is_active.is_(True), ProductVariant.is_active.is_(True))
+            .order_by(Product.id, ProductVariant.id)
+        )
+        documents: dict[int, CatalogDocument] = {}
+        with self.session_factory() as session:
+            for product, category, brand, specs, variant in session.execute(query):
+                document = documents.get(product.id)
+                if document is None:
+                    kind = "Xe đạp" if product.product_type == "bicycle" else "Phụ kiện"
+                    facts = [("Tên", product.name), ("Loại", kind), ("Danh mục", category), ("Hãng", brand)]
+                    if specs:
+                        facts += [
+                            ("Cỡ bánh (inch)", specs.wheel_size_inches), ("Khung", specs.frame_material),
+                            ("Phanh", specs.brake_type), ("Số tốc độ", specs.gear_count),
+                        ]
+                    document = documents[product.id] = CatalogDocument(
+                        title=f"Sản phẩm: {product.name} ({product.slug})",
+                        content="\n".join(f"{label}: {value}" for label, value in facts if value is not None),
+                    )
+                options = [f"{key}: {value}" for key, value in variant_options(variant).items()]
+                document.content += f"\nPhiên bản {variant.sku}: " + (", ".join(filter(None, options)) or "tiêu chuẩn")
+        return list(documents.values())
+
+    def mentioned_variants(self, text: str, limit: int) -> list[ChatProduct]:
+        """Active variants whose product name or SKU appears in the text, in stock first."""
+        haystack = func.lower(literal(text))
+        available = func.coalesce(Inventory.on_hand - Inventory.reserved, 0)
+        image = (
+            select(ProductImage.url)
+            .where(
+                ProductImage.product_id == Product.id,
+                or_(ProductImage.variant_id == ProductVariant.id, ProductImage.variant_id.is_(None)),
+            )
+            .order_by(ProductImage.variant_id.is_(None), ProductImage.sort_order, ProductImage.id)
+            .limit(1)
+            .scalar_subquery()
+        )
+        query = (
+            select(
+                ProductVariant, Product.name, Product.slug,
+                available.label("available_quantity"),
+                image.label("image_url"),
+            )
+            .join(Product, Product.id == ProductVariant.product_id)
+            .outerjoin(Inventory, Inventory.variant_id == ProductVariant.id)
+            .where(
+                Product.is_active.is_(True),
+                ProductVariant.is_active.is_(True),
+                or_(
+                    func.strpos(haystack, func.lower(Product.name)) > 0,
+                    func.strpos(haystack, func.lower(ProductVariant.sku)) > 0,
+                ),
+            )
+            .order_by((available > 0).desc(), ProductVariant.unit_price_minor, ProductVariant.id)
+            .limit(limit)
+        )
+        with self.session_factory() as session:
+            return [ChatProduct(
+                variant_id=variant.id, sku=variant.sku, size=variant.size, color=variant.color,
+                options=variant_options(variant), color_hex=getattr(variant, "color_hex", None),
+                unit_price_minor=variant.unit_price_minor, name=name, slug=slug,
+                available_quantity=quantity, image_url=url,
+            ) for variant, name, slug, quantity, url in session.execute(query)]

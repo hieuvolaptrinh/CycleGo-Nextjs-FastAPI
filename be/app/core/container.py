@@ -2,8 +2,10 @@ from dependency_injector import containers, providers
 
 from app.core.config import configs
 from app.core.database import Database
-from app.rag.repository import RagRepository
-from app.rag.service import RagService
+from app.repository.rag_repository import RagRepository
+from app.clients.workers_ai import WorkersAI
+from app.repository.ai_commerce_repository import AICommerceRepository
+from app.services.rag_service import PublicEmbeddingCache, RagService
 from app.repository.category_repository import CategoryRepository
 from app.repository.admin_brand_repository import AdminBrandRepository
 from app.repository.admin_category_repository import AdminCategoryRepository
@@ -15,6 +17,7 @@ from app.repository.admin_product_repository import AdminProductRepository
 from app.services.admin_brand_service import AdminBrandService
 from app.services.admin_category_service import AdminCategoryService
 from app.services.admin_customer_service import AdminCustomerService
+from app.services.admin_commerce_service import AdminCommerceService
 from app.services.admin_dashboard_service import AdminDashboardService
 from app.services.admin_inventory_service import AdminInventoryService
 from app.services.admin_order_service import AdminOrderService
@@ -24,6 +27,7 @@ from app.repository.order_repository import OrderRepository
 from app.repository.payment_repository import PaymentRepository
 from app.repository.product_repository import ProductRepository
 from app.repository.promotion_repository import PromotionRepository
+from app.repository.vip_repository import VipRepository
 from app.repository.user_repository import UserRepository
 from app.repository.address_repository import AddressRepository
 from app.services.profile_service import ProfileService
@@ -35,6 +39,7 @@ from app.repository.email_code_repository import EmailCodeRepository
 from app.services.oauth_service import OAuthService
 from app.repository.oauth_repository import OAuthRepository
 from app.services.catalog_service import CatalogService
+from app.services.cart_quote_service import CartQuoteService
 from app.services.cart_service import CartService
 from app.services.order_service import (
     CheckoutOrderService,
@@ -44,6 +49,7 @@ from app.services.order_service import (
 )
 from app.services.payment_service import PaymentService
 from app.services.promotion_service import PromotionService
+from app.services.vip_service import VipService
 from app.services.storage_service import StorageService
 from app.services.user_service import UserService
 
@@ -51,7 +57,7 @@ from app.services.user_service import UserService
 class Container(containers.DeclarativeContainer):
     wiring_config = containers.WiringConfiguration(
         modules=[
-            "app.rag.router",
+            "app.api.v1.endpoints.rag",
             "app.api.v1.endpoints.auth",
             "app.api.v1.endpoints.email_auth",
             "app.api.v1.endpoints.oauth",
@@ -60,6 +66,7 @@ class Container(containers.DeclarativeContainer):
             "app.api.v1.endpoints.admin_brand",
             "app.api.v1.endpoints.admin_category",
             "app.api.v1.endpoints.admin_customer",
+            "app.api.v1.endpoints.admin_commerce",
             "app.api.v1.endpoints.admin_dashboard",
             "app.api.v1.endpoints.admin_inventory",
             "app.api.v1.endpoints.admin_order",
@@ -71,6 +78,7 @@ class Container(containers.DeclarativeContainer):
             "app.api.v1.endpoints.product",
             "app.api.v1.endpoints.promotion",
             "app.api.v1.endpoints.user",
+            "app.api.v1.endpoints.vip",
             "app.api.v2.endpoints.auth",
             "app.core.dependencies",
         ]
@@ -95,6 +103,7 @@ class Container(containers.DeclarativeContainer):
         repository=admin_customer_repository,
         session_factory=db.provided.session,
     )
+    admin_commerce_service = providers.Factory(AdminCommerceService, session_factory=db.provided.session)
     admin_dashboard_repository = providers.Factory(AdminDashboardRepository)
     admin_dashboard_service = providers.Factory(
         AdminDashboardService,
@@ -120,7 +129,9 @@ class Container(containers.DeclarativeContainer):
         session_factory=db.provided.session,
     )
     rag_repository = providers.Factory(RagRepository, session_factory=db.provided.session)
-    rag_service = providers.Factory(RagService, repository=rag_repository)
+    workers_ai = providers.Singleton(WorkersAI)
+    embedding_cache = providers.Singleton(PublicEmbeddingCache)
+    ai_commerce = providers.Factory(AICommerceRepository, session_factory=db.provided.session)
     category_repository = providers.Factory(CategoryRepository, session_factory=db.provided.session)
     order_repository = providers.Factory(OrderRepository, session_factory=db.provided.session)
     payment_repository = providers.Factory(PaymentRepository)
@@ -131,6 +142,11 @@ class Container(containers.DeclarativeContainer):
     cart_repository = providers.Factory(CartRepository)
     cart_service = providers.Factory(
         CartService,
+        repository=cart_repository,
+        session_factory=db.provided.session,
+    )
+    cart_quote_service = providers.Factory(
+        CartQuoteService,
         repository=cart_repository,
         session_factory=db.provided.session,
     )
@@ -160,6 +176,11 @@ class Container(containers.DeclarativeContainer):
     promotion_service = providers.Factory(
         PromotionService, repository=promotion_repository
     )
+    vip_repository = providers.Factory(VipRepository, session_factory=db.provided.session)
+    vip_service = providers.Factory(VipService, repository=vip_repository)
+
+    rag_service = providers.Factory(RagService, repository=rag_repository, provider=workers_ai,
+                                    commerce=ai_commerce, vip_service=vip_service, cache=embedding_cache)
 
     user_repository = providers.Factory(
         UserRepository, session_factory=db.provided.session

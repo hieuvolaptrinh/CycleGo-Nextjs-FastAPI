@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { apiRequest, ApiRequestError } from "@/lib/api/client";
-import { Price } from "@/components/storefront/price";
 import { EmptyState } from "@/components/storefront/empty-state";
 import { storeButtonVariants } from "@/components/storefront/button";
 import Link from "next/link";
@@ -10,9 +9,10 @@ import { products } from "@/lib/storefront/catalog";
 import type { StorefrontProduct } from "@/components/section/user/catalog/types";
 import { ProductDetailSection } from "@/components/section/user/product-detail/product-detail-section";
 import { ProductDetailSkeleton } from "@/components/section/user/product-detail/product-detail-skeleton";
-import { AddToCart } from "@/components/section/user/product-detail/add-to-cart";
+import { AddOns } from "@/components/section/user/product-detail/add-ons";
+import { ProductDetailView, type CatalogDetail } from "@/components/section/user/product-detail/product-detail-view";
+import { readProducts } from "@/components/section/user/catalog/catalog-data";
 import { RefreshStock } from "@/components/section/user/product-detail/refresh-stock";
-import { ProductGallery } from "@/components/section/user/product-detail/product-gallery";
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
@@ -46,17 +46,11 @@ export async function generateMetadata({
   };
 }
 
-type CatalogDetail = {
-  product_type: "bicycle" | "accessory";
-  name: string;
-  category: { name: string };
-  image_urls: string[];
-  selected_variant_id: number;
-  variants: {
-    id: number; sku: string; color: string | null; size: string | null;
-    unit_price_minor: number; available_quantity: number; image_urls: string[];
-  }[];
-};
+async function AccessoryAddOns({ slug }: { slug: string }) {
+  const { data } = await readProducts(new URLSearchParams({ product_type: "accessory", in_stock: "true", page_size: "4" }));
+  const products = (data?.items ?? []).filter((item) => item.slug !== slug).slice(0, 3);
+  return products.length > 0 ? <AddOns products={products} /> : null;
+}
 
 async function ProductDetailLoader({ params, searchParams }: ProductPageProps) {
   const { slug } = await params;
@@ -80,47 +74,15 @@ async function ProductDetailLoader({ params, searchParams }: ProductPageProps) {
       </main>
     );
   }
-  const variant = product.variants.find((item) => item.id === product.selected_variant_id);
-  if (!variant) notFound();
-  const images = [...new Set([...variant.image_urls, ...product.image_urls])];
-  const available = product.variants.find((item) => item.available_quantity > 0);
+  if (!product.variants.some((item) => item.id === product.selected_variant_id)) notFound();
 
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-4 px-4 py-10">
+    <>
       <RefreshStock />
-      <Link href="/products" className="underline">Danh mục sản phẩm</Link>
-      <p className="text-fg-muted">{product.category.name}</p>
-      <h1 className="text-h1">{product.name}</h1>
-      <div className="max-w-2xl">
-        <ProductGallery key={variant.id} productName={product.name}
-          productType={product.product_type === "bicycle" ? "bike" : "part"} images={images} />
-      </div>
-      <Price amount={variant.unit_price_minor} />
-      <p>{[variant.color, variant.size].filter(Boolean).join(" · ")}</p>
-      <p>Mã sản phẩm: {variant.sku}</p>
-      <nav aria-label="Chọn phiên bản" className="flex flex-wrap gap-2">
-        {product.variants.map((option) => (
-          <Link key={option.id} href={`${productPath}?variant_id=${option.id}`}
-            aria-current={option.id === variant.id ? "page" : undefined}
-            scroll={false}
-            className={`rounded-md border px-4 py-3 ${option.id === variant.id ? "border-brand-600 bg-brand-50 font-semibold" : "border-navy-100"}`}>
-            {[option.size, option.color].filter(Boolean).join(" · ") || option.sku}
-            {option.available_quantity === 0 ? " — Hết hàng" : ""}
-          </Link>
-        ))}
-      </nav>
-      <AddToCart key={variant.id} variantId={variant.id} availableQuantity={variant.available_quantity} />
-      {variant.available_quantity > 0 ? <p>Còn hàng</p> : (
-        <EmptyState
-          title="Hết hàng"
-          description={available
-            ? `Phiên bản này đã hết hàng. Bạn có thể xem ${[available.color, available.size].filter(Boolean).join(" · ") || available.sku}.`
-            : "Sản phẩm này đã hết hàng. Hãy xem các sản phẩm khác trong danh mục."}
-          actionLabel={available ? "Xem phiên bản còn hàng" : "Về danh mục"}
-          actionHref={available ? `${productPath}?variant_id=${available.id}` : "/products"}
-        />
-      )}
-    </main>
+      <ProductDetailView key={product.slug} product={product}>
+        <Suspense fallback={null}><AccessoryAddOns slug={product.slug} /></Suspense>
+      </ProductDetailView>
+    </>
   );
 }
 

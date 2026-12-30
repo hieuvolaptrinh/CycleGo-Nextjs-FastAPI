@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import configs
 from app.core.security import create_access_token
+from app.model.auth_session import AuthSession
 from app.model.order import Order
 from app.model.order_discount import OrderDiscount
 from app.model.product import Product
@@ -37,19 +38,27 @@ def db(client, engine):
     return engine
 
 
-def _user(engine, role: str) -> tuple[int, str]:
-    email = f"{role}-{uuid4().hex[:8]}@test.local"
-    with Session(engine) as session:
-        user = User(email=email, password="not-used", role=role, auth_provider="local")
-        session.add(user)
-        session.commit()
-        session.refresh(user)
-        return user.id, email
-
-
 def _auth(engine, role: str) -> dict[str, str]:
-    user_id, email = _user(engine, role)
-    token, _ = create_access_token({"id": user_id, "email": email})
+    # Session lookup needs a verified local user and a live AuthSession row (see find_session_user).
+    email = f"{role}-{uuid4().hex[:8]}@test.local"
+    sid = uuid4().hex
+    deadline = datetime.utcnow() + timedelta(minutes=30)
+    with Session(engine) as session:
+        user = User(
+            email=email, password="not-used", role=role, auth_provider="local",
+            email_verified_at=datetime.utcnow(),
+        )
+        session.add(user)
+        session.flush()
+        user_id = user.id
+        session.add(AuthSession(
+            id=sid, user_id=user_id, expires_at=deadline, idle_expires_at=deadline,
+            role=role, remembered=False, refresh_hash="unused",
+        ))
+        session.commit()
+    token, _ = create_access_token(
+        {"id": user_id, "sid": sid, "email": email, "purpose": "access"}, timedelta(minutes=30)
+    )
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -105,6 +114,20 @@ def test_public_list_empty_without_sales(client, db):
     assert response.json()["data"] == []
 
 
+def test_sku_sale_preserves_public_details_and_excludes_siblings(client, db, admin):
+    sku = "DEMO-X1-M-BLK"
+    payload = _payload(db, variant_ids=[_variant_id(db, sku)])
+    created = client.post(f"{API}/admin/promotions", json=payload, headers=admin)
+    assert created.status_code == 201, created.text
+    offers = _public_variants(client)
+    assert set(offers) == {sku}
+    assert offers[sku]["product_slug"] == "demo-trail-x1"
+    assert offers[sku]["final_price_minor"] == 4_050_000
+    detail = client.get(f"{API}/products/demo-trail-x1").json()["data"]
+    discounts = {row["sku"]: row["discount_minor"] for row in detail["variants"]}
+    assert discounts == {sku: 450_000, "DEMO-X1-L-RED": 0}
+
+
 def test_admin_creates_sale_and_public_price_is_discounted(client, db, admin):
     created = client.post(f"{API}/admin/promotions", json=_payload(db), headers=admin)
     assert created.status_code == 201
@@ -114,12 +137,18 @@ def test_admin_creates_sale_and_public_price_is_discounted(client, db, admin):
 
     prices = _public_variants(client)
     m_black = prices["DEMO-X1-M-BLK"]
+    assert m_black["product_slug"] == "demo-trail-x1"
+    assert m_black["product_name"] == "Trail X1"
+    assert m_black["product_type"] == "bicycle"
+    assert m_black["in_stock"] is True
+    assert m_black["image_url"] is None
     assert m_black["original_price_minor"] == 4_500_000
     assert m_black["discount_minor"] == 450_000
     assert m_black["final_price_minor"] == 4_050_000
     assert m_black["promotion_id"] == body["id"]
     # Sale gắn sản phẩm nên áp cho mọi SKU của sản phẩm đó (Q5).
     l_red = prices["DEMO-X1-L-RED"]
+    assert l_red["in_stock"] is False
     assert l_red["discount_minor"] == 460_000
     assert l_red["final_price_minor"] == 4_140_000
     assert "DEMO-HELMET" not in prices  # sản phẩm khác không được gắn

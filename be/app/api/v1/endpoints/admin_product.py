@@ -17,6 +17,9 @@ from app.schema.admin_product_schema import (
     AdminProductCreate,
     AdminProductDeleteResponse,
     AdminProductFilters,
+    ProductEditorCreate,
+    ProductEditorUpdate,
+    ProductEditorResponse,
     AdminProductPage,
     AdminProductResponse,
     AdminProductUpdate,
@@ -61,6 +64,14 @@ def create_product(
 
 
 Photos = Annotated[list[UploadFile] | None, File()]
+
+
+@router.post("/products/photos", response_model=list[str])
+def upload_editor_photos(request: Request, admin: Admin, files: Annotated[list[UploadFile], File()]):
+    """Upload shared or variant photos to the private catalog in selection order."""
+    base = configs.CATALOG_PUBLIC_URL or f"{str(request.base_url).rstrip('/')}{configs.API_V1_STR}/media"
+    with stage_photos(catalog_client(), files, base) as urls:
+        return urls
 
 
 @router.post("/products/with-images", response_model=AdminProductResponse)
@@ -140,3 +151,21 @@ def delete_product(
     service: Service,
 ) -> AdminProductDeleteResponse:
     return service.delete(product_id, admin.id)
+
+
+@router.get("/products/{product_id}/editor", response_model=ProductEditorResponse)
+@inject
+def get_editor(product_id: ProductId, admin: Admin, service: Service):
+    return service.editor(product_id)
+
+
+@router.post("/products/with-variants", response_model=ProductEditorResponse, status_code=201)
+@inject
+def create_editor(payload: ProductEditorCreate, admin: Admin, service: Service):
+    return service.save_editor(None, payload, admin.id)
+
+
+@router.patch("/products/{product_id}/with-variants", response_model=ProductEditorResponse)
+@inject
+def update_editor(product_id: ProductId, payload: ProductEditorUpdate, admin: Admin, service: Service):
+    return service.save_editor(product_id, payload, admin.id)

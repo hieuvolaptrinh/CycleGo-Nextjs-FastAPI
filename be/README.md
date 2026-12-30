@@ -107,7 +107,7 @@ Tác vụ chạy trong tiến trình ứng dụng. Nếu tiến trình dừng kh
 
 ## Chatbot RAG
 
-Đặt `GEMINI_API_KEY` trong `.env` trước khi chạy FastAPI. Chạy migration trên PostgreSQL có pgvector. Đăng nhập admin rồi mở `http://localhost:3333/admin/rag` để nạp văn bản hoặc JSON, xem đoạn đã tách và xóa tài liệu. Nạp lại cùng tên sẽ thay bản cũ. Nút Đồng bộ sản phẩm (`POST /api/v1/admin/rag/sync`) tạo embedding cho từng sản phẩm đang bán, bỏ qua sản phẩm không đổi và gỡ sản phẩm đã ẩn. API quản lý nằm ở `/api/v1/admin/rag/documents` và chỉ nhận admin. Khách hỏi bằng nút Tư vấn ở mọi trang cửa hàng, gọi `POST /api/v1/rag/chat`. Phản hồi có `answer`, `sources` và `products` (giá, tồn kho lấy trực tiếp từ DB theo tên hoặc SKU xuất hiện trong câu trả lời). Nếu đổi `RAG_EMBEDDING_MODEL`, cần tạo lại embedding cho các tài liệu cũ bằng cùng model.
+Cấu hình `CLOUDFLARE_API_TOKEN` và `CLOUDFLARE_ACCOUNT_ID` trong môi trường của tiến trình, rồi chạy migration trên PostgreSQL có pgvector. AI dùng BGE-M3 1024 chiều và hai mô hình chat Cloudflare trong danh sách cho phép. Xem [hợp đồng API và quy trình xây lại chỉ mục](README-AI.md) trước khi nâng cấp dữ liệu cũ. Trang `/admin/rag` giữ các thao tác nạp văn bản/JSON, xem chunk, xóa và đồng bộ danh mục; `/admin/ai` dùng các API chat, models, settings và usage. Giá, tồn kho, đơn của khách và số liệu quản trị được tra cứu bằng service/SQL định sẵn.
 
 ## Kiểm tra thay đổi
 

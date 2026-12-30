@@ -1,5 +1,22 @@
 # HN09 · Thông báo và trạng thái trống · Cao Thị Hân
 
+## HN09 · Kiểm thử lại ngày 27/12/2026 trên main 5bc3b42
+
+Bản production [5bc3b42](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/tree/5bc3b429fd59a5ca87d0085d823e3768a306b4f3) chạy cùng FastAPI và PostgreSQL riêng trên máy. Edge 159.0.4402.78, cảm ứng giả lập 390 × 844 và desktop 1366 × 900. Kết quả dưới đây áp dụng cho cả hai lượt, chưa xác nhận trên môi trường nhóm.
+
+| Mã | Cách thử và kết quả trên hai kích thước | Đánh giá |
+|---|---|---|
+| HN-QA-12 | Trì hoãn phản hồi API sản phẩm 4 giây. Danh mục và chi tiết hiện thông báo chờ rồi tải được dữ liệu. Xem wait-list và wait-detail. | Đạt |
+| HN-QA-13 | Tìm reg15-no-match bằng bộ lọc rồi xóa lọc. Từ khóa biến mất, danh sách trở lại. Tạm ẩn cả bốn sản phẩm để kiểm tra thông báo Chưa có sản phẩm, bật lại rồi bấm Thử lại thành công. Xem empty, reset, empty-db, db-back. | Đạt |
+| HN-QA-14 | Giả lập HTTP 503, khôi phục API và bấm Thử lại. Chi tiết giữ variant_id=2, trả về L đỏ. Danh mục giữ type=bike, bỏ tham số trang mặc định page=1. Xem error-detail, retry, error-list và list-back. | Đạt |
+| HN-QA-15 | L đỏ hết hàng, nút mua bị khóa. Bấm Xem phiên bản còn hàng chuyển sang M đen, variant_id=1, nút mua hoạt động. Xem sold và alt. | Đạt |
+
+Lượt này tập trung vào bốn mã trên. Tất cả thay đổi trạng thái dữ liệu và giả lập mạng chỉ diễn ra tại máy kiểm thử.
+
+[Thư mục đợt kiểm thử](https://drive.google.com/drive/folders/1pPaE0OoveIpN-qhk9M4RS5ec34GMq3if) · [Ảnh HN09 (ZIP)](https://drive.google.com/file/d/1n6CyANaBJg8a12jXGK5HyaeFj4uCXHgm/view) · [Video danh mục mobile](https://drive.google.com/file/d/1Y9weP-JgOgGM6_LQ93wtir4eOrKpnjRU/view) · [Video danh mục desktop](https://drive.google.com/file/d/1iR9x2Lvi974e9by6D7zSwkg1ZZuzplNo/view)
+
+---
+
 Ngày 24/12/2026 · Nền main cc5ecd0 chứa PR #46. Đã kiểm tra [14 kịch bản](test-cases.md) trên Edge, mobile mô phỏng cảm ứng 390 × 844 và desktop 1366 × 900. Cả hai kích thước đều khôi phục được dữ liệu sau lỗi và sau khi xoá bộ lọc.
 
 ## Minh chứng

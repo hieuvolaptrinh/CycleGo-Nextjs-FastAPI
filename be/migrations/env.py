@@ -7,7 +7,8 @@ from sqlmodel import SQLModel
 
 from app.core.config import configs
 from app.model import shop  # noqa: F401 -- register the CycleGo tables in SQLModel.metadata
-from app.rag import model as rag_model  # noqa: F401
+from app.model import ai as ai_model  # noqa: F401
+from app.model import rag as rag_model  # noqa: F401
 
 cmd_kwargs = context.get_x_argument(as_dictionary=True)
 if "ENV" in cmd_kwargs:
@@ -116,7 +117,14 @@ def run_migrations_online():
 
 
 if context.is_offline_mode():
-    pass
-    # run_migrations_offline()
+    context.configure(
+        url=config.get_main_option("sqlalchemy.url"),
+        target_metadata=target_metadata,
+        literal_binds=True,
+        dialect_opts={"paramstyle": "named"},
+        include_object=include_object,
+    )
+    with context.begin_transaction():
+        context.run_migrations()
 else:
     run_migrations_online()

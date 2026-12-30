@@ -10,6 +10,7 @@ from sqlalchemy.schema import CreateSchema, DropSchema
 from sqlmodel import SQLModel
 
 from app.core.config import configs
+from app.model.admin_commerce import CustomerGroup, InventoryMovement
 from app.model.shop import (
     Brand,
     Category,
@@ -45,6 +46,8 @@ def sessions():
         with engine.begin() as conn:
             conn.execute(CreateSchema(schema))
             models = (
+                CustomerGroup,
+                InventoryMovement,
                 User,
                 Category,
                 Brand,

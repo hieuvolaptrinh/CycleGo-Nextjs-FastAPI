@@ -1,6 +1,6 @@
 """Schemas for BS-15 admin dashboard real-time metrics."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel
 
@@ -40,6 +40,12 @@ class AdminDashboardRecentOrder(BaseModel):
     customer_email: str | None = None
 
 
+class AdminDashboardRevenuePoint(BaseModel):
+    date: date
+    revenue_minor: int
+    paid_orders: int
+
+
 class AdminDashboardResponse(BaseModel):
     active_products: int
     total_orders: int
@@ -49,3 +55,23 @@ class AdminDashboardResponse(BaseModel):
     inventory_summary: AdminDashboardInventorySummary
     low_stock_items: list[AdminDashboardLowStockItem]
     recent_orders: list[AdminDashboardRecentOrder]
+
+
+class TopProduct(BaseModel):
+    product_id: int
+    name: str
+    quantity: int
+
+
+class TopSku(BaseModel):
+    sku: str
+    quantity: int
+    available_quantity: int
+
+
+class DashboardAnalytics(BaseModel):
+    top_products: list[TopProduct]
+    top_skus: list[TopSku]
+    status_counts: dict[str, int]
+    revenue_minor: int
+    paid_orders: int

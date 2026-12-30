@@ -1,5 +1,5 @@
 import json
-from types import SimpleNamespace
+from app.model.ai import AIState
 from unittest.mock import MagicMock
 
 import pytest
@@ -16,9 +16,9 @@ from app.model.inventory import Inventory
 from app.model.product import Product
 from app.model.product_variant import ProductVariant
 from app.model.user import User
-from app.rag import service
-from app.rag.repository import RagRepository
-from app.rag.schemas import ChatProduct, IngestRequest
+from app.services import rag_service as service
+from app.repository.rag_repository import RagRepository
+from app.schema.rag_schema import ChatProduct, IngestRequest
 
 
 def test_split_text_and_json():
@@ -41,6 +41,8 @@ def rag_client():
         connection.exec_driver_sql("SET LOCAL search_path TO rag_test, public")
         SQLModel.metadata.create_all(connection, checkfirst=False)
         sessions = sessionmaker(bind=connection, join_transaction_mode="create_savepoint")
+        with sessions.begin() as session:
+            session.add(AIState())
         with container.rag_repository.override(RagRepository(sessions)), TestClient(app) as client:
             client.sessions = sessions
             yield client
@@ -77,12 +79,12 @@ def test_document_management_requires_admin(rag_client):
 
 def test_rag_http(rag_client, monkeypatch):
     client = rag_client
-    models = MagicMock()
-    monkeypatch.setattr(service, "gemini", lambda: models)
-    api = models.__enter__.return_value
-    vector = [1.0] + [0.0] * 767
-    api.embed_content.return_value = SimpleNamespace(embeddings=[SimpleNamespace(values=vector)])
-    api.generate_content.return_value.text = "Trail X1 [1]"
+    api = MagicMock()
+    vector = [1.0] + [0.0] * 1023
+    api.embed.side_effect = lambda texts: [vector for _ in texts]
+    api.chat.return_value = "Trail X1 [1]"
+    monkeypatch.setattr(service.WorkersAI, "embed", api.embed)
+    monkeypatch.setattr(service.WorkersAI, "chat", api.chat)
     base = "/api/v1/admin/rag/documents"
     ask = "/api/v1/rag/chat"
     assert client.post(ask, json={"question": "Có xe gì?"}).json()["data"]["products"] == []
@@ -124,14 +126,14 @@ def test_rag_http(rag_client, monkeypatch):
     assert {source["title"] for source in result["sources"]} == {"Xe", "FAQ"}
     (product,) = result["products"]
     assert (product["slug"], product["unit_price_minor"], product["available_quantity"]) == ("trail-x1", 4_500_000, 2)
-    prompt = json.loads(api.generate_content.call_args.kwargs["contents"])
+    prompt = json.loads(api.chat.call_args.args[-1])
     assert [item["name"] for item in prompt["catalog"]] == ["Trail X1"]  # hidden products stay out
     def sync():
         return client.post("/api/v1/admin/rag/sync").json()["data"]
     assert sync() == {"updated": 1, "unchanged": 0, "removed": 0}
-    calls = api.embed_content.call_count
+    calls = api.embed.call_count
     assert sync() == {"updated": 0, "unchanged": 1, "removed": 0}
-    assert api.embed_content.call_count == calls  # unchanged products cost no Gemini call
+    assert api.embed.call_count == calls  # sản phẩm giữ nguyên không cần tạo lại vector
     synced = client.get(base).json()["data"][0]
     assert synced["source_type"] == "catalog" and "Trail X1" in synced["title"]
     with client.sessions() as session:
@@ -139,7 +141,8 @@ def test_rag_http(rag_client, monkeypatch):
         session.commit()
     assert sync() == {"updated": 0, "unchanged": 0, "removed": 1}
     assert {item["title"] for item in client.get(base).json()["data"]} == {"Xe", "FAQ"}
-    api.embed_content.return_value.embeddings = []
+    from app.core.exceptions_handler import AppError
+    api.embed.side_effect = AppError(502, "AI_VECTOR", "Vector không hợp lệ.")
     assert client.post(base, json=payload).status_code == 502
     assert len(client.get(base).json()["data"]) == 2
     assert client.delete(f"{base}/{document['id']}").status_code == 200

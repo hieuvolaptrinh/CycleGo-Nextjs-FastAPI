@@ -14,6 +14,7 @@ from app.model.order import Order
 from app.model.order_item import OrderItem
 from app.model.product import Product
 from app.model.product_variant import ProductVariant
+from app.model.admin_commerce import CustomerGroup
 from app.model.user import User
 from app.repository.order_repository import OrderRepository
 from app.schema.order_schema import OrderSnapshotCreate, OrderSnapshotItemCreate
@@ -36,7 +37,7 @@ def sessions():
     try:
         with engine.begin() as connection:
             connection.execute(CreateSchema(schema))
-            models = (User, Category, Brand, Product, ProductVariant, Order, OrderItem)
+            models = (CustomerGroup, User, Category, Brand, Product, ProductVariant, Order, OrderItem)
             SQLModel.metadata.create_all(
                 connection, tables=[model.__table__ for model in models]
             )

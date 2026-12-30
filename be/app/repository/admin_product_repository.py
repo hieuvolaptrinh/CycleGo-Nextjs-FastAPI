@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.model.bicycle_specs import BicycleSpecs
 from app.model.brand import Brand
+from app.model.promotion_variant import PromotionVariant
 from app.model.cart_item import CartItem
 from app.model.category import Category
 from app.model.inventory import Inventory
@@ -19,6 +20,8 @@ from app.model.promotion_product import PromotionProduct
 from app.schema.admin_product_schema import (
     AdminBicycleSpecsInput,
     AdminProductFilters,
+    EditorVariant,
+    ProductEditorResponse,
     AdminProductPage,
     AdminProductResponse,
 )
@@ -51,6 +54,44 @@ class AdminProductRepository:
             .with_for_update()
         )
         return list(session.scalars(statement))
+
+    def editor_version(self, session, product):
+        captures = session.scalar(
+            select(func.count(InventoryReservation.id))
+            .join(ProductVariant, ProductVariant.id == InventoryReservation.variant_id)
+            .where(ProductVariant.product_id == product.id, InventoryReservation.status == "captured")
+        )
+        return product.version + captures
+
+    def editor_response(self, session: Session, product: Product) -> ProductEditorResponse:
+        summary = self.get_product(session, product.id)
+        images = defaultdict(list)
+        for variant_id, url in session.execute(
+            select(ProductImage.variant_id, ProductImage.url)
+            .where(ProductImage.product_id == product.id, ProductImage.variant_id.is_not(None))
+            .order_by(ProductImage.sort_order, ProductImage.id)
+        ):
+            images[variant_id].append(url)
+        rows = session.execute(
+            select(ProductVariant, func.coalesce(Inventory.on_hand, 0))
+            .outerjoin(Inventory, Inventory.variant_id == ProductVariant.id)
+            .where(ProductVariant.product_id == product.id).order_by(ProductVariant.id)
+        )
+        return ProductEditorResponse(
+            **summary.model_dump(), category_id=product.category_id, brand_id=product.brand_id,
+            version=self.editor_version(session, product), description=product.description,
+            short_description=product.short_description,
+            variants=[EditorVariant(
+                id=v.id, sku=v.sku, options=v.options, color_hex=v.color_hex,
+                image_urls=images[v.id], unit_price_minor=v.unit_price_minor,
+                on_hand=quantity, is_active=v.is_active,
+            ) for v, quantity in rows],
+        )
+
+    def lock_stock(self, session, variant_ids):
+        rows = session.scalars(select(Inventory).where(Inventory.variant_id.in_(variant_ids))
+                               .order_by(Inventory.variant_id).with_for_update())
+        return {row.variant_id: row for row in rows}
 
     def list_products(self, session: Session, filters: AdminProductFilters) -> AdminProductPage:
         base = select(Product.id)
@@ -174,19 +215,19 @@ class AdminProductRepository:
         session.flush()
 
     def replace_shared_images(
-        self, session: Session, product_id: int, image_urls: list[str]
+        self, session: Session, product_id: int, image_urls: list[str], variant_id: int | None = None
     ) -> None:
         session.execute(
             delete(ProductImage).where(
                 ProductImage.product_id == product_id,
-                ProductImage.variant_id.is_(None),
+                ProductImage.variant_id == variant_id,
             )
         )
         for index, url in enumerate(image_urls):
             session.add(
                 ProductImage(
                     product_id=product_id,
-                    variant_id=None,
+                    variant_id=variant_id,
                     url=url,
                     sort_order=index,
                 )
@@ -197,9 +238,9 @@ class AdminProductRepository:
         self, session: Session, product_id: int, variant_ids: list[int]
     ) -> bool:
         if variant_ids:
-            for model in (OrderItem, InventoryReservation, CartItem):
+            for model in (OrderItem, InventoryReservation, CartItem, PromotionVariant):
                 found = session.scalar(
-                    select(model.id).where(model.variant_id.in_(variant_ids)).limit(1)
+                    select(model.variant_id).where(model.variant_id.in_(variant_ids)).limit(1)
                 )
                 if found is not None:
                     return True

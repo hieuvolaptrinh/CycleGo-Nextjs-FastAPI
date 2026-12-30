@@ -21,7 +21,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatPrice } from "@/lib/storefront/catalog"
+import { getOptionEntries, isColorAxisName, isSizeAxisName, resolveColorHex } from "@/lib/variant-options"
 
+import { CartPromotionRows, useCartQuote } from "./cart-promotions"
 import { CartSuggestions } from "./cart-suggestions"
 import { useCart } from "./cart-provider"
 import { ProductThumbnail } from "./product-thumbnail"
@@ -37,6 +39,7 @@ export function CartSection() {
     updateQuantity,
   } = useCart()
   const count = cart.items.reduce((sum, item) => sum + item.quantity, 0)
+  const promo = useCartQuote(cart)
 
   return (
     <main className="min-h-[calc(100vh-4rem)] bg-bg-subtle pb-16">
@@ -114,8 +117,18 @@ export function CartSection() {
                                     <p className="text-caption font-semibold tracking-wide text-brand-700 uppercase">{item.sku}</p>
                                     <h3 className="mt-1 text-h3 text-navy-900">{item.product_name}</h3>
                                     <div className="mt-2 flex flex-wrap gap-2">
-                                      {item.size && <Badge variant="secondary" className="rounded-md bg-navy-50 text-navy-700">Cỡ {item.size}</Badge>}
-                                      {item.color && <Badge variant="secondary" className="rounded-md bg-navy-50 text-navy-700">{item.color}</Badge>}
+                                      {getOptionEntries(item).map(([axis, value]) => (
+                                        <Badge key={axis} variant="secondary" className="inline-flex items-center gap-1.5 rounded-md bg-navy-50 text-navy-700">
+                                          {isColorAxisName(axis) && (
+                                            <span
+                                              aria-hidden="true"
+                                              className="size-2.5 rounded-full ring-1 ring-black/15"
+                                              style={{ backgroundColor: resolveColorHex(value, item.color_hex) }}
+                                            />
+                                          )}
+                                          {isSizeAxisName(axis) ? `Cỡ ${value}` : isColorAxisName(axis) ? value : `${axis}: ${value}`}
+                                        </Badge>
+                                      ))}
                                       <Badge
                                         variant="outline"
                                         className={cn(
@@ -195,13 +208,14 @@ export function CartSection() {
                         <span>Tạm tính ({count} sản phẩm)</span>
                         <span className="font-medium tabular-nums text-navy-900">{formatPrice(cart.subtotal_minor)}</span>
                       </div>
+                      <CartPromotionRows quote={promo.quote} loading={promo.loading} failed={promo.failed} onRetry={promo.retry} />
                       <p className="rounded-lg bg-navy-50 px-3 py-2 text-caption leading-5 text-navy-700">
-                        Phí giao hàng và ưu đãi, nếu có, được tính ở bước xác nhận đơn.
+                        Phí giao hàng được tính ở bước xác nhận đơn.
                       </p>
                       <Separator className="bg-navy-100" />
                       <div className="flex items-baseline justify-between gap-4">
                         <span className="text-body font-semibold text-navy-900">Tổng tạm tính</span>
-                        <span className="text-price tabular-nums text-brand-700">{formatPrice(cart.subtotal_minor)}</span>
+                        <span className="text-price tabular-nums text-brand-700">{formatPrice(promo.quote?.total_minor ?? cart.subtotal_minor)}</span>
                       </div>
                       <Link
                         href="/checkout"

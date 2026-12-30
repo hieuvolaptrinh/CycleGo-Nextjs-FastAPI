@@ -3,6 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.schema.admin_order_schema import MAX_INT32
+from app.schema.vip_schema import VipTierInfo
 
 
 class AdminCustomerFilters(BaseModel):
@@ -21,11 +22,14 @@ class AdminCustomerSummary(BaseModel):
     email: str | None
     phone_number: str | None
     created_at: datetime | None
+    group_id: int | None = None
+    order_count: int = 0
+    total_spent_minor: int = 0
+    vip_tier: VipTierInfo | None = None
 
 
 class AdminCustomerDetail(AdminCustomerSummary):
-    order_count: int
-    total_spent_minor: int
+    pass
 
 
 class AdminCustomerPage(BaseModel):

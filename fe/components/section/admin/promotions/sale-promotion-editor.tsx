@@ -17,6 +17,7 @@ import {
   formatDiscountPercent,
   percentToBasisPoints,
   promotionFieldErrors,
+  pruneVariantIdsForProducts,
   saleCreatePayload,
   saleDraft,
   saleUpdatePayload,
@@ -25,7 +26,8 @@ import {
   type SaleErrors,
 } from "@/lib/admin-promotion";
 import { formatVnd } from "@/lib/format";
-import type { AdminProduct, AdminPromotion } from "@/lib/types";
+import type { AdminProduct, AdminPromotion, AdminVariant } from "@/lib/types";
+import { PromotionSkuSelector } from "./promotion-sku-selector";
 
 type SalePromotionEditorProps = {
   promotion: AdminPromotion | null;
@@ -45,11 +47,23 @@ export function SalePromotionEditor({
   const [previewProductId, setPreviewProductId] = useState<number | null>(
     promotion?.product_ids[0] ?? null,
   );
+  const [variantsByProduct, setVariantsByProduct] = useState<Record<number, AdminVariant[]>>({});
   const [errors, setErrors] = useState<SaleErrors>({});
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
 
   const isEditing = promotion !== null;
+
+  const variantProductById = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const [productIdStr, variants] of Object.entries(variantsByProduct)) {
+      const pid = Number(productIdStr);
+      for (const variant of variants) {
+        map.set(variant.id, pid);
+      }
+    }
+    return map;
+  }, [variantsByProduct]);
 
   const filteredProducts = useMemo(() => {
     const keyword = productQuery.trim().toLowerCase();
@@ -74,12 +88,19 @@ export function SalePromotionEditor({
     );
   }, [selectedProducts, previewProductId]);
 
+  const activePreviewVariant = useMemo(() => {
+    if (!activePreviewProduct || draft.variant_ids.length === 0) return null;
+    const productVariants = variantsByProduct[activePreviewProduct.id] ?? [];
+    return productVariants.find((v) => draft.variant_ids.includes(v.id)) ?? null;
+  }, [activePreviewProduct, draft.variant_ids, variantsByProduct]);
+
+  const previewUnitPrice =
+    activePreviewVariant?.unit_price_minor ?? activePreviewProduct?.min_price_minor ?? null;
+
   const discountBps = percentToBasisPoints(draft.discount_percent);
   const preview =
-    activePreviewProduct &&
-    activePreviewProduct.min_price_minor !== null &&
-    discountBps !== null
-      ? calculateSalePreview(activePreviewProduct.min_price_minor, discountBps)
+    activePreviewProduct && previewUnitPrice !== null && discountBps !== null
+      ? calculateSalePreview(previewUnitPrice, discountBps)
       : null;
 
   function toggleProduct(productId: number) {
@@ -88,9 +109,14 @@ export function SalePromotionEditor({
       const nextIds = exists
         ? previous.product_ids.filter((id) => id !== productId)
         : [...previous.product_ids, productId];
-      return { ...previous, product_ids: nextIds };
+      const nextVariantIds = pruneVariantIdsForProducts(
+        previous.variant_ids,
+        nextIds,
+        variantProductById,
+      );
+      return { ...previous, product_ids: nextIds, variant_ids: nextVariantIds };
     });
-    setErrors((previous) => ({ ...previous, product_ids: undefined }));
+    setErrors((previous) => ({ ...previous, product_ids: undefined, variant_ids: undefined }));
     setMessage("");
   }
 
@@ -356,10 +382,30 @@ export function SalePromotionEditor({
                 )}
               </div>
 
+              <PromotionSkuSelector
+                selectedProductIds={draft.product_ids}
+                products={products}
+                selectedVariantIds={draft.variant_ids}
+                onChange={(nextVariantIds) => {
+                  setDraft((previous) => ({ ...previous, variant_ids: nextVariantIds }));
+                  setErrors((previous) => ({ ...previous, variant_ids: undefined }));
+                }}
+                onVariantsChange={setVariantsByProduct}
+                disabled={saving}
+                error={errors.variant_ids}
+              />
+
               {selectedProducts.length > 0 && (
                 <div className="rounded-md border border-border bg-bg-subtle p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-body-sm font-semibold text-fg">Xem trước giá sau giảm</h3>
+                    <h3 className="text-body-sm font-semibold text-fg">
+                      Xem trước giá sau giảm
+                      {activePreviewVariant ? (
+                        <span className="ml-2 font-mono text-caption font-normal text-fg-muted">
+                          (SKU {activePreviewVariant.sku})
+                        </span>
+                      ) : null}
+                    </h3>
                     {selectedProducts.length > 1 && (
                       <select
                         aria-label="Chọn sản phẩm xem trước"
@@ -397,7 +443,7 @@ export function SalePromotionEditor({
                     </p>
                   )}
                   <p className="mt-2 text-caption text-fg-muted">
-                    Giá ước tính phía trình duyệt; số tiền cuối cùng trên đơn do Checkout (DH05) chốt.
+                    Giá ước tính phía trình duyệt; số tiền cuối cùng được hệ thống chốt tại bước thanh toán.
                   </p>
                 </div>
               )}

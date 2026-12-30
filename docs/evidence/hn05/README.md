@@ -1,5 +1,21 @@
 # HN05 · Chọn màu, size và mua Trail X1
 
+## HN05 · Kiểm thử lại ngày 27/12/2026 trên main 5bc3b42
+
+Bản production [5bc3b42](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/tree/5bc3b429fd59a5ca87d0085d823e3768a306b4f3) chạy cùng FastAPI và PostgreSQL riêng trên máy. Edge 159.0.4402.78, cảm ứng giả lập 390 × 844 và desktop 1366 × 900. Kết quả dưới đây áp dụng cho cả hai lượt, chưa xác nhận trên môi trường nhóm.
+
+| Mã | Thao tác và kết quả | Đánh giá |
+|---|---|---|
+| HN-QA-03 | Chọn Trail X1 M đen → L đỏ, sau đó đổi nhanh L → M → L → M. Ảnh, giá và mã cuối cùng khớp DEMO-X1-M-BLK, 4.500.000 ₫. Không có lựa chọn M đỏ ngoài hai tổ hợp API trả về. | Đạt với bộ chọn theo tổ hợp SKU |
+| HN-QA-04 | L đỏ có giá 4.600.000 ₫, tồn 0, nút Hết hàng bị khóa. M đen còn 1, nút mua hoạt động. Giỏ nhận đúng variant_id 1. | Đạt |
+
+Ảnh M, L và rapid ghi lại ba trạng thái. Để kiểm tra đổi ảnh, cơ sở dữ liệu thử sử dụng nội dung hai tệp trail.webp và gravel.webp của dự án cho hai SKU. Đây là ảnh đối chứng, chưa xác nhận ảnh sản phẩm triển khai thực tế.
+
+[Thư mục đợt kiểm thử](https://drive.google.com/drive/folders/1pPaE0OoveIpN-qhk9M4RS5ec34GMq3if) · [Ảnh HN05 (ZIP)](https://drive.google.com/file/d/1rose2kmvuYuP-xVoR7YQWwTkenJEBInM/view) · [Video luồng mua mobile](https://drive.google.com/file/d/1UrVDOGtt3HGgfeE8zRQtbb0m9xve-32z/view) · [Video luồng mua desktop](https://drive.google.com/file/d/1q4uWOpNVNXl-vuwezKdeqZUSYWAwZ1mO/view)
+
+---
+
+
 ## Kiểm tra lại ngày 26/12/2026
 
 [Ảnh và video HN05 trên Drive](https://drive.google.com/drive/folders/1-5qEEFTaQNwERYvpAMiydazqKoEXrejs) · Edge 159.0.4402.78 · Cảm ứng giả lập 390 × 844 và desktop 1366 × 900. Hậu tố tên tệp chỉ chiều rộng. Bản production từ `e2e0311`, kiểm tra lại với thay đổi HN08 ở `d7a3f17`. Dùng FastAPI và PostgreSQL riêng vì API nhóm trả 0 sản phẩm.

@@ -33,8 +33,9 @@ class AdminCategoryService:
         try:
             with self.session_factory() as session, session.begin():
                 category = self.repository.create(session, payload.name, payload.slug)
+                category.attributes = payload.attributes
                 result = AdminCategoryResponse(
-                    id=category.id, name=category.name, slug=category.slug, product_count=0,
+                    id=category.id, name=category.name, slug=category.slug, attributes=category.attributes, product_count=0,
                 )
         except IntegrityError as error:
             self._raise_conflict(error)
@@ -52,7 +53,7 @@ class AdminCategoryService:
                 self.repository.update(session, category, payload.model_dump(exclude_unset=True))
                 result = AdminCategoryResponse(
                     id=category.id, name=category.name, slug=category.slug,
-                    product_count=self.repository.product_count(session, category_id),
+                    attributes=category.attributes, product_count=self.repository.product_count(session, category_id),
                 )
         except IntegrityError as error:
             self._raise_conflict(error)

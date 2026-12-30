@@ -4,6 +4,7 @@ import {
   ADMIN_DEFAULT_PATH,
   adminSignInUrl,
   evaluateAdminAccess,
+  postSignInPath,
   sessionRecheckDelay,
   safeAdminReturnPath,
 } from "./admin-guard.ts";
@@ -85,4 +86,16 @@ test("shared sign-in preserves admin destinations and expiration notice", () => 
   assert.equal(url.searchParams.get("next"), next);
   assert.equal(url.searchParams.get("reason"), "expired");
   assert.equal(adminSignInUrl("/admin/sign-in", "unexpected"), adminSignInUrl("/admin"));
+});
+
+test("postSignInPath always routes admins to /admin while keeping customer flows intact", () => {
+  assert.equal(postSignInPath("admin", "/"), "/admin");
+  assert.equal(postSignInPath("admin", ""), "/admin");
+  assert.equal(postSignInPath("admin", "/admin/orders?page=2"), "/admin/orders?page=2");
+  assert.equal(postSignInPath("admin", "/admin/sign-in"), "/admin");
+  assert.equal(postSignInPath("admin", "/checkout"), "/admin");
+  assert.equal(postSignInPath("customer", "/"), "/");
+  assert.equal(postSignInPath("customer", "/checkout"), "/checkout");
+  assert.equal(postSignInPath("customer", "/admin"), "/admin");
+  assert.equal(postSignInPath(undefined, "/"), "/");
 });

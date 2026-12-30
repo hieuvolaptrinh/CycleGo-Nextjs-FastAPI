@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import type { CustomerOrderDetail } from "@/lib/api/orders"
 import { formatVnd } from "@/lib/format"
+import { formatVariantOptionsLabel } from "@/lib/variant-options"
 
 export function OrderItems({ order, title }: { order: CustomerOrderDetail; title: string }) {
   return (
@@ -24,7 +25,7 @@ export function OrderItems({ order, title }: { order: CustomerOrderDetail; title
                     : item.product_name_at_purchase}
                 </h3>
                 <p className="mt-1 text-body-sm text-fg-muted">
-                  {[item.size_at_purchase && `Cỡ ${item.size_at_purchase}`, item.color_at_purchase, `SL ${item.quantity}`].filter(Boolean).join(" · ")}
+                  {[formatVariantOptionsLabel(item, ""), `SL ${item.quantity}`].filter(Boolean).join(" · ")}
                 </p>
               </div>
               <div className="col-span-full flex flex-wrap items-baseline justify-between gap-2 text-right sm:block">

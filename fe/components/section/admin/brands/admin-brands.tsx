@@ -54,6 +54,7 @@ import {
   updateAdminBrand,
 } from "@/lib/api/admin-brands";
 import { cn } from "@/lib/utils";
+import { AdminPagination } from "../layout/admin-pagination";
 
 type EditorMode =
   | { kind: "create" }
@@ -69,6 +70,8 @@ export function AdminBrands() {
   const [query, setQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
   const [reloadTick, setReloadTick] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
   const [loadState, setLoadState] = useState<LoadState>({ status: "loading" });
 
   const [editor, setEditor] = useState<EditorMode>(null);
@@ -119,15 +122,20 @@ export function AdminBrands() {
   }, [submittedQuery, reloadTick]);
 
   const visibleItems = loadState.status === "ready" ? loadState.items : [];
+  const pageCount = Math.max(1, Math.ceil(visibleItems.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const pagedItems = visibleItems.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmittedQuery(query.trim());
+    setPage(1);
   }
 
   function clearSearch() {
     setQuery("");
     setSubmittedQuery("");
+    setPage(1);
   }
 
   function openCreateDialog() {
@@ -399,7 +407,8 @@ export function AdminBrands() {
         ) : null}
 
         {loadState.status === "ready" && visibleItems.length > 0 ? (
-          <div className="max-h-[32rem] overflow-auto">
+          <>
+          <div className="h-[calc(100dvh-24rem)] overflow-auto">
             <table className="w-full border-collapse text-left text-body-sm">
               <thead className="sticky top-0 z-10 border-b border-border bg-bg-subtle text-fg-muted">
                 <tr className="h-11">
@@ -418,7 +427,7 @@ export function AdminBrands() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {visibleItems.map((brand) => {
+                {pagedItems.map((brand) => {
                   const deleteState = getBrandDeleteState(brand);
                   const reasonId = `brand-delete-reason-${brand.id}`;
                   return (
@@ -489,6 +498,20 @@ export function AdminBrands() {
               </tbody>
             </table>
           </div>
+          <AdminPagination
+              ariaLabel="Phân trang thương hiệu"
+              page={currentPage}
+              pageSize={pageSize}
+              total={visibleItems.length}
+              loading={false}
+              sizeOptions={[12, 24, 48]}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+            />
+          </>
         ) : null}
       </section>
 

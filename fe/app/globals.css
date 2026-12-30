@@ -160,60 +160,80 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: #f97316;
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  --chart-1: #f97316;
+  --chart-2: #1e3a5f;
+  --chart-3: #047857;
+  --chart-4: #1d4ed8;
+  --chart-5: #b45309;
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: #132b4f;
+  --sidebar-foreground: #f8fafc;
+  --sidebar-primary: #f97316;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1e3a5f;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #243f6b;
+  --sidebar-ring: #fb923c;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #0b1220;
+  --foreground: #f1f5f9;
+  --card: #111c30;
+  --card-foreground: #f1f5f9;
+  --popover: #111c30;
+  --popover-foreground: #f1f5f9;
+  --primary: #f97316;
+  --primary-foreground: #ffffff;
+  --secondary: #1b2b48;
+  --secondary-foreground: #e2e8f0;
+  --muted: #16243d;
+  --muted-foreground: #94a3b8;
+  --accent: #1e3254;
+  --accent-foreground: #f8fafc;
+  --destructive: #ef4444;
+  --border: #223556;
+  --input: #284066;
+  --ring: #fb923c;
+  --chart-1: #fb923c;
+  --chart-2: #60a5fa;
+  --chart-3: #34d399;
+  --chart-4: #facc15;
+  --chart-5: #c084fc;
+  --sidebar: #090f1c;
+  --sidebar-foreground: #f1f5f9;
+  --sidebar-primary: #f97316;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #172744;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1d3153;
+  --sidebar-ring: #fb923c;
 
-  /* Semantic tokens — dark (design-system.md mục 1.2) */
-  --color-bg: #0b1220;
-  --color-bg-subtle: #132b4f;
+  /* Semantic tokens — dark (CycleGo Navy/Orange palette) */
+  --color-bg: #111c30;
+  --color-bg-subtle: #0b1220;
   --color-fg: #f1f5f9;
   --color-fg-muted: #94a3b8;
+  --color-navy-50: #182742;
+  --color-navy-100: #223556;
+  --color-navy-200: #304973;
+  --color-navy-600: #93b4dc;
+  --color-navy-700: #cbd5e1;
+  --color-navy-900: #f8fafc;
+  --color-brand-50: #2d180a;
+  --color-brand-100: #45210b;
+  --color-brand-200: #6e3410;
+  --color-brand-900: #fdba74;
+  --color-success-50: #0a291f;
+  --color-success-600: #34d399;
+  --color-warning-50: #2b1e07;
+  --color-warning-600: #fbbf24;
+  --color-danger-50: #301116;
+  --color-danger-600: #f87171;
+  --color-info-600: #60a5fa;
+  --color-neutral-50: #0f1a2e;
+  --color-neutral-100: #172640;
+  --color-neutral-200: #223556;
 }
 
 @layer base {
@@ -229,4 +249,12 @@
   h1, h2, h3 {
     @apply font-heading;
   }
+}
+
+/* Admin: native page scrollbar hidden; AdminScrollbar draws a custom thumb instead. */
+html.admin-autohide-scroll {
+  scrollbar-width: none;
+}
+html.admin-autohide-scroll::-webkit-scrollbar {
+  display: none;
 }

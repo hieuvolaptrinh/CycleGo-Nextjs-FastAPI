@@ -9,9 +9,12 @@ from app.core.dependencies import get_admin_user
 from app.model.user import User
 from app.schema.promotion_schema import (
     PromotionAdminInfo,
+    PromotionKind,
     PromotionAdminPage,
     PromotionCreate,
     PromotionPatch,
+    PromotionPreview,
+    PromotionPreviewResponse,
     PublicPromotion,
 )
 from app.services.promotion_service import PromotionService
@@ -40,8 +43,9 @@ def list_promotions_admin(
     _: Annotated[User, Depends(get_admin_user)],
     page: Annotated[int, Query(ge=1, le=2_147_483_647)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+    kind: Annotated[PromotionKind | None, Query()] = None,
 ) -> PromotionAdminPage:
-    return service.list_admin(page, page_size, _now())
+    return service.list_admin(page, page_size, _now(), kind)
 
 
 @router.post("/admin/promotions", response_model=PromotionAdminInfo, status_code=201)
@@ -73,3 +77,23 @@ def delete_promotion(
     _: Annotated[User, Depends(get_admin_user)],
 ) -> None:
     service.delete(promotion_id)
+
+
+@router.post("/admin/promotions/preview", response_model=PromotionPreviewResponse)
+@inject
+def preview_promotion(
+    payload: PromotionPreview,
+    service: Annotated[PromotionService, Depends(Provide[Container.promotion_service])],
+    _: Annotated[User, Depends(get_admin_user)],
+):
+    return service.preview(payload)
+
+
+@router.get("/admin/promotions/{promotion_id}", response_model=PromotionAdminInfo)
+@inject
+def get_promotion_admin(
+    promotion_id: PromotionId,
+    service: Annotated[PromotionService, Depends(Provide[Container.promotion_service])],
+    _: Annotated[User, Depends(get_admin_user)],
+):
+    return service.get_admin(promotion_id, _now())

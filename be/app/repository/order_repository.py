@@ -33,17 +33,33 @@ class OrderRepository:
 
     @staticmethod
     def item_media(session: Session, variant_ids: list[int]) -> dict[int, dict]:
-        image = (select(ProductImage.url)
-                 .where(ProductImage.product_id == Product.id,
-                        (ProductImage.variant_id == ProductVariant.id) | ProductImage.variant_id.is_(None))
-                 .order_by(ProductImage.variant_id.is_not(None).desc(), ProductImage.sort_order, ProductImage.id)
-                 .correlate(ProductVariant, Product).limit(1).scalar_subquery())
-        rows = session.execute(
-            select(ProductVariant.id, Product.slug, image)
-            .join(Product, Product.id == ProductVariant.product_id)
-            .where(ProductVariant.id.in_(variant_ids), Product.is_active.is_(True))
+        # Historical purchases retain their illustration even after delisting.
+        # Only link back when the public catalog can still open that variant.
+        image = (
+            select(ProductImage.url)
+            .where(
+                ProductImage.product_id == Product.id,
+                (ProductImage.variant_id == ProductVariant.id) | ProductImage.variant_id.is_(None),
+            )
+            .order_by(
+                ProductImage.variant_id.is_not(None).desc(), ProductImage.sort_order, ProductImage.id
+            )
+            .correlate(ProductVariant, Product)
+            .limit(1)
+            .scalar_subquery()
         )
-        return {variant: {"product_slug": slug, "image_url": url} for variant, slug, url in rows}
+        rows = session.execute(
+            select(ProductVariant.id, Product.slug, Product.is_active, ProductVariant.is_active, image)
+            .join(Product, Product.id == ProductVariant.product_id)
+            .where(ProductVariant.id.in_(variant_ids))
+        )
+        return {
+            variant: {
+                "product_slug": slug if product_active and variant_active else None,
+                "image_url": url,
+            }
+            for variant, slug, product_active, variant_active, url in rows
+        }
 
     @staticmethod
     def order_discounts(session: Session, order_id: int) -> list[OrderDiscount]:
@@ -180,6 +196,19 @@ class OrderRepository:
     def lock_active_snapshot_sources(
         session: Session, variant_ids: list[int]
     ) -> dict[int, SnapshotSource]:
+        return OrderRepository._snapshot_sources(session, variant_ids, lock=True)
+
+    @staticmethod
+    def read_active_snapshot_sources(
+        session: Session, variant_ids: list[int]
+    ) -> dict[int, SnapshotSource]:
+        """Read-only variant prices for previews; takes no row locks."""
+        return OrderRepository._snapshot_sources(session, variant_ids, lock=False)
+
+    @staticmethod
+    def _snapshot_sources(
+        session: Session, variant_ids: list[int], *, lock: bool
+    ) -> dict[int, SnapshotSource]:
         statement = (
             select(ProductVariant, Product.name)
             .join(Product, Product.id == ProductVariant.product_id)
@@ -189,8 +218,9 @@ class OrderRepository:
                 Product.is_active.is_(True),
             )
             .order_by(ProductVariant.id)
-            .with_for_update()
         )
+        if lock:
+            statement = statement.with_for_update()
         return {
             variant.id: SnapshotSource(variant=variant, product_name=product_name)
             for variant, product_name in session.execute(statement).all()

@@ -9,10 +9,10 @@ export const metadata: Metadata = {
     "Tìm xe đạp và phụ kiện theo tên, loại sản phẩm và khoảng giá.",
 };
 
-export default async function ProductsPage({ searchParams }: PageProps<"/products">) {
-  const query = await searchParams;
+export default function ProductsPage({ searchParams }: PageProps<"/products">) {
+  // No key here: changing a filter keeps the page and reloads only the results.
   return (
-    <Suspense key={JSON.stringify(query)} fallback={<CatalogSkeleton />}>
+    <Suspense fallback={<CatalogSkeleton />}>
       <CatalogSection searchParams={searchParams} />
     </Suspense>
   );

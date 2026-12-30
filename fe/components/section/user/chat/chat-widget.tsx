@@ -10,6 +10,7 @@ import { StoreButton, storeInputClasses } from "@/components/storefront"
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 import { askChatbot, type ChatAnswer, type ChatProduct } from "@/lib/api/rag"
 import { formatVnd } from "@/lib/format"
+import { formatVariantOptionsLabel } from "@/lib/variant-options"
 
 import { ProductThumbnail } from "../cart/product-thumbnail"
 
@@ -24,6 +25,7 @@ const suggestions = [
 export function ChatWidget() {
   const pathname = usePathname()
   const checkout = pathname === "/checkout" || pathname.startsWith("/checkout/")
+  const authForm = pathname === "/sign-in" || pathname === "/sign-up"
   const [open, setOpen] = React.useState(false)
   const [question, setQuestion] = React.useState("")
   const [turns, setTurns] = React.useState<Turn[]>([])
@@ -70,11 +72,15 @@ export function ChatWidget() {
         title="Tư vấn chọn xe"
         // Keep mobile checkout totals clear and leave room for the product page buy bar.
         className={cn(
-          "right-4 grid cursor-pointer place-items-center rounded-full bg-brand-600 text-white shadow-lg transition-colors hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 md:fixed md:right-6 md:bottom-6 md:z-30 md:size-12",
-          checkout ? "max-md:absolute max-md:top-2.5 max-md:z-10 max-md:size-11" : "max-md:fixed max-md:bottom-24 max-md:z-30 max-md:size-12",
+          "right-4 grid cursor-pointer place-items-center rounded-full bg-brand-600 text-white shadow-lg transition-colors hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600",
+          authForm
+            ? "max-lg:mx-auto max-lg:mt-2 max-lg:mb-4 max-lg:min-h-11 max-lg:w-fit max-lg:grid-flow-col max-lg:gap-2 max-lg:bg-navy-50 max-lg:px-4 max-lg:text-sm max-lg:font-semibold max-lg:text-navy-900 max-lg:shadow-none max-lg:hover:bg-navy-100 lg:fixed lg:right-6 lg:bottom-6 lg:z-30 lg:size-12"
+            : "md:fixed md:right-6 md:bottom-6 md:z-30 md:size-12",
+          !authForm && (checkout ? "max-md:absolute max-md:top-2.5 max-md:z-10 max-md:size-11" : "max-md:fixed max-md:bottom-24 max-md:z-30 max-md:size-12"),
         )}
       >
         {open ? <X className="size-5" aria-hidden="true" /> : <MessageCircle className="size-5" aria-hidden="true" />}
+        {authForm && <span className="lg:hidden">{open ? "Đóng trợ lý tư vấn" : "Mở trợ lý tư vấn CycleGo"}</span>}
       </PopoverTrigger>
       <PopoverContent
         side="top"
@@ -179,7 +185,7 @@ function ProductLink({ product, onNavigate }: { product: ChatProduct; onNavigate
       <span className="min-w-0 flex-1">
         <span className="block text-body-sm font-semibold wrap-anywhere text-navy-900">{product.name}</span>
         <span className="block text-caption text-fg-muted">
-          {[product.size && `Cỡ ${product.size}`, product.color, product.sku].filter(Boolean).join(" · ")}
+          {[formatVariantOptionsLabel(product, ""), product.sku].filter(Boolean).join(" · ")}
         </span>
         <span className="mt-1 flex items-center justify-between gap-2">
           <span className="text-body-sm font-semibold text-brand-700 tabular-nums">{formatVnd(product.unit_price_minor)}</span>

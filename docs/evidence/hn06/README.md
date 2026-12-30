@@ -1,5 +1,24 @@
 # HN06 · Kiểm thử nút thêm giỏ MC02
 
+**[Kiểm tra lại 30/12/2026 · c2c0e1d](../retest-2026-12-30.md)** · Đạt TC-KH-21 trên máy thử. HN-QA-05 còn chờ thống nhất cảnh báo sớm tại giỏ.
+
+## HN06 · Kiểm thử lại ngày 27/12/2026 trên main 5bc3b42
+
+Bản production [5bc3b42](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/tree/5bc3b429fd59a5ca87d0085d823e3768a306b4f3) chạy cùng FastAPI và PostgreSQL riêng trên máy. Edge 159.0.4402.78, cảm ứng giả lập 390 × 844 và desktop 1366 × 900. Kết quả dưới đây áp dụng cho cả hai lượt, chưa xác nhận trên môi trường nhóm.
+
+**HN-QA-05 vẫn cần Minh Chiến (MC02/MC03) xác nhận thời điểm cảnh báo.** Giỏ cho phép vượt tồn. Checkout chặn tạo đơn khi xác nhận.
+
+1. Với giỏ trống, trì hoãn yêu cầu 1,4 giây và bấm mua M đen ba lần liên tiếp. Chỉ có một POST cho variant_id 1, số lượng 1. Thêm Mũ Trail rồi tải lại trang. Giỏ và API cùng có hai SKU, mỗi SKU một đơn vị.
+2. Tăng Trail X1 từ 1 lên 2 trong khi tồn 1. API giỏ nhận 2 và giao diện vẫn hiển thị còn 1. Xem ảnh over.
+3. Bấm xác nhận tại Checkout. POST /api/v1/orders trả 409, hiển thị số lượng có thể mua. Bấm Giảm còn 1 rồi trở lại giỏ. API xác nhận 1 xe và 1 mũ. Xem ảnh block.
+
+[CartService](../../../be/app/services/cart_service.py) để Checkout kiểm tra tồn cuối cùng. Cần thống nhất có phải cảnh báo ngay khi tăng số lượng tại giỏ trước khi đóng mã này.
+
+[Thư mục đợt kiểm thử](https://drive.google.com/drive/folders/1pPaE0OoveIpN-qhk9M4RS5ec34GMq3if) · [Ảnh HN06 (ZIP)](https://drive.google.com/file/d/1U9K-0T5XACe2BTjOnNM3q4RuW17WSwH2/view) · [Video luồng mua mobile](https://drive.google.com/file/d/1UrVDOGtt3HGgfeE8zRQtbb0m9xve-32z/view) · [Video luồng mua desktop](https://drive.google.com/file/d/1q4uWOpNVNXl-vuwezKdeqZUSYWAwZ1mO/view)
+
+---
+
+
 ## Kiểm tra lại ngày 26/12/2026
 
 [Ảnh và video HN06 trên Drive](https://drive.google.com/drive/folders/1dYZwEM84gHrVIzAgV6RBPc0SUxLtN2RP) · Edge 159.0.4402.78 · Cảm ứng giả lập 390 × 844 và desktop 1366 × 900. Hậu tố tên tệp chỉ chiều rộng. Bản production từ `e2e0311`, kiểm tra lại với thay đổi HN08 ở `d7a3f17`. Dùng FastAPI và PostgreSQL riêng vì API nhóm trả 0 sản phẩm.

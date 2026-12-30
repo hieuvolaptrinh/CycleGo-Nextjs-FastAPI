@@ -36,9 +36,18 @@ class CheckoutQuoteItem(BaseModel):
     product_name: str
     size: str | None
     color: str | None
+    options: dict[str, str] = {}
+    color_hex: str | None = None
     quantity: int
     unit_price_minor: int
     line_subtotal_minor: int
+
+
+class NotAppliedPromotionInfo(BaseModel):
+    promotion_id: int
+    promotion_name: str
+    promotion_kind: Literal["sale", "combo", "vip"]
+    reason: Literal["vip_tier_not_reached", "combo_products_missing", "no_eligible_items", "lower_than_selected"]
 
 
 class CheckoutQuoteResponse(ShippingQuoteResponse):
@@ -47,6 +56,7 @@ class CheckoutQuoteResponse(ShippingQuoteResponse):
     discount_minor: int
     total_minor: int
     discounts: list[OrderDiscountInfo]
+    not_applied: list[NotAppliedPromotionInfo] = []
     items: list[CheckoutQuoteItem]
 
 
@@ -92,6 +102,8 @@ class OrderSnapshotItemResponse(BaseModel):
     product_name_at_purchase: str
     size_at_purchase: str | None
     color_at_purchase: str | None
+    options_at_purchase: dict[str, str] = {}
+    color_hex_at_purchase: str | None = None
     unit_price_minor: int
     quantity: int
     line_subtotal_minor: int

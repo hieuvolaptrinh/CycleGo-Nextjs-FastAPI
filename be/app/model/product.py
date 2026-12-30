@@ -17,3 +17,6 @@ class Product(ShopRecord, table=True):
     slug: str = Field(unique=True)
     product_type: str
     is_active: bool = Field(default=True, sa_column_kwargs={"server_default": text("true")})
+    description: str = Field(default="", sa_column_kwargs={"server_default": ""})
+    short_description: str = Field(default="", sa_column_kwargs={"server_default": ""})
+    version: int = Field(default=1, sa_column_kwargs={"server_default": "1"})

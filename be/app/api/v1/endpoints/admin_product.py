@@ -12,6 +12,9 @@ from app.schema.admin_product_schema import (
     AdminProductCreate,
     AdminProductDeleteResponse,
     AdminProductFilters,
+    ProductEditorCreate,
+    ProductEditorUpdate,
+    ProductEditorResponse,
     AdminProductPage,
     AdminProductResponse,
     AdminProductUpdate,
@@ -73,3 +76,21 @@ def delete_product(
     service: Service,
 ) -> AdminProductDeleteResponse:
     return service.delete(product_id, admin.id)
+
+
+@router.get("/products/{product_id}/editor", response_model=ProductEditorResponse)
+@inject
+def get_editor(product_id: ProductId, admin: Admin, service: Service):
+    return service.editor(product_id)
+
+
+@router.post("/products/with-variants", response_model=ProductEditorResponse, status_code=201)
+@inject
+def create_editor(payload: ProductEditorCreate, admin: Admin, service: Service):
+    return service.save_editor(None, payload, admin.id)
+
+
+@router.patch("/products/{product_id}/with-variants", response_model=ProductEditorResponse)
+@inject
+def update_editor(product_id: ProductId, payload: ProductEditorUpdate, admin: Admin, service: Service):
+    return service.save_editor(product_id, payload, admin.id)

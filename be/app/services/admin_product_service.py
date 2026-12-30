@@ -16,6 +16,11 @@ from app.schema.admin_product_schema import (
     AdminProductResponse,
     AdminProductUpdate,
 )
+from app.model.product import Product
+from app.model.product_variant import ProductVariant
+from app.model.inventory import Inventory
+from app.repository.admin_inventory_repository import AdminInventoryRepository
+from app.schema.admin_product_schema import ProductEditorCreate, ProductEditorUpdate
 from app.schema.brand_schema import BrandInfo
 from app.util.admin_audit import log_admin_change
 
@@ -134,7 +139,9 @@ class AdminProductService:
                             session.add(variant)
 
                 if "unit_price_minor" in fields and payload.unit_price_minor is not None:
-                    targets = [v for v in variants if v.is_active] or variants
+                    if len(variants) > 1:
+                        raise ConflictError("Hãy cập nhật giá riêng cho từng SKU")
+                    targets = variants
                     for variant in targets:
                         variant.unit_price_minor = payload.unit_price_minor
                         session.add(variant)
@@ -142,6 +149,7 @@ class AdminProductService:
                 if "image_urls" in fields and payload.image_urls is not None:
                     self.repository.replace_shared_images(session, product.id, payload.image_urls)
 
+                product.version += 1
                 session.add(product)
                 session.flush()
                 result = self.repository.get_product(session, product.id)
@@ -162,6 +170,7 @@ class AdminProductService:
             variant_ids = [variant.id for variant in variants if variant.id is not None]
 
             if self.repository.has_blocking_references(session, product.id, variant_ids):
+                product.version += 1
                 self.repository.soft_delete_product(session, product, variants)
                 result = AdminProductDeleteResponse(
                     id=product_id, deleted=False, soft_deleted=True, is_active=False
@@ -174,6 +183,99 @@ class AdminProductService:
 
         log_admin_change(admin_id, "delete", "product", product_id)
         return result
+
+    def editor(self, product_id: int):
+        with self.session_factory() as session, session.begin():
+            product = self.repository.get_for_update(session, product_id)
+            if product is None:
+                raise NotFoundError("Không tìm thấy sản phẩm")
+            variants = self.repository.lock_variants(session, product_id)
+            self.repository.lock_stock(session, [v.id for v in variants])
+            return self.repository.editor_response(session, product)
+
+    def save_editor(self, product_id: int | None, payload: ProductEditorCreate | ProductEditorUpdate, admin_id: int):
+        try:
+            with self.session_factory() as session, session.begin():
+                if product_id is None:
+                    product = Product(product_type=payload.product_type)
+                    session.add(product)
+                else:
+                    product = self.repository.get_for_update(session, product_id)
+                    if product is None:
+                        raise NotFoundError("Không tìm thấy sản phẩm")
+                    variants = self.repository.lock_variants(session, product_id)
+                    self.repository.lock_stock(session, [v.id for v in variants])
+                    if payload.version != self.repository.editor_version(session, product):
+                        raise ConflictError("Sản phẩm đã thay đổi, hãy tải lại")
+                    if "product_type" in payload.model_fields_set and payload.product_type != product.product_type:
+                        raise ValidationError("Không thể đổi loại sản phẩm")
+                    product.version += 1
+
+                fields = payload.model_fields_set
+                for key in ("name", "slug", "category_id", "brand_id", "is_active", "description", "short_description"):
+                    if key in fields:
+                        setattr(product, key, getattr(payload, key))
+                with session.no_autoflush:
+                    if not self.repository.category_exists(session, product.category_id):
+                        raise NotFoundError("Không tìm thấy danh mục")
+                    if product.brand_id is not None and not self.repository.brand_exists(session, product.brand_id):
+                        raise NotFoundError("Không tìm thấy thương hiệu")
+                session.flush()
+                if "bicycle_specs" in fields:
+                    if payload.bicycle_specs and product.product_type != "bicycle":
+                        raise ValidationError("Thông số xe chỉ dành cho xe đạp")
+                    self.repository.upsert_bicycle_specs(session, product.id, payload.bicycle_specs)
+                if "image_urls" in fields:
+                    self.repository.replace_shared_images(session, product.id, payload.image_urls)
+                self._save_variants(session, product, payload)
+                result = self.repository.editor_response(session, product)
+        except IntegrityError as error:
+            if getattr(error.orig, "pgcode", None) == "23505":
+                raise ConflictError("Trùng đường dẫn, SKU hoặc tổ hợp thuộc tính") from None
+            raise
+        log_admin_change(admin_id, "update" if product_id else "create", "product", result.id)
+        return result
+
+    def _save_variants(self, session, product, payload):
+        variants = {v.id: v for v in self.repository.lock_variants(session, product.id)}
+        stock = self.repository.lock_stock(session, list(variants))
+        ids = list(payload.deleted_variant_ids) + [v.id for v in payload.variants if v.id is not None]
+        if len(ids) != len(set(ids)) or set(ids) - variants.keys():
+            raise ValidationError("Mã biến thể trùng hoặc không thuộc sản phẩm")
+        inventory_repo = AdminInventoryRepository()
+        for variant_id in payload.deleted_variant_ids:
+            if inventory_repo.has_blocking_references(session, variant_id):
+                raise ConflictError("Biến thể đang được sử dụng, hãy tắt biến thể")
+            inventory_repo.hard_delete_variant(session, variants[variant_id])
+        if len(variants) - len(payload.deleted_variant_ids) + sum(v.id is None for v in payload.variants) == 0:
+            raise ValidationError("Sản phẩm cần ít nhất một biến thể")
+
+        # Release old unique values inside this transaction to allow SKU/option swaps.
+        from uuid import uuid4
+        for row in payload.variants:
+            if row.id is not None:
+                variant = variants[row.id]
+                variant.sku = f"tmp-{uuid4().hex}"
+                variant.options = {"__temporary__": uuid4().hex}
+        session.flush()
+        for row in payload.variants:
+            variant = variants[row.id] if row.id is not None else ProductVariant(product_id=product.id)
+            variant.sku = row.sku
+            variant.options = row.options
+            variant.size = row.options.get("Size")
+            variant.color = row.options.get("Màu sắc")
+            variant.color_hex = row.color_hex
+            variant.unit_price_minor = row.unit_price_minor
+            variant.is_active = row.is_active
+            session.add(variant)
+            session.flush()
+            inventory = stock.get(variant.id) or Inventory(variant_id=variant.id)
+            if inventory.reserved > row.on_hand:
+                raise ConflictError("Tồn kho thấp hơn số lượng đang giữ")
+            inventory.on_hand = row.on_hand
+            session.add(inventory)
+            self.repository.replace_shared_images(session, product.id, row.image_urls, variant.id)
+        session.flush()
 
     @staticmethod
     def _raise_conflict(error: IntegrityError) -> None:

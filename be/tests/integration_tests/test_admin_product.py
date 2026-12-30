@@ -384,3 +384,30 @@ def test_validation_conflicts_missing_refs_and_filters(client, users, catalog_re
     assert client.patch(f"{URL}/99999", headers=users["admin"]["headers"], json={"name": "X"}).status_code == 404
     assert client.delete(f"{URL}/99999", headers=users["admin"]["headers"]).status_code == 404
     assert bike["id"] != acc["id"]
+
+
+def test_dynamic_editor_atomicity_and_version(client, users, catalog_refs):
+    headers = users["admin"]["headers"]
+    row = {"sku": "L-1", "options": {"Size": "L", "Màu sắc": "Đỏ", "Phanh": "Đĩa"},
+           "unit_price_minor": 100, "color_hex": "#ff0000", "on_hand": 4,
+           "image_urls": ["/do.jpg"], "is_active": True}
+    other = dict(row, sku="L-2", options={**row["options"], "Phanh": "Cơ"}, unit_price_minor=200)
+    payload = dict(_bike_payload(catalog_refs), variants=[row, other], description="Mô tả")
+    response = client.post(URL + "/with-variants", json=payload, headers=headers)
+    assert response.status_code == 201, response.text
+    data = response.json()["data"]
+    path = f"{URL}/{data['id']}"
+    assert data == client.get(path + "/editor", headers=headers).json()["data"]
+    rows = data["variants"]
+    update = {"version": data["version"], "variants": [dict(rows[0], options=other["options"])]}
+    assert client.patch(path + "/with-variants", json=update, headers=headers).status_code == 409
+    assert data == client.get(path + "/editor", headers=headers).json()["data"]
+    update["variants"] = [dict(rows[0], sku=rows[1]["sku"]), dict(rows[1], sku=rows[0]["sku"])]
+    saved = client.patch(path + "/with-variants", json=update, headers=headers)
+    assert saved.status_code == 200, saved.text
+    assert [v["id"] for v in saved.json()["data"]["variants"]] == [v["id"] for v in rows]
+    assert client.patch(path + "/with-variants", json=update, headers=headers).status_code == 409
+    detail = client.get("/api/v1/products/" + payload["slug"]).json()["data"]
+    assert detail["description"] == "Mô tả"
+    assert {v["options"]["Phanh"] for v in detail["variants"]} == {"Đĩa", "Cơ"}
+    assert [v["unit_price_minor"] for v in detail["variants"]] == [100, 200]

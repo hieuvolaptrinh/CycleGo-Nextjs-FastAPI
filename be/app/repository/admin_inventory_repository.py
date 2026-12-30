@@ -192,6 +192,8 @@ class AdminInventoryRepository:
             sku=variant.sku,
             size=variant.size,
             color=variant.color,
+            options=variant.options,
+            color_hex=variant.color_hex,
             unit_price_minor=variant.unit_price_minor,
             is_active=variant.is_active,
             on_hand=on_hand,

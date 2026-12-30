@@ -77,6 +77,8 @@ class ComboOffer(BaseModel):
 
 
 class ProductDetail(ProductInfo):
+    description: str = ""
+    short_description: str = ""
     bicycle_specs: BicycleSpecsInfo | None
     image_urls: list[str]
     variants: list[VariantInfo]

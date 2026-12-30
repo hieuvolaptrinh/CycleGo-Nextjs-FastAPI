@@ -42,7 +42,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Switch } from "@/components/ui/switch";
 import { adminApi, ApiRequestError } from "@/lib/api";
 import { listAdminCategories } from "@/lib/api/admin-categories";
-import { slugifyCategoryName } from "@/lib/admin-category";
+import { slugifyCategoryName, type AdminCategory } from "@/lib/admin-category";
 import { MAX_PRODUCT_IMAGES, validateImageFile } from "@/lib/admin-product";
 import {
   AXIS_PRESETS,
@@ -58,6 +58,7 @@ import {
   getColorFromOptions,
   hydrateDraftFromEditorData,
   hydrateDraftFromLegacy,
+  mergeCategoryAttributesIntoDraft,
   validateAtomicProductDraft,
   type AtomicProductDraft,
   type EditorVariantRow,
@@ -86,13 +87,13 @@ type UploadedImageResponse = {
 const ROWS_PER_PAGE = 25;
 const countFormat = new Intl.NumberFormat("vi-VN");
 
-async function fetchAllCategories(): Promise<AdminOption[]> {
+async function fetchAllCategories(): Promise<AdminCategory[]> {
   const first = await listAdminCategories(1, 100);
-  const items: AdminOption[] = first.items.map(({ id, name, slug }) => ({ id, name, slug }));
+  const items: AdminCategory[] = [...first.items];
   const pages = Math.ceil(first.total / first.page_size);
   for (let page = 2; page <= pages; page++) {
     const next = await listAdminCategories(page, first.page_size);
-    items.push(...next.items.map(({ id, name, slug }) => ({ id, name, slug })));
+    items.push(...next.items);
   }
   return items;
 }
@@ -122,7 +123,7 @@ export function ProductEditor({
   const isEditing = product !== null;
   const [draft, setDraft] = useState<AtomicProductDraft>(() => createEmptyProductDraft());
   const [customSlug, setCustomSlug] = useState(isEditing);
-  const [options, setOptions] = useState<{ categories: AdminOption[]; brands: AdminOption[] } | null>(
+  const [options, setOptions] = useState<{ categories: AdminCategory[]; brands: AdminOption[] } | null>(
     null,
   );
   const [loadingEditor, setLoadingEditor] = useState(isEditing);
@@ -649,8 +650,12 @@ export function ProductEditor({
   const allVisibleSelected =
     pagedVariants.length > 0 && pagedVariants.every((row) => selectedVariantKeys.has(row.localKey));
 
+  const selectedCategory = options?.categories.find((c) => String(c.id) === draft.category_id);
+  const selectedCategoryAttributes = selectedCategory?.attributes;
+  const hasCategoryAttributes =
+    Boolean(selectedCategoryAttributes && Object.keys(selectedCategoryAttributes).length > 0);
   const categoryName =
-    options?.categories.find((c) => String(c.id) === draft.category_id)?.name ??
+    selectedCategory?.name ??
     product?.category.name ??
     "Chưa chọn danh mục";
   const brandName =
@@ -1105,16 +1110,37 @@ export function ProductEditor({
                         Thêm các trục bất kỳ (Màu sắc, Size, Pin, Phiên bản…). Khi tạo lại tổ hợp, các SKU trùng cấu hình cũ sẽ được giữ nguyên ID, giá và tồn kho.
                       </p>
                     </div>
-                    <StoreButton
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={saving || draft.axes.length >= MAX_AXES}
-                      onClick={() => addAxis("")}
-                    >
-                      <Plus aria-hidden className="size-3.5" />
-                      Thêm trục tùy chỉnh
-                    </StoreButton>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {hasCategoryAttributes ? (
+                        <StoreButton
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={saving}
+                          onClick={() => {
+                            setDraft((prev) =>
+                              mergeCategoryAttributesIntoDraft(prev, selectedCategoryAttributes),
+                            );
+                            toast.success(
+                              `Đã nạp thuộc tính mặc định từ danh mục “${categoryName}”.`,
+                            );
+                          }}
+                        >
+                          <Sparkles aria-hidden className="size-3.5 text-brand-600" />
+                          Nạp thuộc tính danh mục
+                        </StoreButton>
+                      ) : null}
+                      <StoreButton
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={saving || draft.axes.length >= MAX_AXES}
+                        onClick={() => addAxis("")}
+                      >
+                        <Plus aria-hidden className="size-3.5" />
+                        Thêm trục tùy chỉnh
+                      </StoreButton>
+                    </div>
                   </div>
 
                   {/* Quick Axis Presets */}

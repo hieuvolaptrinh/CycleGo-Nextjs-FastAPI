@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -148,33 +148,36 @@ export function AdminProducts() {
     }
   }
 
-  async function restoreProduct(product: AdminProduct) {
-    if (restoringId !== null) return;
-    setRestoringId(product.id);
-    setError("");
-    setNotice("");
-    try {
-      const updated = await adminApi.patch<AdminProduct>(`products/${product.id}`, {
-        is_active: true,
-      });
-      setData((previous) =>
-        !previous
-          ? previous
-          : {
-              ...previous,
-              items: previous.items.map((item) =>
-                item.id === product.id ? { ...item, ...updated, is_active: true } : item,
-              ),
-            },
-      );
-      setNotice(`Đã mở bán lại ${product.name}.`);
-      setRequest((previous) => ({ ...previous }));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Không thể mở bán lại sản phẩm.");
-    } finally {
-      setRestoringId(null);
-    }
-  }
+  const restoreProduct = useCallback(
+    async (product: AdminProduct) => {
+      if (restoringId !== null) return;
+      setRestoringId(product.id);
+      setError("");
+      setNotice("");
+      try {
+        const updated = await adminApi.patch<AdminProduct>(`products/${product.id}`, {
+          is_active: true,
+        });
+        setData((previous) =>
+          !previous
+            ? previous
+            : {
+                ...previous,
+                items: previous.items.map((item) =>
+                  item.id === product.id ? { ...item, ...updated, is_active: true } : item,
+                ),
+              },
+        );
+        setNotice(`Đã mở bán lại ${product.name}.`);
+        setRequest((previous) => ({ ...previous }));
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Không thể mở bán lại sản phẩm.");
+      } finally {
+        setRestoringId(null);
+      }
+    },
+    [restoringId],
+  );
 
   const columns = useMemo<ColumnDef<AdminProduct, unknown>[]>(
     () => [
@@ -349,7 +352,7 @@ export function AdminProducts() {
         },
       },
     ],
-    [restoringId],
+    [restoreProduct, restoringId],
   );
 
   return (

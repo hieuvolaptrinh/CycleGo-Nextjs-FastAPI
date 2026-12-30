@@ -94,6 +94,7 @@ export function AdminAiHub() {
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
   const threadRef = useRef<HTMLDivElement>(null);
+  const turnSeqRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -174,7 +175,7 @@ export function AdminAiHub() {
   async function handleAsk(text: string) {
     const trimmed = text.trim();
     if (!trimmed || asking) return;
-    const turnId = `turn-${Date.now()}`;
+    const turnId = `turn-${++turnSeqRef.current}`;
     const chosenModel = selectedModel || undefined;
     setQuestion("");
     setAsking(true);

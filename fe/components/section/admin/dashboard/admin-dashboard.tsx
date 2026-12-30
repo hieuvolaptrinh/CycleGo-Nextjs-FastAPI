@@ -189,9 +189,13 @@ function RevenueAreaChart() {
   const [brandId, setBrandId] = useState("");
   const [productId, setProductId] = useState("");
   const [period, setPeriod] = useState<RevenuePeriod>("day");
-  const [points, setPoints] = useState<AdminDashboardRevenuePoint[] | null>(null);
-  const [busy, setBusy] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [revenue, setRevenue] = useState<
+    | { key: string; status: "error" }
+    | { key: string; status: "ready"; points: AdminDashboardRevenuePoint[] }
+    | null
+  >(null);
+  const [lastPoints, setLastPoints] = useState<AdminDashboardRevenuePoint[] | null>(null);
+  const filterKey = `${brandId}|${productId}|${period}`;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -220,26 +224,29 @@ function RevenueAreaChart() {
     const params = new URLSearchParams({ period });
     if (brandId) params.set("brand_id", brandId);
     if (productId) params.set("product_id", productId);
-    setBusy(true);
-    setFailed(false);
+    const key = `${brandId}|${productId}|${period}`;
     adminApi
       .get<AdminDashboardRevenuePoint[]>(`dashboard/revenue?${params}`, {
         signal: controller.signal,
       })
       .then((next) => {
         if (!controller.signal.aborted) {
-          setPoints(next);
-          setBusy(false);
+          setRevenue({ key, status: "ready", points: next });
+          setLastPoints(next);
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setFailed(true);
-          setBusy(false);
+          setRevenue({ key, status: "error" });
         }
       });
     return () => controller.abort();
   }, [brandId, productId, period]);
+
+  const current = revenue && revenue.key === filterKey ? revenue : null;
+  const busy = current === null;
+  const failed = current?.status === "error";
+  const points = current?.status === "ready" ? current.points : lastPoints;
 
   const periodMeta =
     REVENUE_PERIODS.find((item) => item.value === period) ?? REVENUE_PERIODS[0];

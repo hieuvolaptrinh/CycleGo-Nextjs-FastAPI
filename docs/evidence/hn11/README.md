@@ -1,5 +1,11 @@
 # HN11 · Tình huống chọn xe
 
+**[Kết quả mới nhất ngày 30/12/2026](product-detail-retest.md)** · Đạt trên bản sửa local kết nối API nhóm ở 390 px và 1366 px. Đã kiểm tra thẻ thật, chọn cỡ M, thêm xe và mũ, tải lại giỏ và thử xe dự phòng. Cần triển khai bản sửa trước khi demo trên tên miền nhóm.
+
+[Ảnh và video trên Google Drive](https://drive.google.com/drive/folders/14klwGTWo-05UHY3KAAsJ7ZjFYE0K5tkb) · [Kịch bản và kết quả](product-detail-retest.md)
+
+## Lần kiểm tra trước khi đồng bộ danh mục
+
 **[Kiểm tra lại 30/12/2026 · c2c0e1d](../retest-2026-12-30.md)** · Cả hai yêu cầu tư vấn đều trả HTTP 500 trên API nhóm. Chưa xác minh được thẻ xe chính và dự phòng.
 
 ## Kiểm thử lại ngày 28/12/2026

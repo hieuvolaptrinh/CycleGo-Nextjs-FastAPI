@@ -26,6 +26,7 @@ class User(BaseModel, table=True):
         ),
     )
 
+    group_id: int | None = Field(default=None, foreign_key="customer_groups.id", ondelete="SET NULL")
     address: str | None = Field(default=None, nullable=True)
     secondary_address: str | None = Field(default=None, nullable=True)
     third_address: str | None = Field(default=None, nullable=True)

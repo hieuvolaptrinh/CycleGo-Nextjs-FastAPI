@@ -13,6 +13,8 @@ from app.schema.promotion_schema import (
     PromotionAdminPage,
     PromotionCreate,
     PromotionPatch,
+    PromotionPreview,
+    PromotionPreviewResponse,
     PublicPromotion,
 )
 from app.services.promotion_service import PromotionService
@@ -75,3 +77,23 @@ def delete_promotion(
     _: Annotated[User, Depends(get_admin_user)],
 ) -> None:
     service.delete(promotion_id)
+
+
+@router.post("/admin/promotions/preview", response_model=PromotionPreviewResponse)
+@inject
+def preview_promotion(
+    payload: PromotionPreview,
+    service: Annotated[PromotionService, Depends(Provide[Container.promotion_service])],
+    _: Annotated[User, Depends(get_admin_user)],
+):
+    return service.preview(payload)
+
+
+@router.get("/admin/promotions/{promotion_id}", response_model=PromotionAdminInfo)
+@inject
+def get_promotion_admin(
+    promotion_id: PromotionId,
+    service: Annotated[PromotionService, Depends(Provide[Container.promotion_service])],
+    _: Annotated[User, Depends(get_admin_user)],
+):
+    return service.get_admin(promotion_id, _now())

@@ -126,6 +126,11 @@ def test_dashboard_aggregates_paid_revenue_orders_and_low_stock(client, users):
     response = client.get(URL, headers=users["admin"]["headers"])
     assert response.status_code == 200
     data = response.json()["data"]
+    analytics = client.get(URL + "/analytics?days=30", headers=users["admin"]["headers"]).json()["data"]
+    assert analytics["status_counts"] == {"PAID": 1}
+    assert analytics["top_skus"] == [{"sku": "ROAD-M", "quantity": 1, "available_quantity": 1}]
+    assert analytics["top_products"][0]["name"] == "Tempo Road"
+    assert analytics["revenue_minor"] == 12000000
     assert data["active_products"] == 1
     assert data["total_orders"] == 2
     assert data["paid_orders"] == 1

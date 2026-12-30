@@ -1,5 +1,5 @@
 from sqlmodel import Field
-from sqlalchemy import Index, text
+from sqlalchemy import Index, JSON, text
 
 from app.model.shop_record import ShopRecord
 
@@ -10,3 +10,4 @@ class Category(ShopRecord, table=True):
 
     name: str
     slug: str = Field(unique=True)
+    attributes: dict[str, list[str]] = Field(default_factory=dict, sa_type=JSON)

@@ -3,7 +3,9 @@
 from datetime import datetime
 from typing import Literal, Self
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.schema.order_schema import OrderSnapshotItemCreate, OrderDiscountInfo, NotAppliedPromotionInfo
 
 PromotionStatus = Literal["inactive", "upcoming", "active", "expired"]
 MAX_BASIS_POINTS = 10_000
@@ -17,7 +19,7 @@ def window_error(starts_at: datetime, ends_at: datetime) -> str | None:
     return None
 
 
-PromotionKind = Literal["sale", "combo"]
+PromotionKind = Literal["sale", "combo", "vip"]
 DiscountType = Literal["percent", "fixed"]
 MIN_COMBO_PRODUCTS = 2
 MAX_MIN_QUANTITY = 100
@@ -41,11 +43,19 @@ class PromotionCreate(BaseModel):
     starts_at: datetime
     ends_at: datetime
     is_active: bool = True
-    product_ids: list[int] = Field(min_length=1)
+    product_ids: list[int] = Field(default_factory=list, max_length=500)
+    variant_ids: list[int] = Field(default_factory=list, max_length=500)
+    vip_tier_id: int | None = Field(default=None, gt=0)
     min_quantity: int = Field(default=1, ge=1, le=MAX_MIN_QUANTITY)
 
     @model_validator(mode="after")
     def validate_payload(self) -> Self:
+        if (self.kind == "vip") != (self.vip_tier_id is not None):
+            raise ValueError("Ưu đãi VIP cần hạng VIP và chỉ VIP được gán hạng")
+        if self.kind != "vip" and not self.product_ids:
+            raise ValueError("Cần chọn sản phẩm áp dụng")
+        if len(set(self.variant_ids)) != len(self.variant_ids) or any(v <= 0 for v in self.variant_ids):
+            raise ValueError("Mã biến thể phải dương và không trùng")
         self.discount_type = self.discount_type or ("fixed" if self.kind == "combo" else "percent")
         message = window_error(self.starts_at, self.ends_at)
         if message:
@@ -66,11 +76,15 @@ class PromotionPatch(BaseModel):
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     is_active: bool | None = None
-    product_ids: list[int] | None = Field(default=None, min_length=1)
+    product_ids: list[int] | None = Field(default=None, max_length=500)
+    variant_ids: list[int] | None = Field(default=None, max_length=500)
+    vip_tier_id: int | None = Field(default=None, gt=0)
     min_quantity: int | None = Field(default=None, ge=1, le=MAX_MIN_QUANTITY)
 
     @model_validator(mode="after")
     def validate_payload(self) -> Self:
+        if self.variant_ids is not None and (len(set(self.variant_ids)) != len(self.variant_ids) or any(v <= 0 for v in self.variant_ids)):
+            raise ValueError("Mã biến thể phải dương và không trùng")
         if self.product_ids is not None and len(set(self.product_ids)) != len(self.product_ids):
             raise ValueError("product_ids must be unique")
         return self
@@ -83,9 +97,11 @@ class PromotionAdminInfo(BaseModel):
     discount_type: DiscountType
     discount_value: int
     starts_at: datetime
-    ends_at: datetime
+    ends_at: datetime | None
     is_active: bool
     product_ids: list[int]
+    variant_ids: list[int] = []
+    vip_tier_id: int | None = None
     min_quantity: int
     status: PromotionStatus
 
@@ -117,3 +133,23 @@ class PublicPromotion(BaseModel):
     starts_at: datetime
     ends_at: datetime
     variants: list[VariantPrice]
+
+
+class PromotionPreview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    customer_id: int = Field(gt=0)
+    items: list[OrderSnapshotItemCreate] = Field(min_length=1, max_length=500)
+
+    @model_validator(mode="after")
+    def unique_variants(self):
+        if len({item.variant_id for item in self.items}) != len(self.items):
+            raise ValueError("Mã biến thể không được trùng")
+        return self
+
+
+class PromotionPreviewResponse(BaseModel):
+    subtotal_minor: int
+    discount_minor: int
+    total_minor: int
+    discounts: list[OrderDiscountInfo]
+    not_applied: list[NotAppliedPromotionInfo]

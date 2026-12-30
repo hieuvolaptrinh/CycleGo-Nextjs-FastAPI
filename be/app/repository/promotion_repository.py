@@ -14,6 +14,8 @@ from app.model.inventory import Inventory
 from app.model.product import Product
 from app.model.product_image import ProductImage
 from app.model.product_variant import ProductVariant
+from app.model.promotion_variant import PromotionVariant
+from app.model.user import User
 from app.model.promotion import Promotion
 from app.model.promotion_product import PromotionProduct
 
@@ -27,6 +29,41 @@ class SaleVariant(NamedTuple):
 
 
 class PromotionRepository:
+    @staticmethod
+    def preview_sources(session, variant_ids):
+        from app.repository.order_repository import SnapshotSource
+        rows = session.execute(select(ProductVariant, Product.name).join(Product, Product.id == ProductVariant.product_id)
+                               .where(ProductVariant.id.in_(variant_ids), ProductVariant.is_active.is_(True), Product.is_active.is_(True)))
+        return {v.id: SnapshotSource(v, name) for v, name in rows}
+
+    @staticmethod
+    def customer_exists(session, customer_id):
+        return session.scalar(select(User.id).where(User.id == customer_id, User.role == "customer")) is not None
+
+    @staticmethod
+    def variant_targets(session, promotion_ids):
+        grouped = defaultdict(set)
+        if promotion_ids:
+            for pid, vid in session.execute(select(PromotionVariant.promotion_id, PromotionVariant.variant_id)
+                                           .where(PromotionVariant.promotion_id.in_(promotion_ids))):
+                grouped[pid].add(vid)
+        return grouped
+
+    def targets(self, promotion_ids):
+        with self.session_factory() as session:
+            return self.variant_targets(session, promotion_ids)
+
+    def validate_targets(self, variant_ids, product_ids, tier_id):
+        with self.session_factory() as session:
+            variants = list(session.scalars(select(ProductVariant).where(ProductVariant.id.in_(variant_ids))))
+            valid = len(variants) == len(variant_ids) and all(v.product_id in product_ids for v in variants)
+            return valid and (tier_id is None or session.get(VipTier, tier_id) is not None)
+
+    @staticmethod
+    def replace_targets(session, promotion_id, variant_ids):
+        session.execute(delete(PromotionVariant).where(PromotionVariant.promotion_id == promotion_id))
+        session.add_all(PromotionVariant(promotion_id=promotion_id, variant_id=vid) for vid in variant_ids)
+
     def __init__(self, session_factory: Callable[[], AbstractContextManager[Session]]):
         self.session_factory = session_factory
 
@@ -36,7 +73,7 @@ class PromotionRepository:
     ) -> tuple[list[Promotion], dict[int, list[PromotionProduct]]]:
         promotions = list(session.scalars(
             select(Promotion).where(
-                Promotion.is_active.is_(True), Promotion.starts_at <= now, Promotion.ends_at >= now
+                Promotion.is_active.is_(True), Promotion.starts_at <= now, or_(Promotion.ends_at.is_(None), Promotion.ends_at >= now)
             ).order_by(Promotion.id)
         ))
         links: dict[int, list[PromotionProduct]] = defaultdict(list)
@@ -78,8 +115,8 @@ class PromotionRepository:
         with self.session_factory() as session:
             count = select(func.count()).select_from(Promotion)
             query = select(Promotion)
-            # VIP tiers are not admin-managed promotions; keep them out of the admin list.
-            managed = Promotion.kind.in_(["sale", "combo"])
+            # Tier definitions and the offers attached to them are managed separately.
+            managed = Promotion.kind.in_(["sale", "combo", "vip"])
             if kind is not None:
                 count = count.where(Promotion.kind == kind)
                 query = query.where(Promotion.kind == kind)
@@ -112,6 +149,8 @@ class PromotionRepository:
 
     def create(self, values: dict[str, Any], product_ids: list[int], min_quantity: int) -> int:
         with self.session_factory() as session:
+            values = dict(values)
+            variant_ids = values.pop("variant_ids", [])
             promotion = Promotion(**values)
             session.add(promotion)
             session.flush()
@@ -119,6 +158,7 @@ class PromotionRepository:
                 PromotionProduct(promotion_id=promotion.id, product_id=pid, min_quantity=min_quantity)
                 for pid in product_ids
             )
+            self.replace_targets(session, promotion.id, variant_ids)
             session.commit()
             return promotion.id
 
@@ -130,7 +170,11 @@ class PromotionRepository:
         min_quantity: int,
     ) -> None:
         with self.session_factory() as session:
-            promotion = session.get(Promotion, promotion_id)
+            promotion = session.get(Promotion, promotion_id, with_for_update=True)
+            values = dict(values)
+            variant_ids = values.pop("variant_ids", None)
+            if variant_ids is not None:
+                self.replace_targets(session, promotion_id, variant_ids)
             for key, value in values.items():
                 setattr(promotion, key, value)
             if product_ids is not None:
@@ -209,4 +253,9 @@ class PromotionRepository:
                 )
                 .order_by(Promotion.id, ProductVariant.id)
             ).all()
-            return [SaleVariant(*row) for row in rows]
+            variants = [SaleVariant(*row) for row in rows]
+            targets = self.variant_targets(session, {row.promotion.id for row in variants})
+            return [
+                row for row in variants
+                if not targets[row.promotion.id] or row.variant.id in targets[row.promotion.id]
+            ]

@@ -435,3 +435,34 @@ def test_dynamic_editor_atomicity_and_version(client, users, catalog_refs):
     assert detail["description"] == "Mô tả"
     assert {v["options"]["Phanh"] for v in detail["variants"]} == {"Đĩa", "Cơ"}
     assert [v["unit_price_minor"] for v in detail["variants"]] == [100, 200]
+
+
+def test_bulk_inventory_ledger_rollback(client, users, catalog_refs):
+    """Trigger PostgreSQL phải cùng commit/rollback với thay đổi tồn kho."""
+    from app.model.admin_commerce import InventoryMovement
+
+    headers = users["admin"]["headers"]
+    variant = dict(sku="LEDGER-1", options={}, color_hex=None, image_urls=[],
+                   unit_price_minor=100, on_hand=5, is_active=True)
+    response = client.post(URL + "/with-variants", headers=headers,
+                           json=dict(_bike_payload(catalog_refs), variants=[variant]))
+    assert response.status_code == 201, response.text
+    product = response.json()["data"]
+    vid = product["variants"][0]["id"]
+    with db.session() as session:
+        session.get(Inventory, vid).reserved = 3
+        session.commit()
+        before = session.scalar(select(func.count()).select_from(InventoryMovement))
+    failed = client.post("/api/v1/admin/inventory/bulk", headers=headers,
+                         json={"items": [{"sku": "LEDGER-1", "on_hand": 1}]})
+    assert failed.status_code == 409, failed.text
+    with db.session() as session:
+        assert session.scalar(select(func.count()).select_from(InventoryMovement)) == before
+        assert session.get(Inventory, vid).on_hand == 5
+    saved = client.post("/api/v1/admin/inventory/bulk", headers=headers,
+                        json={"items": [{"sku": "LEDGER-1", "on_hand": 8}]})
+    assert saved.status_code == 200, saved.text
+    movements = client.get("/api/v1/admin/inventory/movements?sku=LEDGER-1", headers=headers)
+    assert movements.status_code == 200, movements.text
+    latest = movements.json()["data"][0]
+    assert (latest["on_hand_before"], latest["on_hand_after"], latest["reserved_after"]) == (5, 8, 3)

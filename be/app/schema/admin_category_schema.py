@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 class AdminCategoryCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
+    attributes: dict[str, list[str]] = Field(default_factory=dict, max_length=64)
     name: str = Field(min_length=1, max_length=255)
     slug: str = Field(min_length=1, max_length=255, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
@@ -13,6 +14,7 @@ class AdminCategoryCreate(BaseModel):
 class AdminCategoryUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
+    attributes: dict[str, list[str]] = Field(default_factory=dict, max_length=64)
     name: str | None = Field(default=None, min_length=1, max_length=255)
     slug: str | None = Field(
         default=None, min_length=1, max_length=255,
@@ -37,6 +39,7 @@ class AdminCategoryResponse(BaseModel):
     id: int
     name: str
     slug: str
+    attributes: dict[str, list[str]] = {}
     product_count: int
 
 

@@ -1,5 +1,6 @@
 """Register all CycleGo shop tables with SQLModel metadata."""
 
+from app.model.admin_commerce import CustomerGroup, InternalNote, InventoryMovement
 from app.model.email_code import EmailCode
 from app.model.auth_session import AuthSession
 from app.model.oauth_ticket import OAuthTicket
@@ -20,6 +21,7 @@ from app.model.payment_event import PaymentEvent
 from app.model.product import Product
 from app.model.product_image import ProductImage
 from app.model.product_variant import ProductVariant
+from app.model.promotion_variant import PromotionVariant
 from app.model.promotion import Promotion
 from app.model.promotion_product import PromotionProduct
 from app.model.shop_record import ShopRecord
@@ -28,6 +30,7 @@ from app.model.user_address import UserAddress
 from app.model.vip_tier import VipTier
 
 __all__ = [
+    "CustomerGroup", "InternalNote", "InventoryMovement", "PromotionVariant",
     "EmailCode",
     "AuthSession",
     "OAuthTicket",

@@ -1,5 +1,7 @@
 # HN11 · Tình huống chọn xe
 
+**[Kiểm tra lại 30/12/2026 · c2c0e1d](../retest-2026-12-30.md)** · Cả hai yêu cầu tư vấn đều trả HTTP 500 trên API nhóm. Chưa xác minh được thẻ xe chính và dự phòng.
+
 ## Kiểm thử lại ngày 28/12/2026
 
 **Chưa nghiệm thu toàn luồng.** Trên [bản 5377163](https://github.com/hieuvolaptrinh/CycleGo-Nextjs-FastAPI/tree/5377163f7955864525b123a51671d21ff3bc242d), API nhóm đã có sản phẩm. Danh sách tài liệu chatbot trống. Bot chưa đưa ra thẻ để bắt đầu mua hàng. Đề nghị Đại Hiếu đối chiếu HI11 và kiểm tra dữ liệu HI12 trên đúng môi trường demo.

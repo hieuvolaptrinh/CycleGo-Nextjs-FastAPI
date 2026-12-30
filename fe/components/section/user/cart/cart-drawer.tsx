@@ -51,7 +51,6 @@ export function CartDrawer({ className }: CartDrawerProps = {}) {
         }
       >
         <ShoppingBag className="size-4" aria-hidden="true" />
-        <span className="hidden text-sm font-semibold sm:inline">Giỏ hàng</span>
         {count > 0 && <Badge className="h-5 min-w-5 rounded-full bg-brand-600 px-1 text-white">{count}</Badge>}
       </SheetTrigger>
       <SheetContent side="right" className="w-full max-w-md gap-0 border-navy-100 bg-white p-0 sm:max-w-md">

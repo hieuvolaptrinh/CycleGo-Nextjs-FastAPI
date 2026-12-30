@@ -16,9 +16,9 @@ from app.model.inventory import Inventory
 from app.model.product import Product
 from app.model.product_variant import ProductVariant
 from app.model.user import User
-from app.rag import service
-from app.rag.repository import RagRepository
-from app.rag.schemas import ChatProduct, IngestRequest
+from app.services import rag_service as service
+from app.repository.rag_repository import RagRepository
+from app.schema.rag_schema import ChatProduct, IngestRequest
 
 
 def test_split_text_and_json():

@@ -7,8 +7,8 @@ from app.core.container import Container
 from app.core.dependencies import get_admin_user
 from app.model.user import User
 
-from .schemas import ChatRequest, ChatResponse, ChunkInfo, DocumentInfo, IngestRequest, SyncResult
-from .service import RagService
+from app.schema.rag_schema import ChatRequest, ChatResponse, ChunkInfo, DocumentInfo, IngestRequest, SyncResult
+from app.services.rag_service import RagService
 
 router = APIRouter(tags=["rag"])
 ADMIN_URL = "/admin/rag/documents"

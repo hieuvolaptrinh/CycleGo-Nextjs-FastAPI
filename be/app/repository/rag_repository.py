@@ -12,8 +12,8 @@ from app.model.product import Product
 from app.model.product_image import ProductImage
 from app.model.product_variant import ProductVariant
 
-from .model import Chunk, Document
-from .schemas import CatalogDocument, ChatProduct, ChunkInfo, DocumentInfo, IngestRequest, Source
+from app.model.rag import Chunk, Document
+from app.schema.rag_schema import CatalogDocument, ChatProduct, ChunkInfo, DocumentInfo, IngestRequest, Source
 
 
 class RagRepository:

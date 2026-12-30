@@ -1,7 +1,7 @@
 import { CycleGoLogo } from "@/components/cyclego-logo";
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowUp, ArrowUpRight, LifeBuoy } from "lucide-react";
+import { ArrowUp, ArrowUpRight, LifeBuoy } from "lucide-react";
 
 import { AuthSuccessNotice } from "@/components/section/user/auth/use-auth-success";
 import { CartDrawer } from "@/components/section/user/cart/cart-drawer";
@@ -10,7 +10,6 @@ import { StorefrontAccountMenu } from "./storefront-account-menu";
 import { StorefrontSearch } from "./storefront-search";
 import { CopyrightYear } from "./copyright-year";
 import { ChatWidget } from "@/components/section/user/chat/chat-widget";
-import { StorefrontHeaderContent } from "./storefront-header-content";
 
 const shopLinks = [
   { label: "Xe đạp", href: "/products?type=bike" },
@@ -83,8 +82,6 @@ function BrandLink() {
 }
 
 function StorefrontHeader() {
-  const shop = <ShopHeaderContent />;
-
   return (
     <header lang="vi" className="storefront-header sticky top-0 z-30 border-b border-zinc-200 bg-white">
       <a
@@ -93,21 +90,10 @@ function StorefrontHeader() {
       >
         Đến nội dung chính
       </a>
-      <Suspense fallback={shop}>
-        <StorefrontHeaderContent shop={shop} auth={<AuthHeaderContent />} />
+      <Suspense fallback={<ShopHeaderContent />}>
+        <ShopHeaderContent />
       </Suspense>
     </header>
-  );
-}
-
-function AuthHeaderContent() {
-  return (
-      <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <BrandLink />
-        <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-semibold text-navy-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700">
-          <ArrowLeft aria-hidden="true" className="size-4" /> Về cửa hàng
-        </Link>
-      </div>
   );
 }
 

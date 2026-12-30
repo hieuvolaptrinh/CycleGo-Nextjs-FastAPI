@@ -44,6 +44,7 @@ class AdminInventoryService:
                 if product is None:
                     raise NotFoundError("product_not_found")
 
+                product.version += 1
                 sku = payload.sku or self.repository.generate_sku(
                     session, product, payload.size, payload.color
                 )
@@ -78,8 +79,10 @@ class AdminInventoryService:
         fields = payload.model_fields_set
         try:
             with self.session_factory() as session, session.begin():
-                if self.repository.get_product(session, product_id) is None:
+                product = self.repository.lock_product(session, product_id)
+                if product is None:
                     raise NotFoundError("product_not_found")
+                product.version += 1
 
                 variant = self.repository.lock_variant(session, product_id, variant_id)
                 if variant is None:
@@ -112,8 +115,10 @@ class AdminInventoryService:
         self, product_id: int, variant_id: int, admin_id: int
     ) -> AdminVariantDeleteResponse:
         with self.session_factory() as session, session.begin():
-            if self.repository.get_product(session, product_id) is None:
+            product = self.repository.lock_product(session, product_id)
+            if product is None:
                 raise NotFoundError("product_not_found")
+            product.version += 1
 
             variant = self.repository.lock_variant(session, product_id, variant_id)
             if variant is None:
@@ -149,6 +154,11 @@ class AdminInventoryService:
             if variant is None or variant.id is None:
                 raise NotFoundError("sku_not_found")
 
+            product = self.repository.lock_product(session, variant.product_id)
+            variant = self.repository.lock_variant(session, variant.product_id, variant.id)
+            if product is None or variant is None or variant.sku != sku:
+                raise ConflictError("SKU đã thay đổi, hãy tải lại")
+            product.version += 1
             inventory = self.repository.lock_inventory(session, variant.id)
             if inventory is None:
                 inventory = Inventory(

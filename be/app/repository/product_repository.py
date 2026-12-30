@@ -235,6 +235,8 @@ class ProductRepository:
 
             return ProductDetail(
                 **self._product_info(product, category, brand).model_dump(),
+                description=product.description,
+                short_description=product.short_description,
                 bicycle_specs=BicycleSpecsInfo.model_validate(specs) if specs else None,
                 image_urls=images[None],
                 variants=[
@@ -243,6 +245,8 @@ class ProductRepository:
                         sku=variant.sku,
                         size=variant.size,
                         color=variant.color,
+                        options=variant.options,
+                        color_hex=variant.color_hex,
                         unit_price_minor=variant.unit_price_minor,
                         final_price_minor=variant.unit_price_minor - quotes[variant.id][0],
                         discount_minor=quotes[variant.id][0],

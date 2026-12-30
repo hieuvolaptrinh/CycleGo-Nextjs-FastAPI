@@ -23,6 +23,9 @@ def confirmation_message(order: Order, items: list[OrderItem], recipient: str) -
     rows = []
     for item in items:
         variant = " · ".join(filter(None, [item.size_at_purchase, item.color_at_purchase]))
+        extras = [f"{key}: {value}" for key, value in item.options_at_purchase.items()
+                  if key not in {"Size", "Màu sắc"}]
+        variant = " · ".join(filter(None, [variant, *extras]))
         name = item.product_name_at_purchase + (f" ({variant})" if variant else "")
         rows.append((f"{name} × {item.quantity}", money(item.quantity * item.unit_price_minor)))
     rows.append(("Tạm tính", money(order.subtotal_minor)))

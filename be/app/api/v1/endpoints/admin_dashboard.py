@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query
 from app.core.container import Container
 from app.core.dependencies import get_admin_user
 from app.model.user import User
-from app.schema.admin_dashboard_schema import AdminDashboardResponse, AdminDashboardRevenuePoint
+from app.schema.admin_dashboard_schema import AdminDashboardResponse, AdminDashboardRevenuePoint, DashboardAnalytics
 from app.services.admin_dashboard_service import AdminDashboardService
 
 router = APIRouter(prefix="/admin/dashboard", tags=["admin dashboard"])
@@ -32,3 +32,9 @@ def get_revenue(
     period: Annotated[Literal["day", "month", "year"], Query()] = "day",
 ) -> list[AdminDashboardRevenuePoint]:
     return service.get_revenue_series(brand_id=brand_id, product_id=product_id, period=period)
+
+
+@router.get("/analytics", response_model=DashboardAnalytics)
+@inject
+def analytics(admin: Admin, service: Service, days: Annotated[int, Query(ge=1, le=366)] = 30):
+    return service.analytics(days)

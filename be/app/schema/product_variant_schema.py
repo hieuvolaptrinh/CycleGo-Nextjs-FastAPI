@@ -6,6 +6,8 @@ class VariantInfo(BaseModel):
     sku: str
     size: str | None
     color: str | None
+    options: dict[str, str] = {}
+    color_hex: str | None = None
     unit_price_minor: int
     final_price_minor: int
     discount_minor: int

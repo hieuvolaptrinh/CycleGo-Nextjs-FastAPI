@@ -55,3 +55,23 @@ class AdminDashboardResponse(BaseModel):
     inventory_summary: AdminDashboardInventorySummary
     low_stock_items: list[AdminDashboardLowStockItem]
     recent_orders: list[AdminDashboardRecentOrder]
+
+
+class TopProduct(BaseModel):
+    product_id: int
+    name: str
+    quantity: int
+
+
+class TopSku(BaseModel):
+    sku: str
+    quantity: int
+    available_quantity: int
+
+
+class DashboardAnalytics(BaseModel):
+    top_products: list[TopProduct]
+    top_skus: list[TopSku]
+    status_counts: dict[str, int]
+    revenue_minor: int
+    paid_orders: int

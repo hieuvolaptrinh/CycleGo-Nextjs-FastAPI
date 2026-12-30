@@ -7,7 +7,7 @@ from sqlmodel import SQLModel
 
 from app.core.config import configs
 from app.model import shop  # noqa: F401 -- register the CycleGo tables in SQLModel.metadata
-from app.rag import model as rag_model  # noqa: F401
+from app.model import rag as rag_model  # noqa: F401
 
 cmd_kwargs = context.get_x_argument(as_dictionary=True)
 if "ENV" in cmd_kwargs:

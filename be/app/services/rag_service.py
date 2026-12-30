@@ -12,9 +12,9 @@ from app.core.config import ENV_FILE, configs
 from app.core.exceptions_handler import AppError, NotFoundError, ValidationError
 from app.util.admin_audit import log_admin_change
 
-from .model import DIMENSIONS
-from .repository import RagRepository
-from .schemas import (
+from app.model.rag import DIMENSIONS
+from app.repository.rag_repository import RagRepository
+from app.schema.rag_schema import (
     CatalogDocument, ChatProduct, ChatResponse, ChunkInfo, DocumentInfo, IngestRequest, SyncResult,
 )
 

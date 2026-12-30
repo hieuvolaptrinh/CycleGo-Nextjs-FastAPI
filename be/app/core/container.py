@@ -2,8 +2,8 @@ from dependency_injector import containers, providers
 
 from app.core.config import configs
 from app.core.database import Database
-from app.rag.repository import RagRepository
-from app.rag.service import RagService
+from app.repository.rag_repository import RagRepository
+from app.services.rag_service import RagService
 from app.repository.category_repository import CategoryRepository
 from app.repository.admin_brand_repository import AdminBrandRepository
 from app.repository.admin_category_repository import AdminCategoryRepository
@@ -54,7 +54,7 @@ from app.services.user_service import UserService
 class Container(containers.DeclarativeContainer):
     wiring_config = containers.WiringConfiguration(
         modules=[
-            "app.rag.router",
+            "app.api.v1.endpoints.rag",
             "app.api.v1.endpoints.auth",
             "app.api.v1.endpoints.email_auth",
             "app.api.v1.endpoints.oauth",

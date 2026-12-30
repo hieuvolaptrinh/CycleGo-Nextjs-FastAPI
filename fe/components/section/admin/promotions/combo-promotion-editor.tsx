@@ -17,14 +17,17 @@ import {
   comboCreatePayload,
   comboDraft,
   comboFieldErrors,
+  comboProductIds,
   comboUpdatePayload,
   parseFixedDiscountMinor,
+  pruneVariantIdsForProducts,
   validateComboDraft,
   type ComboDraft,
   type ComboErrors,
 } from "@/lib/admin-promotion";
 import { formatVnd } from "@/lib/format";
-import type { AdminProduct, AdminPromotion } from "@/lib/types";
+import type { AdminProduct, AdminPromotion, AdminVariant } from "@/lib/types";
+import { PromotionSkuSelector } from "./promotion-sku-selector";
 
 type ComboPromotionEditorProps = {
   promotion: AdminPromotion | null;
@@ -46,11 +49,28 @@ export function ComboPromotionEditor({
   const [draft, setDraft] = useState<ComboDraft>(() => comboDraft(promotion, productById));
   const [bikeQuery, setBikeQuery] = useState("");
   const [accessoryQuery, setAccessoryQuery] = useState("");
+  const [variantsByProduct, setVariantsByProduct] = useState<Record<number, AdminVariant[]>>({});
   const [errors, setErrors] = useState<ComboErrors>({});
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
 
   const isEditing = promotion !== null;
+
+  const variantProductById = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const [productIdStr, variants] of Object.entries(variantsByProduct)) {
+      const pid = Number(productIdStr);
+      for (const variant of variants) {
+        map.set(variant.id, pid);
+      }
+    }
+    return map;
+  }, [variantsByProduct]);
+
+  const selectedComboProductIds = useMemo(
+    () => comboProductIds(draft),
+    [draft],
+  );
 
   const bicycles = useMemo(
     () => products.filter((product) => product.product_type === "bicycle"),
@@ -108,12 +128,24 @@ export function ComboPromotionEditor({
   function toggleAccessory(productId: number) {
     setDraft((previous) => {
       const exists = previous.accessory_ids.includes(productId);
-      const nextIds = exists
+      const nextAccessories = exists
         ? previous.accessory_ids.filter((id) => id !== productId)
         : [...previous.accessory_ids, productId];
-      return { ...previous, accessory_ids: nextIds };
+      const nextProducts = comboProductIds({
+        bicycle_id: previous.bicycle_id,
+        accessory_ids: nextAccessories,
+      });
+      return {
+        ...previous,
+        accessory_ids: nextAccessories,
+        variant_ids: pruneVariantIdsForProducts(
+          previous.variant_ids,
+          nextProducts,
+          variantProductById,
+        ),
+      };
     });
-    setErrors((previous) => ({ ...previous, accessory_ids: undefined }));
+    setErrors((previous) => ({ ...previous, accessory_ids: undefined, variant_ids: undefined }));
     setMessage("");
   }
 
@@ -359,16 +391,29 @@ export function ComboPromotionEditor({
                                   name="bicycle_id"
                                   checked={selected}
                                   onChange={() => {
-                                    setDraft((previous) => ({
-                                      ...previous,
-                                      bicycle_id: bike.id,
-                                      accessory_ids: previous.accessory_ids.filter(
+                                    setDraft((previous) => {
+                                      const nextAccessories = previous.accessory_ids.filter(
                                         (id) => id !== bike.id,
-                                      ),
-                                    }));
+                                      );
+                                      const nextProducts = comboProductIds({
+                                        bicycle_id: bike.id,
+                                        accessory_ids: nextAccessories,
+                                      });
+                                      return {
+                                        ...previous,
+                                        bicycle_id: bike.id,
+                                        accessory_ids: nextAccessories,
+                                        variant_ids: pruneVariantIdsForProducts(
+                                          previous.variant_ids,
+                                          nextProducts,
+                                          variantProductById,
+                                        ),
+                                      };
+                                    });
                                     setErrors((previous) => ({
                                       ...previous,
                                       bicycle_id: undefined,
+                                      variant_ids: undefined,
                                     }));
                                     setMessage("");
                                   }}
@@ -478,6 +523,19 @@ export function ComboPromotionEditor({
                   )}
                 </div>
               </div>
+
+              <PromotionSkuSelector
+                selectedProductIds={selectedComboProductIds}
+                products={products}
+                selectedVariantIds={draft.variant_ids}
+                onChange={(nextVariantIds) => {
+                  setDraft((previous) => ({ ...previous, variant_ids: nextVariantIds }));
+                  setErrors((previous) => ({ ...previous, variant_ids: undefined }));
+                }}
+                onVariantsChange={setVariantsByProduct}
+                disabled={saving}
+                error={errors.variant_ids}
+              />
 
               <div className="rounded-md border border-border bg-bg-subtle p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,5 +1,10 @@
 import { adminApi } from "../api";
-import type { AdminInventoryUpdateResponse } from "../types";
+import type {
+  AdminInventoryUpdateResponse,
+  AdminPromotionPreviewRequest,
+  AdminPromotionPreviewResponse,
+  AdminVariant,
+} from "../types";
 
 export type AdminNoteInfo = {
   id: number;
@@ -103,3 +108,11 @@ export const listInventoryMovements = (
 
 export const bulkUpdateInventory = (items: BulkStockItemInput[]) =>
   adminApi.post<AdminInventoryUpdateResponse[]>("inventory/bulk", { items });
+
+// Product variants for SKU targeting & promotion preview
+export const listProductVariants = (productId: number, signal?: AbortSignal) =>
+  adminApi.get<AdminVariant[]>(`products/${productId}/variants`, { signal });
+
+// Promotion checkout preview simulator
+export const previewAdminPromotions = (payload: AdminPromotionPreviewRequest) =>
+  adminApi.post<AdminPromotionPreviewResponse>("promotions/preview", payload);

@@ -232,7 +232,7 @@ export type AdminOrderStatusUpdateResponse = {
 };
 
 export type AdminPromotionStatus = "inactive" | "upcoming" | "active" | "expired";
-export type AdminPromotionKind = "sale" | "combo";
+export type AdminPromotionKind = "sale" | "combo" | "vip";
 export type AdminPromotionDiscountType = "percent" | "fixed";
 
 export type AdminPromotion = {
@@ -242,9 +242,11 @@ export type AdminPromotion = {
   discount_type: AdminPromotionDiscountType;
   discount_value: number;
   starts_at: string;
-  ends_at: string;
+  ends_at: string | null;
   is_active: boolean;
   product_ids: number[];
+  variant_ids?: number[];
+  vip_tier_id?: number | null;
   min_quantity?: number;
   status: AdminPromotionStatus;
 };
@@ -254,4 +256,42 @@ export type AdminPromotionsPage = {
   page: number;
   page_size: number;
   total: number;
+};
+
+export type AdminPromotionPreviewItem = {
+  variant_id: number;
+  quantity: number;
+};
+
+export type AdminPromotionPreviewRequest = {
+  customer_id: number;
+  items: AdminPromotionPreviewItem[];
+};
+
+export type AdminPromotionDiscountInfo = {
+  promotion_id: number;
+  promotion_name: string;
+  promotion_kind: AdminPromotionKind;
+  amount_minor: number;
+};
+
+export type AdminNotAppliedReason =
+  | "vip_tier_not_reached"
+  | "combo_products_missing"
+  | "no_eligible_items"
+  | "lower_than_selected";
+
+export type AdminNotAppliedPromotionInfo = {
+  promotion_id: number;
+  promotion_name: string;
+  promotion_kind: AdminPromotionKind;
+  reason: AdminNotAppliedReason;
+};
+
+export type AdminPromotionPreviewResponse = {
+  subtotal_minor: number;
+  discount_minor: number;
+  total_minor: number;
+  discounts: AdminPromotionDiscountInfo[];
+  not_applied: AdminNotAppliedPromotionInfo[];
 };

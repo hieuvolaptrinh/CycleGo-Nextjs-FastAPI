@@ -11,11 +11,10 @@ python-multipart
 python-dotenv
 
 
-# HTTP / Gemini
+# HTTP
 
 httpx==0.28.1
 stripe==14.4.1
-google-genai
 
 
 # RAG

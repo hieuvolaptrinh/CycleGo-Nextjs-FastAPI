@@ -2,18 +2,28 @@ from collections import defaultdict
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from datetime import datetime
-from typing import Any
+from typing import Any, NamedTuple
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.model.order_discount import OrderDiscount
 from app.model.order import Order
 from app.model.vip_tier import VipTier
+from app.model.inventory import Inventory
 from app.model.product import Product
+from app.model.product_image import ProductImage
 from app.model.product_variant import ProductVariant
 from app.model.promotion import Promotion
 from app.model.promotion_product import PromotionProduct
+
+
+class SaleVariant(NamedTuple):
+    promotion: Promotion
+    variant: ProductVariant
+    product: Product
+    image_url: str | None
+    in_stock: bool
 
 
 class PromotionRepository:
@@ -168,13 +178,27 @@ class PromotionRepository:
                 ).all()
             )
 
-    def active_sale_variants(self, now: datetime) -> list[tuple[Promotion, ProductVariant]]:
+    def active_sale_variants(self, now: datetime) -> list[SaleVariant]:
+        # Match the catalog thumbnail, preferring a variant photo over a shared one.
+        image = (
+            select(ProductImage.url)
+            .where(
+                ProductImage.product_id == Product.id,
+                or_(ProductImage.variant_id == ProductVariant.id, ProductImage.variant_id.is_(None)),
+            )
+            .order_by(ProductImage.variant_id.is_not(None).desc(), ProductImage.sort_order, ProductImage.id)
+            .limit(1)
+            .scalar_subquery()
+        )
+        in_stock = func.coalesce(Inventory.on_hand > Inventory.reserved, False)
         with self.session_factory() as session:
             rows = session.execute(
-                select(Promotion, ProductVariant)
+                select(Promotion, ProductVariant, Product, image, in_stock)
+                .select_from(Promotion)
                 .join(PromotionProduct, PromotionProduct.promotion_id == Promotion.id)
                 .join(Product, Product.id == PromotionProduct.product_id)
                 .join(ProductVariant, ProductVariant.product_id == Product.id)
+                .outerjoin(Inventory, Inventory.variant_id == ProductVariant.id)
                 .where(
                     Promotion.kind == "sale",
                     Promotion.is_active.is_(True),
@@ -185,4 +209,4 @@ class PromotionRepository:
                 )
                 .order_by(Promotion.id, ProductVariant.id)
             ).all()
-            return [(promotion, variant) for promotion, variant in rows]
+            return [SaleVariant(*row) for row in rows]

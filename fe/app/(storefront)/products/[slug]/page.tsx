@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { apiRequest, ApiRequestError } from "@/lib/api/client";
 import { Price, formatVnd } from "@/components/storefront/price";
+import { productOffers } from "@/lib/product-offers";
 import { EmptyState } from "@/components/storefront/empty-state";
 import { storeButtonVariants } from "@/components/storefront/button";
 import Link from "next/link";
@@ -50,14 +51,14 @@ type CatalogDetail = {
   category: { name: string };
   image_urls: string[];
   selected_variant_id: number;
-  combo_offers: {
+  combo_offers?: {
     promotion_id: number; name: string; discount_minor: number;
     products: { product_id: number; slug: string; name: string; min_price_minor: number | null }[];
-  }[];
+  }[] | null;
   variants: {
     id: number; sku: string; color: string | null; size: string | null;
-    unit_price_minor: number; final_price_minor: number; discount_minor: number;
-    promotion_name: string | null; available_quantity: number; image_urls: string[];
+    unit_price_minor: number; final_price_minor?: number | null; discount_minor?: number | null;
+    promotion_name?: string | null; available_quantity: number; image_urls: string[];
   }[];
 };
 
@@ -85,6 +86,7 @@ async function ProductDetailLoader({ params, searchParams }: ProductPageProps) {
   }
   const variant = product.variants.find((item) => item.id === product.selected_variant_id);
   if (!variant) notFound();
+  const { amount, promotion, combos } = productOffers(variant, product.combo_offers);
   const image = variant.image_urls[0] ?? product.image_urls[0];
   const available = product.variants.find((item) => item.available_quantity > 0);
 
@@ -99,17 +101,17 @@ async function ProductDetailLoader({ params, searchParams }: ProductPageProps) {
         <img src={image} alt={product.name} className="max-h-96 rounded-lg object-contain" />
       )}
       <Price
-        amount={variant.final_price_minor}
+        amount={amount}
         originalAmount={variant.unit_price_minor}
       />
-      {variant.discount_minor > 0 && variant.promotion_name ? (
-        <p className="text-body-sm text-brand-700">Đang áp dụng: {variant.promotion_name}</p>
+      {promotion ? (
+        <p className="text-body-sm text-brand-700">Đang áp dụng: {promotion}</p>
       ) : null}
-      {product.combo_offers.length > 0 ? (
+      {combos.length > 0 ? (
         <section aria-labelledby="combo-offers-title" className="rounded-lg border border-border p-4">
           <h2 id="combo-offers-title" className="text-h3">Mua kèm tiết kiệm</h2>
           <ul className="mt-2 space-y-3">
-            {product.combo_offers.map((offer) => (
+            {combos.map((offer) => (
               <li key={offer.promotion_id} className="text-body-sm">
                 <p className="font-medium">{offer.name} · giảm {formatVnd(offer.discount_minor)} khi có đủ sản phẩm</p>
                 <ul className="mt-1 flex flex-wrap gap-2">

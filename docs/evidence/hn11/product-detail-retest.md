@@ -1,5 +1,7 @@
 # HN11 · Kiểm thử lại từ chatbot đến trang sản phẩm
 
+**Đạt trên frontend local kết nối API nhóm ở cả hai kích thước.** Cửa hàng nhóm vẫn cần triển khai bản sửa và kiểm tra lại trước khi demo.
+
 Ngày 30/12/2026 · Cao Thị Hân · [Minh chứng trên Drive](https://drive.google.com/drive/folders/14klwGTWo-05UHY3KAAsJ7ZjFYE0K5tkb)
 
 ## Phạm vi
@@ -52,3 +54,30 @@ Khi chạy local, đặt `AUTH_APP_ORIGIN` trùng chính xác địa chỉ mở 
 Trợ lý có lúc chờ hơn một phút mới trả lời.
 
 [18 ảnh và 4 phản hồi rút gọn](https://drive.google.com/file/d/1M5D51Tpza2vWH8pyH3-ZA6DRmsKc5B_1/view?usp=drivesdk) · [Video 390 px](https://drive.google.com/file/d/1YQ9jwMqhDDiwMqXaP-h4FOtgkmFksSsy/view?usp=drivesdk) · [Video 1366 px](https://drive.google.com/file/d/1AFl6jRG-AipNtmVoS61loW05tMdCmUAU/view?usp=drivesdk)
+
+## Giỏ hàng đã đăng nhập
+
+Hân tự đăng nhập tài khoản admin. API quản trị trả 20 tài liệu danh mục.
+Giỏ đã có 1 dòng, khác cả ba SKU. Mỗi lượt bắt đầu từ trang chủ, gửi lại hai câu hỏi,
+bấm thẻ sản phẩm thật, chọn M và thêm từng món. Không đặt đơn hoặc thanh toán.
+
+| Bước trong lượt hoàn chỉnh | 390 × 844 | 1366 × 900 |
+|---|---|---|
+| Bot gợi ý xe và mũ, sau đó gợi ý xe dự phòng | 2 × 200, mỗi câu 5 nguồn | 2 × 200, mỗi câu 5 nguồn |
+| Thêm Velnori và Airflow | 2 × 201 | 2 × 201 |
+| Tải lại và đối chiếu GET /cart | Đúng 2 SKU mới, mỗi loại 1 | Đúng 2 SKU mới, mỗi loại 1 |
+| Gỡ xe và mũ, thêm Nimora rồi kiểm tra giỏ | 201, đúng 1 xe M | 201, đúng 1 xe M |
+| Tổng số dòng thử đã gỡ trên mỗi màn hình | 3 × 204 | 3 × 204 |
+
+Sau mỗi lượt, đối chiếu ID dòng, biến thể và số lượng với ban đầu. Món cũ giữ nguyên.
+Hai món mới cộng lại 14.880.000 ₫. Tạm tính 15.570.000 ₫ trên ảnh desktop gồm cả món cũ.
+Giỏ hiển thị “Chưa tính được ưu đãi”. Cần kiểm tra riêng phần tính ưu đãi trước checkout.
+
+Ở lần chạy mobile đầu, một yêu cầu chatbot quá thời gian chờ 155 giây.
+Sau khi thử lại, bộ kiểm thử dừng do tìm thấy hai thông báo thêm thành công.
+Đã dọn hai dòng thử, giới hạn kiểm tra vào thông báo trong biểu mẫu đang hiển thị và chạy lại từ đầu.
+Bảng trên ghi hai lượt hoàn chỉnh sau đó. Chưa kiểm tra với tài khoản có vai trò khách đã đăng nhập.
+
+[28 ảnh và kết quả giỏ](https://drive.google.com/file/d/1uzRghIfzPPy0y0oZWGjYREDi1IHDoKYh/view?usp=drivesdk) · [Video 390 px](https://drive.google.com/file/d/13w9R3S44u0EGGZpE8Oo3ANJ-SCTtRceQ/view?usp=drivesdk) · [Video 1366 px](https://drive.google.com/file/d/1j8mH0ObHu4YQIp8bDjDK9GDzkJ4XiA7v/view?usp=drivesdk)
+
+Video giỏ đã rút ngắn thời gian chờ và che đầu trang. Không ghi hình đăng nhập.

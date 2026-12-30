@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Mountain } from "lucide-react";
+import { CycleGoLogo } from "@/components/cyclego-logo";
 import styles from "./journey.module.css";
 
 const trail = "M24 98 C53 98 52 73 83 81 S135 99 148 83 S115 58 149 52 S206 83 230 65 S219 28 252 34 S288 75 322 59 S354 28 396 28";
@@ -17,19 +17,17 @@ function Contours() {
   );
 }
 
-export function HighlandJourney() {
+export function AuthBanner() {
   return (
     <aside className="relative isolate flex min-h-22 flex-col justify-between gap-2 overflow-hidden bg-navy-900 px-4 py-3 text-white sm:min-h-28 sm:p-6 lg:p-8">
       <Image src="/images/cyclego/da-lat.webp" alt="" fill preload sizes="(min-width: 1200px) 600px, (min-width: 1024px) 52vw, (min-width: 512px) 512px, 100vw"
         className={`-z-30 object-cover object-[center_36%] lg:object-center ${styles.photo}`} />
       <div className={`absolute inset-0 -z-20 ${styles.shade}`} />
-      <div className="absolute inset-x-0 bottom-0 -z-10 h-full lg:h-[43%]"><Contours /></div>
-      <p className="flex items-center gap-2 text-xs font-bold tracking-[.16em] uppercase">
-        <Mountain aria-hidden="true" className="size-5 text-amber-300" /> Đà Lạt · Việt Nam
-      </p>
+      <div className="absolute inset-x-0 bottom-0 -z-10 h-full lg:h-[43%]" style={{ maskImage: "linear-gradient(to top, black 30%, transparent 100%)", WebkitMaskImage: "linear-gradient(to top, black 30%, transparent 100%)" }}><Contours /></div>
+      <CycleGoLogo className="h-auto w-36" />
       <div>
         <h2 className="hidden text-4xl leading-tight font-bold tracking-tight lg:block">
-          Lên đường cùng CycleGo
+          Mỗi vòng đạp, một cung đường mới.
         </h2>
         <svg aria-hidden="true" viewBox="0 0 420 136" className="hidden w-full max-w-[28rem] text-amber-300 lg:mt-2 lg:block">
           <path d={trail} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" pathLength="1" className={styles.route} />
@@ -40,11 +38,11 @@ export function HighlandJourney() {
             </g>
           ))}
           <g fill="white" fontSize="13" fontWeight="600">
-            <text x="15" y="126">Hồ Xuân Hương</text>
-            <text x="378" y="21" textAnchor="end">Đồi chè Cầu Đất</text>
+            <text x="15" y="126">Xuất phát</text>
+            <text x="378" y="21" textAnchor="end">Về đích</text>
           </g>
         </svg>
-        <p className="text-sm font-semibold lg:sr-only">Hồ Xuân Hương <span className="text-amber-300">⟶</span> Đồi chè Cầu Đất</p>
+        <p className="text-sm font-semibold lg:sr-only">Xuất phát <span className="text-amber-300">⟶</span> Về đích</p>
       </div>
     </aside>
   );

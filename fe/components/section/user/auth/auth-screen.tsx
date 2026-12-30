@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { getCurrentUser, oauthLoginUrl, requestEmailCode, signInWithApi, signUpWithApi, type OAuthProvider } from "@/lib/api/auth";
 import { ApiRequestError } from "@/lib/api/client";
 import { postSignInPath } from "@/lib/admin-guard";
@@ -14,7 +14,7 @@ import { safeReturnPath, oauthAttemptKey } from "./return-path";
 import { EmailCodeForm } from "./email-code-form";
 import { authErrorMessage } from "./auth-errors";
 import { useAuthSuccess } from "./use-auth-success";
-import { HighlandJourney } from "./highland-journey";
+import { AuthBanner } from "./auth-banner";
 import styles from "./journey.module.css";
 
 const authLink = "cursor-pointer inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-semibold text-navy-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700";
@@ -28,11 +28,14 @@ export function AuthScreen({ mode }: { mode: "sign-in" | "sign-up" | "verify-ema
   const description = { "sign-in": "Đăng nhập để tiếp tục hành trình của bạn.", "sign-up": "Đăng ký và xác thực email để bắt đầu.", "verify-email": "Dùng mã 6 số để xác thực địa chỉ email của bạn.", "forgot-password": "Nhận mã qua email để đặt lại mật khẩu." }[mode];
 
   return (
-    <main lang="vi" className={`flex-1 bg-bg-subtle px-4 py-3 text-navy-900 sm:px-6 lg:py-6 ${usesEmailCode ? "min-h-[calc(100svh-3.5rem)]" : "lg:min-h-[calc(100svh-3.5rem)]"}`}>
-      <div className="mx-auto max-w-lg lg:max-w-6xl">
-        <div className={`grid overflow-hidden rounded-lg border border-neutral-200 bg-neutral-0 lg:grid-cols-[minmax(0,52fr)_minmax(0,48fr)] ${usesEmailCode ? "lg:min-h-[28rem]" : ""}`}>
-          <HighlandJourney />
+    <main lang="vi" className="flex min-h-svh flex-1 flex-col bg-neutral-0 text-navy-900">
+      <div className="flex flex-1 flex-col">
+        <div className="grid flex-1 lg:grid-cols-[minmax(0,52fr)_minmax(0,48fr)]">
+          <AuthBanner />
           <section key={mode} aria-labelledby="auth-title" className={`mx-auto w-full min-w-0 max-w-[30rem] self-center px-4 py-4 sm:px-7 sm:py-6 lg:py-8 ${styles.form}`}>
+            <Link href="/" className={`${authLink} mb-4 text-neutral-600`}>
+              <ArrowLeft aria-hidden="true" className="size-4" /> Về cửa hàng
+            </Link>
             <h1 id="auth-title" className="text-3xl font-semibold tracking-[-0.02em] sm:text-[2rem] sm:leading-tight">{title}</h1>
             <p className="mt-2 text-[0.9375rem] leading-6 text-neutral-600">{description}</p>
             <Suspense fallback={<p role="status" className="mt-8 text-sm text-neutral-600">Đang tải biểu mẫu…</p>}>

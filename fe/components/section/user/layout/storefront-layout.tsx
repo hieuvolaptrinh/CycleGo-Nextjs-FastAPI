@@ -1,6 +1,7 @@
+import { CycleGoLogo } from "@/components/cyclego-logo";
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowUp, ArrowUpRight, Bike, LifeBuoy } from "lucide-react";
+import { ArrowLeft, ArrowUp, ArrowUpRight, LifeBuoy } from "lucide-react";
 
 import { AuthSuccessNotice } from "@/components/section/user/auth/use-auth-success";
 import { CartDrawer } from "@/components/section/user/cart/cart-drawer";
@@ -76,12 +77,7 @@ export function StorefrontLayout({ children }: { children: ReactNode }) {
 function BrandLink() {
   return (
     <Link href="/" className="inline-flex w-fit items-center gap-2.5 rounded-lg">
-      <span className="grid size-9 place-items-center rounded-xl bg-[#173350] text-white">
-        <Bike aria-hidden="true" className="size-5" />
-      </span>
-      <span className="text-[1.4rem] leading-none font-bold tracking-[-0.065em]">
-        CycleGo
-      </span>
+      <CycleGoLogo className="h-auto w-32 sm:w-40" />
     </Link>
   );
 }

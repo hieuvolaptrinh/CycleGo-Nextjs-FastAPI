@@ -1,5 +1,6 @@
 "use client"
 
+import { CycleGoLogo } from "@/components/cyclego-logo";
 import * as React from "react"
 import { Bike, Package } from "lucide-react"
 import { cn } from "cn"
@@ -48,9 +49,7 @@ export function ProductThumbnail({
           ) : (
             <Package className="size-6" aria-hidden="true" />
           )}
-          <span className="text-[10px] font-medium tracking-wide uppercase">
-            CycleGo
-          </span>
+          <CycleGoLogo className="h-auto w-12 max-w-full" />
         </div>
       )}
     </div>

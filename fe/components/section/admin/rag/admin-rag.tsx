@@ -3,12 +3,18 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
+  ArrowLeftRight,
   BookOpenText,
+  CheckCircle2,
+  Database,
   FileJson,
   FileText,
   FlaskConical,
   Package,
+  Pencil,
+  Play,
   RefreshCw,
+  RotateCcw,
   Search,
   Send,
   Sparkles,
@@ -31,17 +37,28 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  aiTopicLabel,
   formatAiMetricsEntries,
   type AdminAiChatResponse,
+  type RagReindexResult,
 } from "@/lib/admin-ai";
-import { askAdminAiChat, listAdminAiModels } from "@/lib/api/admin-ai";
+import {
+  askRagPlayground,
+  listAdminAiModels,
+  reindexRagBatch,
+  rollbackRagIndex,
+  searchRagVector,
+  switchRagIndex,
+} from "@/lib/api/admin-ai";
 import {
   askChatbot,
   createRagDocument,
   deleteRagDocument,
+  getRagDocumentOriginal,
   listRagChunks,
   listRagDocuments,
   syncRagCatalog,
+  updateRagDocument,
   type RagChunk,
   type RagDocument,
   type RagSourceType,
@@ -60,6 +77,8 @@ const SOURCE_TYPE_META = {
   text: { label: "Văn bản", icon: FileText },
 } as const;
 
+type PlaygroundChannel = "playground" | "search" | "storefront";
+
 export function AdminRag() {
   const [documents, setDocuments] = useState<RagDocument[]>();
   const [loadError, setLoadError] = useState("");
@@ -67,6 +86,9 @@ export function AdminRag() {
   const [docSearch, setDocSearch] = useState("");
   const [sourceFilter, setSourceFilter] = useState<"all" | "catalog" | "text" | "json">("all");
 
+  // Create / Edit document form
+  const [editingDocId, setEditingDocId] = useState<number | null>(null);
+  const [loadingOriginalId, setLoadingOriginalId] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [sourceType, setSourceType] = useState<RagSourceType>("text");
   const [content, setContent] = useState("");
@@ -78,16 +100,25 @@ export function AdminRag() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
+  // Reindex / Switch / Rollback state
+  const [reindexLimit, setReindexLimit] = useState("10");
+  const [reindexing, setReindexing] = useState(false);
+  const [reindexResult, setReindexResult] = useState<RagReindexResult | null>(null);
+  const [switchingIndex, setSwitchingIndex] = useState(false);
+  const [activeVersion, setActiveVersion] = useState<number | null>(null);
+  const [reindexError, setReindexError] = useState("");
+
   // Playground state
   const [models, setModels] = useState<string[]>([]);
   const [playgroundModel, setPlaygroundModel] = useState("");
-  const [playgroundMode, setPlaygroundMode] = useState<"admin" | "storefront">("admin");
+  const [playgroundChannel, setPlaygroundChannel] = useState<PlaygroundChannel>("playground");
   const [playgroundQuery, setPlaygroundQuery] = useState("");
   const [playgroundLoading, setPlaygroundLoading] = useState(false);
   const [playgroundError, setPlaygroundError] = useState("");
   const [playgroundResult, setPlaygroundResult] = useState<AdminAiChatResponse | null>(null);
 
-  const replaces = documents?.some((item) => item.title === title.trim());
+  const replaces =
+    editingDocId === null && documents?.some((item) => item.title === title.trim());
 
   useEffect(() => {
     let active = true;
@@ -135,24 +166,53 @@ export function AdminRag() {
     return { totalDocs: list.length, totalChunks, catalogCount, customCount };
   }, [documents]);
 
+  async function startEditDocument(doc: RagDocument) {
+    if (doc.source_type === "catalog" || loadingOriginalId !== null) return;
+    setLoadingOriginalId(doc.id);
+    setFormError("");
+    try {
+      const original = await getRagDocumentOriginal(doc.id);
+      setEditingDocId(doc.id);
+      setTitle(original.title);
+      setSourceType(original.source_type === "json" ? "json" : "text");
+      setContent(original.content);
+      toast.info(`Đang sửa tài liệu “${original.title}”.`);
+    } catch (error) {
+      toast.error(errorText(error));
+    } finally {
+      setLoadingOriginalId(null);
+    }
+  }
+
+  function cancelEditDocument() {
+    setEditingDocId(null);
+    setTitle("");
+    setSourceType("text");
+    setContent("");
+    setFormError("");
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault();
     if (saving) return;
     setFormError("");
     setSaving(true);
     try {
-      const saved = await createRagDocument({
-        title: title.trim(),
-        source_type: sourceType,
-        content,
-      });
+      const payload = { title: title.trim(), source_type: sourceType, content };
+      const saved =
+        editingDocId !== null
+          ? await updateRagDocument(editingDocId, payload)
+          : await createRagDocument(payload);
       setDocuments((items) => [
         saved,
-        ...(items ?? []).filter((item) => item.title !== saved.title),
+        ...(items ?? []).filter((item) => item.id !== saved.id && item.title !== saved.title),
       ]);
-      setTitle("");
-      setContent("");
-      toast.success(`Đã nạp "${saved.title}" thành ${saved.chunk_count} đoạn.`);
+      toast.success(
+        editingDocId !== null
+          ? `Đã cập nhật “${saved.title}” (${saved.chunk_count} đoạn).`
+          : `Đã nạp “${saved.title}” thành ${saved.chunk_count} đoạn.`,
+      );
+      cancelEditDocument();
     } catch (error) {
       setFormError(errorText(error));
     } finally {
@@ -184,12 +244,63 @@ export function AdminRag() {
     try {
       await deleteRagDocument(target.id);
       setDocuments((items) => items?.filter((item) => item.id !== target.id));
-      toast.success(`Đã xóa "${target.title}".`);
+      if (editingDocId === target.id) cancelEditDocument();
+      toast.success(`Đã xóa “${target.title}”.`);
       setTarget(null);
     } catch (error) {
       setDeleteError(errorText(error));
     } finally {
       setDeleting(false);
+    }
+  }
+
+  async function runReindex(runUntilReady: boolean) {
+    if (reindexing) return;
+    const batchSize = Math.min(100, Math.max(1, Number(reindexLimit) || 10));
+    setReindexing(true);
+    setReindexError("");
+    let totalProcessed = 0;
+    try {
+      let last: RagReindexResult | null = null;
+      const maxSteps = runUntilReady ? 30 : 1;
+      for (let step = 0; step < maxSteps; step++) {
+        const res = await reindexRagBatch(batchSize);
+        totalProcessed += res.processed;
+        last = { ...res, processed: totalProcessed };
+        setReindexResult(last);
+        if (res.ready || res.processed === 0) break;
+      }
+      if (last) {
+        toast.success(
+          last.ready
+            ? `Chỉ mục v${last.version} đã sẵn sàng (${last.processed} tài liệu đã xử lý). Bạn có thể bấm Kích hoạt.`
+            : `Đã xử lý ${last.processed} tài liệu cho v${last.version}. Bấm tiếp để hoàn tất.`,
+        );
+      }
+    } catch (error) {
+      setReindexError(errorText(error));
+    } finally {
+      setReindexing(false);
+    }
+  }
+
+  async function handleSwitchOrRollback(rollback: boolean) {
+    if (switchingIndex) return;
+    setSwitchingIndex(true);
+    setReindexError("");
+    try {
+      const res = rollback ? await rollbackRagIndex() : await switchRagIndex();
+      setActiveVersion(res.active_version);
+      toast.success(
+        rollback
+          ? `Đã khôi phục về phiên bản chỉ mục v${res.active_version}.`
+          : `Đã kích hoạt phiên bản chỉ mục v${res.active_version}.`,
+      );
+      setReload((v) => v + 1);
+    } catch (error) {
+      setReindexError(errorText(error));
+    } finally {
+      setSwitchingIndex(false);
     }
   }
 
@@ -200,9 +311,17 @@ export function AdminRag() {
     setPlaygroundLoading(true);
     setPlaygroundError("");
     try {
-      if (playgroundMode === "admin") {
-        const res = await askAdminAiChat(q, playgroundModel || undefined);
+      if (playgroundChannel === "playground") {
+        const res = await askRagPlayground(q, playgroundModel || undefined);
         setPlaygroundResult(res);
+      } else if (playgroundChannel === "search") {
+        const res = await searchRagVector(q);
+        setPlaygroundResult({
+          answer: `Chế độ tìm kiếm vector thuần — Chủ đề nhận diện: ${aiTopicLabel(res.topic)} (${res.sources.length} đoạn khớp).`,
+          sources: res.sources,
+          products: [],
+          metrics: { topic: res.topic, chunks: res.sources.length },
+        });
       } else {
         const res = await askChatbot(q);
         setPlaygroundResult({
@@ -225,8 +344,8 @@ export function AdminRag() {
     <div className="min-w-0 space-y-6">
       <AdminHeading
         eyebrow="Trí tuệ nhân tạo · RAG"
-        title="Kho tri thức RAG &amp; Playground"
-        description="Quản lý tài liệu tham khảo cho chatbot, đồng bộ danh mục sản phẩm và kiểm thử độ chính xác truy xuất trực tiếp."
+        title="Kho tri thức RAG, Reindex &amp; Playground"
+        description="Nạp, chỉnh sửa tài liệu tri thức, đồng bộ sản phẩm, xây dựng/chuyển đổi phiên bản chỉ mục vector và kiểm thử truy xuất."
         action={
           <>
             <Link
@@ -244,7 +363,6 @@ export function AdminRag() {
         }
       />
 
-      {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <AdminKpiCard
           label="Tổng tài liệu"
@@ -286,7 +404,11 @@ export function AdminRag() {
           </TabsTrigger>
           <TabsTrigger value="playground" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
             <FlaskConical aria-hidden className="size-4" />
-            Playground kiểm thử RAG
+            Playground &amp; Tìm kiếm
+          </TabsTrigger>
+          <TabsTrigger value="reindex" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+            <Database aria-hidden className="size-4" />
+            Quản lý chỉ mục (Reindex)
           </TabsTrigger>
         </TabsList>
 
@@ -297,12 +419,28 @@ export function AdminRag() {
               onSubmit={save}
               className="min-w-0 space-y-4 rounded-xl border border-border bg-bg p-4 shadow-2xs sm:p-6"
             >
-              <div>
-                <h2 className="text-lg font-bold text-navy-900">Nạp tài liệu mới</h2>
-                <p className="text-caption text-fg-muted">
-                  Tài liệu sẽ tự động tách đoạn và đánh chỉ mục vector cho chatbot và trợ lý AI.
-                </p>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-lg font-bold text-navy-900">
+                    {editingDocId !== null ? `Chỉnh sửa tài liệu #${editingDocId}` : "Nạp tài liệu mới"}
+                  </h2>
+                  <p className="text-caption text-fg-muted">
+                    Tài liệu sẽ tự động tách đoạn và tạo vector nhúng cho phiên bản chỉ mục hiện hành.
+                  </p>
+                </div>
+                {editingDocId !== null ? (
+                  <StoreButton
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={saving}
+                    onClick={cancelEditDocument}
+                  >
+                    Hủy sửa
+                  </StoreButton>
+                ) : null}
               </div>
+
               <StoreField
                 label="Tên tài liệu"
                 htmlFor="rag-title"
@@ -311,7 +449,7 @@ export function AdminRag() {
                 hint={
                   replaces
                     ? "Tên này đã tồn tại. Nạp lại sẽ ghi đè nội dung cũ."
-                    : "Nạp lại cùng tên sẽ tự động cập nhật nội dung cũ."
+                    : "Nạp lại cùng tên hoặc sửa trực tiếp sẽ tự động cập nhật vector."
                 }
               >
                 <input
@@ -372,7 +510,13 @@ export function AdminRag() {
                 </p>
               ) : null}
               <StoreButton type="submit" loading={saving} disabled={!title.trim() || !content.trim()}>
-                {saving ? "Đang nạp…" : replaces ? "Cập nhật tài liệu" : "Nạp tài liệu"}
+                {saving
+                  ? "Đang lưu…"
+                  : editingDocId !== null
+                    ? "Lưu cập nhật tài liệu"
+                    : replaces
+                      ? "Ghi đè tài liệu"
+                      : "Nạp tài liệu"}
               </StoreButton>
             </form>
 
@@ -453,8 +597,21 @@ export function AdminRag() {
               ) : (
                 <ul className="max-h-[34rem] divide-y divide-border overflow-y-auto pr-1">
                   {filteredDocs.map((item) => (
-                    <li key={item.id} className="flex items-start gap-2 py-2.5">
+                    <li key={item.id} className="flex items-start gap-1.5 py-2.5">
                       <DocumentChunks document={item} />
+                      {item.source_type !== "catalog" ? (
+                        <StoreButton
+                          variant="ghost"
+                          aria-label={`Sửa ${item.title}`}
+                          title="Chỉnh sửa tài liệu"
+                          loading={loadingOriginalId === item.id}
+                          disabled={loadingOriginalId !== null && loadingOriginalId !== item.id}
+                          className="size-10 shrink-0 px-0"
+                          onClick={() => void startEditDocument(item)}
+                        >
+                          <Pencil aria-hidden="true" className="size-4" />
+                        </StoreButton>
+                      ) : null}
                       <StoreButton
                         variant="ghost"
                         aria-label={`Xóa ${item.title}`}
@@ -474,7 +631,7 @@ export function AdminRag() {
           </div>
         </TabsContent>
 
-        {/* TAB 2: RAG PLAYGROUND */}
+        {/* TAB 2: RAG PLAYGROUND & VECTOR SEARCH */}
         <TabsContent value="playground">
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
             <form
@@ -482,9 +639,9 @@ export function AdminRag() {
               className="space-y-4 rounded-xl border border-border bg-bg p-5 shadow-2xs"
             >
               <div>
-                <h2 className="text-lg font-bold text-navy-900">Kiểm thử truy xuất RAG</h2>
+                <h2 className="text-lg font-bold text-navy-900">Kiểm thử truy xuất &amp; Playground</h2>
                 <p className="text-caption text-fg-muted">
-                  Chạy thử câu hỏi để đánh giá chất lượng câu trả lời, độ tương đồng từng đoạn tài liệu và sản phẩm được gợi ý.
+                  So sánh kết quả giữa Admin Playground, tìm kiếm vector thuần và chatbot cửa hàng.
                 </p>
               </div>
 
@@ -492,11 +649,12 @@ export function AdminRag() {
                 <StoreField label="Kênh kiểm thử" htmlFor="pg-channel">
                   <select
                     id="pg-channel"
-                    value={playgroundMode}
-                    onChange={(e) => setPlaygroundMode(e.target.value as "admin" | "storefront")}
+                    value={playgroundChannel}
+                    onChange={(e) => setPlaygroundChannel(e.target.value as PlaygroundChannel)}
                     className={cn(storeInputClasses, "h-10 text-body-sm")}
                   >
-                    <option value="admin">Admin AI (/admin/ai/chat)</option>
+                    <option value="playground">Admin Playground (/admin/rag/playground)</option>
+                    <option value="search">Tìm kiếm vector thuần (/admin/rag/search)</option>
                     <option value="storefront">Chatbot cửa hàng (/rag/chat)</option>
                   </select>
                 </StoreField>
@@ -505,7 +663,7 @@ export function AdminRag() {
                   <select
                     id="pg-model"
                     value={playgroundModel}
-                    disabled={playgroundMode !== "admin"}
+                    disabled={playgroundChannel !== "playground"}
                     onChange={(e) => setPlaygroundModel(e.target.value)}
                     className={cn(storeInputClasses, "h-10 font-mono text-caption")}
                   >
@@ -578,13 +736,13 @@ export function AdminRag() {
                 <EmptyState
                   icon={<FlaskConical aria-hidden className="size-8 text-fg-muted" />}
                   title="Chưa có kết quả kiểm thử"
-                  description="Nhập một câu hỏi ở cột bên trái và bấm Chạy kiểm thử để xem câu trả lời và các đoạn tri thức được trích dẫn."
+                  description="Nhập câu hỏi và chọn kênh kiểm thử ở cột bên trái để xem độ khớp vector và câu trả lời."
                 />
               ) : (
                 <div className="space-y-4">
                   <div className="rounded-xl border border-border bg-bg-subtle/60 p-4">
                     <p className="mb-1 text-caption font-semibold text-brand-600 uppercase">
-                      Câu trả lời AI
+                      Phản hồi
                     </p>
                     <p className="whitespace-pre-line text-body-sm leading-relaxed text-fg">
                       {playgroundResult.answer}
@@ -679,6 +837,115 @@ export function AdminRag() {
                 </div>
               )}
             </section>
+          </div>
+        </TabsContent>
+
+        {/* TAB 3: REINDEX / SWITCH / ROLLBACK */}
+        <TabsContent value="reindex">
+          <div className="max-w-3xl space-y-5 rounded-xl border border-border bg-bg p-5 shadow-2xs sm:p-6">
+            <div>
+              <h2 className="text-lg font-bold text-navy-900">
+                Xây dựng &amp; Chuyển đổi chỉ mục vector (Zero-downtime Reindex)
+              </h2>
+              <p className="mt-1 text-body-sm text-fg-muted">
+                Xây lại chỉ mục vector sang phiên bản ứng viên theo từng lô tài liệu, sau đó kích hoạt (`switch`) hoặc khôi phục (`rollback`) về phiên bản trước mà không gián đoạn chatbot.
+              </p>
+            </div>
+
+            {reindexError ? (
+              <p role="alert" className="rounded-lg bg-danger-50 p-3 text-body-sm text-danger-600">
+                {reindexError}
+              </p>
+            ) : null}
+
+            {reindexResult ? (
+              <div
+                role="status"
+                className={cn(
+                  "flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 text-body-sm",
+                  reindexResult.ready
+                    ? "border-success-600/30 bg-success-50 text-success-600"
+                    : "border-brand-200 bg-brand-50 text-brand-900",
+                )}
+              >
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 aria-hidden className="size-4 shrink-0" />
+                  <span>
+                    Phiên bản ứng viên <strong>v{reindexResult.version}</strong> · Đã xử lý{" "}
+                    <strong>{reindexResult.processed}</strong> tài liệu · Trạng thái:{" "}
+                    <strong>{reindexResult.ready ? "Sẵn sàng kích hoạt" : "Còn tài liệu chờ"}</strong>
+                  </span>
+                </div>
+              </div>
+            ) : null}
+
+            {activeVersion !== null ? (
+              <div className="rounded-xl border border-border bg-bg-subtle px-4 py-3 text-body-sm text-navy-900">
+                Phiên bản chỉ mục đang hoạt động hiện tại:{" "}
+                <strong className="font-mono text-brand-700">v{activeVersion}</strong>
+              </div>
+            ) : null}
+
+            <div className="grid gap-4 rounded-xl border border-border bg-bg-subtle/60 p-4 sm:grid-cols-[160px_1fr] sm:items-end">
+              <StoreField label="Số tài liệu / lô (1–100)" htmlFor="rag-reindex-limit">
+                <input
+                  id="rag-reindex-limit"
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={reindexLimit}
+                  disabled={reindexing}
+                  onChange={(e) => setReindexLimit(e.target.value)}
+                  className={cn(storeInputClasses, "h-10 tabular-nums")}
+                />
+              </StoreField>
+              <div className="flex flex-wrap gap-2">
+                <StoreButton
+                  variant="secondary"
+                  loading={reindexing}
+                  disabled={reindexing || switchingIndex}
+                  onClick={() => void runReindex(false)}
+                >
+                  <Play aria-hidden className="size-4" />
+                  Chạy 1 lô (Reindex)
+                </StoreButton>
+                <StoreButton
+                  variant="primary"
+                  loading={reindexing}
+                  disabled={reindexing || switchingIndex}
+                  onClick={() => void runReindex(true)}
+                >
+                  <RefreshCw aria-hidden className="size-4" />
+                  Xây đến khi sẵn sàng
+                </StoreButton>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+              <p className="text-caption text-fg-muted">
+                Chỉ kích hoạt khi chỉ mục ứng viên đã sẵn sàng. Có thể quay về bản trước bất kỳ lúc nào.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <StoreButton
+                  variant="secondary"
+                  loading={switchingIndex}
+                  disabled={reindexing || switchingIndex}
+                  onClick={() => void handleSwitchOrRollback(true)}
+                >
+                  <RotateCcw aria-hidden className="size-4" />
+                  Khôi phục bản trước (Rollback)
+                </StoreButton>
+                <StoreButton
+                  variant="primary"
+                  loading={switchingIndex}
+                  disabled={reindexing || switchingIndex}
+                  onClick={() => void handleSwitchOrRollback(false)}
+                >
+                  <ArrowLeftRight aria-hidden className="size-4" />
+                  Kích hoạt bản mới (Switch)
+                </StoreButton>
+              </div>
+            </div>
           </div>
         </TabsContent>
       </Tabs>

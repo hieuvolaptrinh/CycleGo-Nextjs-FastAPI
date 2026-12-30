@@ -13,40 +13,75 @@ test("AI_MODE_META defines Vietnamese metadata for economy, balanced, and deep m
   assert.equal(AI_MODE_META.deep.label, "Chuyên sâu");
 });
 
-test("normalizeAiUsage handles partial, alternate-key, and empty payloads safely", () => {
+test("normalizeAiUsage aligns with cg-ai08 usage and history schemas", () => {
   const empty = normalizeAiUsage(null);
-  assert.equal(empty.total_requests, 0);
-  assert.equal(empty.total_tokens, 0);
-  assert.deepEqual(empty.by_model, []);
-  assert.deepEqual(empty.daily, []);
+  assert.equal(empty.requests, 0);
+  assert.equal(empty.provider_calls, 0);
+  assert.equal(empty.elapsed_ms, 0);
+  assert.equal(empty.cache_hit_rate, null);
 
-  const parsed = normalizeAiUsage({
-    total_requests: 42,
-    prompt_tokens: 12000,
-    completion_tokens: 3500,
-    estimated_cost_usd: 0.145,
-    by_model: [{ model: "gemini-2.5-flash", requests: 30, tokens: 10000, cost_usd: 0.05 }],
-    daily: [{ date: "2026-12-30", requests: 12, tokens: 4200 }],
-  });
-  assert.equal(parsed.total_requests, 42);
-  assert.equal(parsed.total_tokens, 15500);
-  assert.equal(parsed.estimated_cost_usd, 0.145);
-  assert.equal(parsed.by_model.length, 1);
-  assert.equal(parsed.daily[0].date, "2026-12-30");
+  const parsed = normalizeAiUsage(
+    { requests: 4, provider_calls: 6, elapsed_ms: 3200 },
+    [
+      {
+        id: 1,
+        action: "chat",
+        topic: "sales",
+        chunks: 0,
+        skus: 0,
+        provider_calls: 0,
+        cache_hit: false,
+        elapsed_ms: 100,
+        created_at: "2026-12-30T10:00:00Z",
+      },
+      {
+        id: 2,
+        action: "chat",
+        topic: "catalog",
+        chunks: 3,
+        skus: 2,
+        provider_calls: 2,
+        cache_hit: true,
+        elapsed_ms: 900,
+        created_at: "2026-12-30T11:00:00Z",
+      },
+      {
+        id: 3,
+        action: "reindex",
+        topic: "2",
+        chunks: 0,
+        skus: 0,
+        provider_calls: 0,
+        cache_hit: false,
+        elapsed_ms: 0,
+        created_at: "2026-12-30T12:00:00Z",
+      },
+    ],
+  );
+  assert.equal(parsed.requests, 4);
+  assert.equal(parsed.provider_calls, 6);
+  assert.equal(parsed.avg_elapsed_ms, 800);
+  assert.equal(parsed.cache_hit_rate, 50);
+  assert.equal(parsed.daily.length, 1);
+  assert.equal(parsed.daily[0].requests, 2);
+  assert.equal(parsed.by_topic.length, 2);
 });
 
-test("formatAiMetricsEntries translates known keys and formats numbers cleanly", () => {
+test("formatAiMetricsEntries localizes actual cg-ai08 ChatResponse.metrics keys", () => {
   const entries = formatAiMetricsEntries({
-    model: "gemini-2.5-flash",
-    latency_ms: 842.4,
-    total_tokens: 1250,
-    mode: "balanced",
-    ignored: null,
+    topic: "catalog",
+    chunks: 3,
+    skus: 2,
+    provider_calls: 2,
+    cache_hit: false,
+    elapsed_ms: 842,
   });
   assert.deepEqual(entries, [
-    { key: "model", label: "Mô hình", value: "gemini-2.5-flash" },
-    { key: "latency_ms", label: "Độ trễ", value: "842 ms" },
-    { key: "total_tokens", label: "Tổng token", value: "1.250" },
-    { key: "mode", label: "Chế độ", value: "Cân bằng" },
+    { key: "topic", label: "Chủ đề", value: "Danh mục sản phẩm" },
+    { key: "chunks", label: "Đoạn trích dẫn", value: "3" },
+    { key: "skus", label: "SKU liên quan", value: "2" },
+    { key: "provider_calls", label: "Lượt gọi AI", value: "2" },
+    { key: "cache_hit", label: "Dùng bộ đệm", value: "Không" },
+    { key: "elapsed_ms", label: "Thời gian xử lý", value: "842 ms" },
   ]);
 });

@@ -6,7 +6,7 @@ from app.core.middleware import inject
 from app.model.user import User
 from app.schema.invoice_schema import CreateInvoiceResponse
 from app.schema.response.scanbill_response import ScanBillResponse
-from app.services.gemini_service import GeminiService
+from app.services.invoice_fields import extract_invoice_fields
 from app.services.image_processor_service import ImageProcessorService
 from app.services.invoice_service import InvoiceService
 from app.services.orc_service import OrcService
@@ -35,7 +35,6 @@ async def process_invoice(
         Provide[Container.image_processor_service]
     ),
     orc_service: OrcService = Depends(Provide[Container.orc_service]),
-    gemini_service: GeminiService = Depends(Provide[Container.gemini_service]),
 ):
     image_bytes = await file.read()
 
@@ -45,6 +44,4 @@ async def process_invoice(
     ocr_result = orc_service.ocr_invoice(processed_bytes)
     raw_text = ocr_result.get("raw_text", "")
 
-    print(f"[DEBUG OCR Raw Text]:\n{raw_text}")
-
-    return await gemini_service.parse_invoice_orc(raw_text)
+    return extract_invoice_fields(raw_text)

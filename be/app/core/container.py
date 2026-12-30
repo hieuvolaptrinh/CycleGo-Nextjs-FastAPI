@@ -3,7 +3,9 @@ from dependency_injector import containers, providers
 from app.core.config import configs
 from app.core.database import Database
 from app.repository.rag_repository import RagRepository
-from app.services.rag_service import RagService
+from app.clients.workers_ai import WorkersAI
+from app.repository.ai_commerce_repository import AICommerceRepository
+from app.services.rag_service import PublicEmbeddingCache, RagService
 from app.repository.category_repository import CategoryRepository
 from app.repository.admin_brand_repository import AdminBrandRepository
 from app.repository.admin_category_repository import AdminCategoryRepository
@@ -124,7 +126,9 @@ class Container(containers.DeclarativeContainer):
         session_factory=db.provided.session,
     )
     rag_repository = providers.Factory(RagRepository, session_factory=db.provided.session)
-    rag_service = providers.Factory(RagService, repository=rag_repository)
+    workers_ai = providers.Singleton(WorkersAI)
+    embedding_cache = providers.Singleton(PublicEmbeddingCache)
+    ai_commerce = providers.Factory(AICommerceRepository, session_factory=db.provided.session)
     category_repository = providers.Factory(CategoryRepository, session_factory=db.provided.session)
     order_repository = providers.Factory(OrderRepository, session_factory=db.provided.session)
     payment_repository = providers.Factory(PaymentRepository)
@@ -171,6 +175,9 @@ class Container(containers.DeclarativeContainer):
     )
     vip_repository = providers.Factory(VipRepository, session_factory=db.provided.session)
     vip_service = providers.Factory(VipService, repository=vip_repository)
+
+    rag_service = providers.Factory(RagService, repository=rag_repository, provider=workers_ai,
+                                    commerce=ai_commerce, vip_service=vip_service, cache=embedding_cache)
 
     user_repository = providers.Factory(
         UserRepository, session_factory=db.provided.session

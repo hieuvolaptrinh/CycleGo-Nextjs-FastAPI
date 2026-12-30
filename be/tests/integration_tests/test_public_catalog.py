@@ -57,6 +57,24 @@ def test_search_category_and_pagination(catalog):
     assert products(catalog, page_size=1, page=3)['items'] == []
 
 
+def test_sold_out_products_come_last_across_pages(catalog):
+    newest_first = [item['slug'] for item in products(catalog)['items']]
+    assert newest_first == ['demo-trail-helmet', 'demo-trail-x1']
+    with db.session() as session:
+        variant_id = session.scalar(
+            select(ProductVariant.id).where(ProductVariant.sku == 'DEMO-HELMET')
+        )
+        stock = session.get(Inventory, variant_id)
+        stock.on_hand = stock.reserved
+        session.commit()
+    items = products(catalog)['items']
+    assert [(item['slug'], item['in_stock']) for item in items] == [
+        ('demo-trail-x1', True), ('demo-trail-helmet', False),
+    ]
+    paged = [products(catalog, page_size=1, page=page)['items'][0]['slug'] for page in (1, 2)]
+    assert paged == ['demo-trail-x1', 'demo-trail-helmet']
+
+
 @pytest.mark.parametrize('params', [
     {'page': 0}, {'page_size': 101}, {'min_price': -1},
     {'min_price': 20, 'max_price': 10}, {'product_type': 'invalid'},

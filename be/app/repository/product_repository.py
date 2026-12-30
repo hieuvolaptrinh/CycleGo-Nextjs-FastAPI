@@ -105,24 +105,25 @@ class ProductRepository:
 
         ranked = ranked_matches.subquery()
         matches = select(ranked).where(ranked.c.variant_rank == 1).cte("catalog_matches")
+        product_in_stock = (
+            select(ProductVariant.id)
+            .join(Inventory, Inventory.variant_id == ProductVariant.id)
+            .where(
+                ProductVariant.product_id == matches.c.product_id,
+                ProductVariant.is_active.is_(True),
+                Inventory.on_hand > Inventory.reserved,
+            )
+            .exists()
+        ).label("product_in_stock")
+        # Sold-out products come last across all pages, then newest first.
         page = (
-            select(matches)
-            .order_by(matches.c.product_id.desc())
+            select(matches, product_in_stock)
+            .order_by(product_in_stock.desc(), matches.c.product_id.desc())
             .offset((filters.page - 1) * filters.page_size)
             .limit(filters.page_size)
             .subquery()
         )
         total = select(func.count().label("total")).select_from(matches).subquery()
-        product_in_stock = (
-            select(ProductVariant.id)
-            .join(Inventory, Inventory.variant_id == ProductVariant.id)
-            .where(
-                ProductVariant.product_id == Product.id,
-                ProductVariant.is_active.is_(True),
-                Inventory.on_hand > Inventory.reserved,
-            )
-            .exists()
-        )
         image = (
             select(ProductImage.url)
             .where(
@@ -150,7 +151,7 @@ class ProductRepository:
                 page.c.min_price,
                 page.c.max_price,
                 page.c.in_stock,
-                product_in_stock,
+                page.c.product_in_stock,
                 image,
             )
             .select_from(total)
@@ -158,7 +159,7 @@ class ProductRepository:
             .outerjoin(Product, Product.id == page.c.product_id)
             .outerjoin(Category, Category.id == Product.category_id)
             .outerjoin(Brand, Brand.id == Product.brand_id)
-            .order_by(page.c.product_id.desc())
+            .order_by(page.c.product_in_stock.desc(), page.c.product_id.desc())
         )
         with self.session_factory() as session:
             rows = session.execute(statement).all()

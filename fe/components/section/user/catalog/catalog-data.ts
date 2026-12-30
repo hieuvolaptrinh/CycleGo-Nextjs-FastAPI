@@ -10,7 +10,7 @@ export type ListingVariant = {
   final_price_minor: number;
   image_urls: string[];
 };
-export type ListingDetail = { frameMaterial: string | null; variants: ListingVariant[] };
+export type ListingDetail = { variants: ListingVariant[] };
 export type CategoryFacet = { name: string; slug: string; count: number; image: string | null; line?: string };
 
 const origin = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8888").replace(/\/$/, "");
@@ -60,9 +60,7 @@ export async function readCategoryFacets(productType: string): Promise<CategoryF
 }
 
 export async function readListingDetail(slug: string): Promise<ListingDetail | undefined> {
-  const detail = await readOptional<{
-    bicycle_specs: { frame_material: string | null } | null;
-    variants: ListingVariant[];
-  }>(`/products/${encodeURIComponent(slug)}`);
-  return detail && { frameMaterial: detail.bicycle_specs?.frame_material ?? null, variants: detail.variants };
+  const detail = await readOptional<ListingDetail>(`/products/${encodeURIComponent(slug)}`);
+  // Keep only what the cards use, since this is sent to the browser.
+  return detail && { variants: detail.variants };
 }

@@ -6,7 +6,7 @@ import { homeCategories, type Category } from "@/lib/home-categories";
 import { apiRequest } from "@/lib/api/client";
 import type { StoreProductCardModel } from "@/components/storefront/product-card";
 import { StoreSkeleton } from "@/components/storefront/skeleton";
-import { HomeHero } from "./home-hero";
+import { RideStory } from "./ride-story";
 import { HomeMotion } from "./home-motion";
 import { BikeShowcase } from "./bike-showcase";
 import { AccessoryStory } from "./accessory-story";
@@ -29,7 +29,7 @@ export function HomePage() {
   return (
     <HomeMotion>
       <main lang="vi" className="cycle-home">
-        <HomeHero />
+        <RideStory />
         <div className="home-ticker" aria-label="Tinh thần CycleGo">
           <span>ĐẠP XA HƠN</span><span aria-hidden="true">✳</span><span>KHÁM PHÁ NHIỀU HƠN</span><span aria-hidden="true">✳</span><span>THEO CÁCH CỦA BẠN</span><span aria-hidden="true">✳</span><span className="home-ticker-last">RIDE YOUR OWN WAY</span>
         </div>

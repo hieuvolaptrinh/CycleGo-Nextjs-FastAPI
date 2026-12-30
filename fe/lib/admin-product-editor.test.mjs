@@ -9,6 +9,7 @@ import {
   generateVariantCombinations,
   hydrateDraftFromEditorData,
   MAX_VARIANT_COMBINATIONS,
+  mergeCategoryAttributesIntoDraft,
   validateAtomicProductDraft,
 } from "./admin-product-editor.ts";
 
@@ -195,10 +196,33 @@ test("hydrateDraftFromEditorData, validateAtomicProductDraft, and buildAtomicPro
   assert.equal(payload.variants[0].color_hex, "#1E293B");
   assert.deepEqual(payload.variants[0].image_urls, ["/den.webp"]);
 
+  // Empty descriptions serialize as empty strings (matching ProductEditorCreate/Update str = "")
+  const emptyDescPayload = buildAtomicProductPayload(
+    { ...hydrated, short_description: "   ", description: "" },
+    false,
+  );
+  assert.equal(emptyDescPayload.short_description, "");
+  assert.equal(emptyDescPayload.description, "");
+
   // Empty draft fails validation cleanly
   const emptyValidation = validateAtomicProductDraft(createEmptyProductDraft());
   assert.ok(emptyValidation.fields.name);
   assert.ok(emptyValidation.fields.slug);
   assert.ok(emptyValidation.fields.category_id);
   assert.ok(emptyValidation.fields.variants);
+});
+
+test("mergeCategoryAttributesIntoDraft merges default category axes and color swatches without duplicates", () => {
+  const base = createEmptyProductDraft();
+  base.axes[0].values = ["Đen"];
+  const merged = mergeCategoryAttributesIntoDraft(base, {
+    "Màu sắc": ["Đen", "Đỏ"],
+    Size: ["S", "M", "L"],
+    Pin: ["36V 10Ah", "48V 15Ah"],
+  });
+  assert.deepEqual(merged.axes[0].values, ["Đen", "Đỏ"]);
+  assert.deepEqual(merged.axes[1].values, ["S", "M", "L"]);
+  assert.equal(merged.axes[2].name, "Pin");
+  assert.deepEqual(merged.axes[2].values, ["36V 10Ah", "48V 15Ah"]);
+  assert.equal(merged.colorMeta["Đỏ"].hex, "#DC2626");
 });

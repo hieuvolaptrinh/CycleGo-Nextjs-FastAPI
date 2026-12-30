@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { StickyNote, Trash2 } from "lucide-react";
-import { StoreButton, storeInputClasses } from "@/components/storefront";
+import { AlertCircle, RefreshCw, Send, StickyNote } from "lucide-react";
+import { toast } from "sonner";
+import { StoreButton, StoreSkeleton, storeInputClasses } from "@/components/storefront";
+import { ApiRequestError } from "@/lib/api";
 import {
-  appendAdminNote,
-  deleteAdminNote,
-  readAdminNotes,
-  type AdminNoteEntity,
-  type AdminNoteEntry,
-} from "@/lib/admin-notes";
+  addCustomerNote,
+  addOrderNote,
+  listCustomerNotes,
+  listOrderNotes,
+  type AdminNoteInfo,
+} from "@/lib/api/admin-commerce";
 import { cn } from "@/lib/utils";
 
 const noteDateFormat = new Intl.DateTimeFormat("vi-VN", {
@@ -20,6 +22,8 @@ const noteDateFormat = new Intl.DateTimeFormat("vi-VN", {
   minute: "2-digit",
 });
 
+type ServerNoteEntity = "order" | "customer";
+
 export function AdminNotesPanel({
   entity,
   entityId,
@@ -27,97 +31,174 @@ export function AdminNotesPanel({
   placeholder = "Thêm ghi chú xử lý nội bộ cho đội vận hành…",
   className,
 }: {
-  entity: AdminNoteEntity;
+  entity: ServerNoteEntity;
   entityId: string | number;
   title?: string;
   placeholder?: string;
   className?: string;
 }) {
-  const [notes, setNotes] = useState<AdminNoteEntry[]>([]);
+  const [notes, setNotes] = useState<AdminNoteInfo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+
   const [input, setInput] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setNotes(readAdminNotes(entity, entityId));
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [entity, entityId]);
+    const controller = new AbortController();
+    async function load() {
+      setLoading(true);
+      setLoadError("");
+      try {
+        const items =
+          entity === "order"
+            ? await listOrderNotes(String(entityId), controller.signal)
+            : await listCustomerNotes(Number(entityId), controller.signal);
+        if (!controller.signal.aborted) setNotes(items);
+      } catch (cause) {
+        if (controller.signal.aborted) return;
+        const msg =
+          cause instanceof ApiRequestError && [404, 405, 501].includes(cause.status)
+            ? "Endpoint ghi chú nội bộ chưa sẵn sàng trên máy chủ hiện tại."
+            : cause instanceof Error
+              ? cause.message
+              : "Không tải được ghi chú nội bộ.";
+        setLoadError(msg);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [entity, entityId, attempt]);
 
-  function handleAdd(event: FormEvent<HTMLFormElement>) {
+  async function handleAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!input.trim()) return;
-    setNotes(appendAdminNote(entity, entityId, input));
-    setInput("");
-  }
-
-  function handleDelete(id: string) {
-    setNotes(deleteAdminNote(entity, entityId, id));
+    const body = input.trim();
+    if (!body || saving) return;
+    setSaving(true);
+    setSaveError("");
+    try {
+      const created =
+        entity === "order"
+          ? await addOrderNote(String(entityId), body)
+          : await addCustomerNote(Number(entityId), body);
+      setNotes((prev) => [created, ...prev]);
+      setInput("");
+      toast.success("Đã lưu ghi chú nội bộ.");
+    } catch (cause) {
+      const msg =
+        cause instanceof Error ? cause.message : "Không thể lưu ghi chú nội bộ.";
+      setSaveError(msg);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
     <section
       aria-label={title}
-      className={cn("min-w-0 space-y-3 rounded-xl border border-border bg-bg p-4 sm:p-5", className)}
+      className={cn(
+        "min-w-0 space-y-3 rounded-xl border border-border bg-bg p-4 shadow-2xs sm:p-5",
+        className,
+      )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-body font-semibold text-navy-900">
           <StickyNote aria-hidden className="size-4 text-brand-600" />
           {title}
+          {!loading && !loadError ? (
+            <span className="rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-navy-700">
+              {notes.length}
+            </span>
+          ) : null}
         </h2>
-        <span className="rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-medium text-navy-700">
-          Lưu cục bộ
-        </span>
+        <button
+          type="button"
+          aria-label="Tải lại ghi chú"
+          disabled={loading}
+          onClick={() => setAttempt((n) => n + 1)}
+          className="inline-flex size-8 items-center justify-center rounded-md text-fg-muted hover:bg-bg-subtle hover:text-fg disabled:opacity-50"
+        >
+          <RefreshCw aria-hidden className={cn("size-3.5", loading && "animate-spin")} />
+        </button>
       </div>
 
       <form onSubmit={handleAdd} className="space-y-2">
         <textarea
-          rows={2}
-          maxLength={500}
+          rows={3}
+          maxLength={4000}
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          disabled={saving}
+          onChange={(e) => {
+            setInput(e.target.value);
+            if (saveError) setSaveError("");
+          }}
           placeholder={placeholder}
           aria-label={title}
           className={cn(storeInputClasses, "h-auto py-2 text-body-sm")}
         />
+        {saveError ? (
+          <p role="alert" className="text-caption text-danger-600">
+            {saveError}
+          </p>
+        ) : null}
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] text-fg-muted">
-            Lưu tạm trên trình duyệt (chưa có API ghi chú backend).
+          <span className="text-[11px] text-fg-muted tabular-nums">
+            {input.trim().length}/4000 ký tự · Lưu trên máy chủ
           </span>
-          <StoreButton type="submit" variant="secondary" size="sm" disabled={!input.trim()}>
-            Lưu ghi chú
+          <StoreButton
+            type="submit"
+            variant="secondary"
+            size="sm"
+            loading={saving}
+            disabled={!input.trim() || saving}
+          >
+            <Send aria-hidden className="size-3.5" />
+            Thêm ghi chú
           </StoreButton>
         </div>
       </form>
 
-      {notes.length > 0 ? (
-        <ul className="max-h-60 space-y-2 overflow-y-auto border-t border-border pt-3">
+      {loading ? (
+        <div role="status" className="space-y-2 border-t border-border pt-3">
+          <span className="sr-only">Đang tải ghi chú…</span>
+          <StoreSkeleton className="h-14 w-full rounded-lg" />
+          <StoreSkeleton className="h-14 w-full rounded-lg" />
+        </div>
+      ) : loadError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warning-50 p-3 text-caption text-warning-600"
+        >
+          <span className="flex items-center gap-1.5">
+            <AlertCircle aria-hidden className="size-3.5 shrink-0" />
+            {loadError}
+          </span>
+          <StoreButton variant="ghost" size="sm" onClick={() => setAttempt((n) => n + 1)}>
+            Thử lại
+          </StoreButton>
+        </div>
+      ) : notes.length > 0 ? (
+        <ul className="max-h-72 space-y-2 overflow-y-auto border-t border-border pt-3">
           {notes.map((entry) => (
-            <li
-              key={entry.id}
-              className="flex items-start justify-between gap-2 rounded-lg bg-bg-subtle p-2.5 text-caption"
-            >
-              <div className="min-w-0 flex-1 space-y-1">
-                {entry.meta ? (
-                  <p className="font-mono text-[11px] font-semibold text-brand-700">{entry.meta}</p>
-                ) : null}
-                <p className="whitespace-pre-wrap wrap-anywhere text-fg">{entry.text}</p>
-                <time className="block text-[11px] text-fg-muted" dateTime={entry.createdAt}>
-                  {noteDateFormat.format(new Date(entry.createdAt))}
+            <li key={entry.id} className="rounded-lg bg-bg-subtle p-3 text-caption">
+              <p className="whitespace-pre-wrap wrap-anywhere text-fg">{entry.body}</p>
+              <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-fg-muted">
+                <span className="font-medium">Quản trị #{entry.admin_id}</span>
+                <time dateTime={entry.created_at}>
+                  {noteDateFormat.format(new Date(entry.created_at))}
                 </time>
               </div>
-              <button
-                type="button"
-                aria-label="Xóa ghi chú"
-                onClick={() => handleDelete(entry.id)}
-                className="grid size-7 shrink-0 place-items-center rounded text-fg-muted hover:bg-danger-50 hover:text-danger-600"
-              >
-                <Trash2 aria-hidden className="size-3.5" />
-              </button>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-caption text-fg-muted">Chưa có ghi chú nội bộ nào.</p>
+        <p className="border-t border-border pt-3 text-caption text-fg-muted">
+          Chưa có ghi chú nội bộ nào trên hệ thống.
+        </p>
       )}
     </section>
   );

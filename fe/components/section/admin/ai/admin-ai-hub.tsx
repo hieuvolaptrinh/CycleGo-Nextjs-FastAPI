@@ -7,6 +7,8 @@ import {
   AlertCircle,
   BookOpenText,
   Bot,
+  CheckCircle2,
+  Clock,
   Cpu,
   MessageSquare,
   RefreshCw,
@@ -15,6 +17,7 @@ import {
   Settings2,
   Sparkles,
   Trash2,
+  Zap,
 } from "lucide-react";
 import {
   Bar,
@@ -31,11 +34,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   ADMIN_AI_SUGGESTIONS,
   AI_MODE_META,
+  aiActionLabel,
+  aiTopicLabel,
   formatAiMetricsEntries,
   normalizeAiUsage,
   type AdminAiChatResponse,
+  type AdminAiEvent,
   type AdminAiMode,
+  type AdminAiProviderTestResponse,
   type AdminAiSettings,
+  type AdminAiSettingsPatch,
   type AdminAiUsageNormalized,
 } from "@/lib/admin-ai";
 import { ApiRequestError } from "@/lib/api";
@@ -43,7 +51,9 @@ import {
   askAdminAiChat,
   getAdminAiSettings,
   getAdminAiUsage,
+  getAdminRagHistory,
   listAdminAiModels,
+  testAdminAiProvider,
   updateAdminAiSettings,
 } from "@/lib/api/admin-ai";
 import { formatVnd } from "@/lib/format";
@@ -60,6 +70,12 @@ type ChatTurn = {
 };
 
 const numberFormat = new Intl.NumberFormat("vi-VN");
+const eventDateFormat = new Intl.DateTimeFormat("vi-VN", {
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 function friendlyAiError(error: unknown, endpointLabel: string): string {
   if (error instanceof ApiRequestError && [404, 405, 501].includes(error.status)) {
@@ -82,9 +98,14 @@ export function AdminAiHub() {
   const [loadingSettings, setLoadingSettings] = useState(true);
   const [settingsError, setSettingsError] = useState("");
   const [savingSettings, setSavingSettings] = useState(false);
+  const [testingProvider, setTestingProvider] = useState(false);
+  const [providerTestResult, setProviderTestResult] = useState<AdminAiProviderTestResponse | null>(
+    null,
+  );
 
-  // Usage state
+  // Usage + History state
   const [usage, setUsage] = useState<AdminAiUsageNormalized | null>(null);
+  const [historyEvents, setHistoryEvents] = useState<AdminAiEvent[]>([]);
   const [loadingUsage, setLoadingUsage] = useState(true);
   const [usageError, setUsageError] = useState("");
   const [usageTick, setUsageTick] = useState(0);
@@ -143,16 +164,25 @@ export function AdminAiHub() {
     async function loadUsage() {
       setLoadingUsage(true);
       setUsageError("");
-      try {
-        const raw = await getAdminAiUsage();
-        if (!active) return;
-        setUsage(normalizeAiUsage(raw));
-      } catch (cause) {
-        if (!active) return;
-        setUsageError(friendlyAiError(cause, "GET /admin/ai/usage"));
-      } finally {
-        if (active) setLoadingUsage(false);
+      const [usageRes, historyRes] = await Promise.allSettled([
+        getAdminAiUsage(),
+        getAdminRagHistory(),
+      ]);
+      if (!active) return;
+
+      const events =
+        historyRes.status === "fulfilled" && Array.isArray(historyRes.value)
+          ? historyRes.value
+          : [];
+      setHistoryEvents(events);
+
+      if (usageRes.status === "fulfilled") {
+        setUsage(normalizeAiUsage(usageRes.value, events));
+      } else {
+        setUsage(null);
+        setUsageError(friendlyAiError(usageRes.reason, "GET /admin/ai/usage"));
       }
+      setLoadingUsage(false);
     }
     void loadUsage();
     return () => {
@@ -181,20 +211,20 @@ export function AdminAiHub() {
     setAsking(true);
     setTurns((prev) => [
       ...prev,
-      { id: turnId, question: trimmed, modelUsed: chosenModel ?? (settings.chat_model || "Mặc định") },
+      {
+        id: turnId,
+        question: trimmed,
+        modelUsed: chosenModel ?? (settings.analysis_model || settings.chat_model || "Mặc định"),
+      },
     ]);
 
     try {
       const response = await askAdminAiChat(trimmed, chosenModel);
-      setTurns((prev) =>
-        prev.map((t) => (t.id === turnId ? { ...t, response } : t)),
-      );
+      setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, response } : t)));
       setUsageTick((v) => v + 1);
     } catch (cause) {
       const msg = friendlyAiError(cause, "POST /admin/ai/chat");
-      setTurns((prev) =>
-        prev.map((t) => (t.id === turnId ? { ...t, error: msg } : t)),
-      );
+      setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, error: msg } : t)));
     } finally {
       setAsking(false);
     }
@@ -205,8 +235,11 @@ export function AdminAiHub() {
     if (savingSettings) return;
     setSavingSettings(true);
     setSettingsError("");
+    const patch: AdminAiSettingsPatch = { mode: settings.mode };
+    if (settings.chat_model.trim()) patch.chat_model = settings.chat_model.trim();
+    if (settings.analysis_model.trim()) patch.analysis_model = settings.analysis_model.trim();
     try {
-      const updated = await updateAdminAiSettings(settings);
+      const updated = await updateAdminAiSettings(patch);
       setSettings(updated);
       toast.success("Đã lưu cài đặt mô hình và chế độ AI.");
     } catch (cause) {
@@ -218,19 +251,34 @@ export function AdminAiHub() {
     }
   }
 
+  async function handleTestProvider() {
+    if (testingProvider) return;
+    setTestingProvider(true);
+    setProviderTestResult(null);
+    try {
+      const result = await testAdminAiProvider();
+      setProviderTestResult(result);
+      toast.success(`Kết nối mô hình ${result.model} thành công.`);
+    } catch (cause) {
+      toast.error(friendlyAiError(cause, "POST /admin/ai/test"));
+    } finally {
+      setTestingProvider(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <AdminHeading
         eyebrow="Trí tuệ nhân tạo"
         title="Trung tâm Trợ lý AI"
-        description="Hỏi đáp phân tích dữ liệu cửa hàng, chọn mô hình AI linh hoạt, cấu hình chế độ vận hành và theo dõi mức sử dụng."
+        description="Hỏi đáp số liệu bán hàng, tồn kho và tài liệu RAG, chọn mô hình AI, kiểm tra kết nối và theo dõi nhật ký sử dụng."
         action={
           <Link
             href="/admin/rag"
             className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-bg px-4 text-body-sm font-semibold text-fg transition-colors hover:border-brand-400 hover:text-brand-700"
           >
             <BookOpenText aria-hidden className="size-4 text-brand-600" />
-            Kho tri thức RAG &amp; Playground
+            Kho tri thức RAG &amp; Reindex
           </Link>
         }
       />
@@ -247,14 +295,13 @@ export function AdminAiHub() {
           </TabsTrigger>
           <TabsTrigger value="usage" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
             <Activity aria-hidden className="size-4" />
-            Thống kê sử dụng
+            Thống kê &amp; Nhật ký
           </TabsTrigger>
         </TabsList>
 
         {/* TAB 1: ADMIN ASSISTANT CHAT */}
         <TabsContent value="chat" className="space-y-4">
           <section className="flex flex-col overflow-hidden rounded-xl border border-border bg-bg shadow-2xs">
-            {/* Top Chat Bar with Model Dropdown */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-bg-subtle/70 px-4 py-3">
               <div className="flex items-center gap-2.5">
                 <span className="grid size-9 place-items-center rounded-lg bg-brand-600 text-white">
@@ -265,8 +312,9 @@ export function AdminAiHub() {
                     Trợ lý quản trị CycleGo
                   </h2>
                   <p className="text-caption text-fg-muted">
-                    Chế độ hiện tại:{" "}
-                    <strong className="text-navy-900">{AI_MODE_META[settings.mode].label}</strong>
+                    Chế độ:{" "}
+                    <strong className="text-navy-900">{AI_MODE_META[settings.mode].label}</strong> (
+                    {AI_MODE_META[settings.mode].badge})
                   </p>
                 </div>
               </div>
@@ -278,10 +326,10 @@ export function AdminAiHub() {
                     aria-label="Chọn mô hình AI cho hội thoại"
                     value={selectedModel}
                     onChange={(e) => setSelectedModel(e.target.value)}
-                    className="h-9 min-w-48 rounded-lg border border-border bg-bg px-2.5 font-mono text-caption text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
+                    className="h-9 max-w-72 rounded-lg border border-border bg-bg px-2.5 font-mono text-caption text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
                   >
                     <option value="">
-                      Mặc định ({settings.chat_model || "theo hệ thống"})
+                      Mặc định ({settings.analysis_model || settings.chat_model || "theo cài đặt"})
                     </option>
                     {modelChoices.map((model) => (
                       <option key={model} value={model}>
@@ -312,7 +360,6 @@ export function AdminAiHub() {
               </div>
             ) : null}
 
-            {/* Chat Thread */}
             <div
               ref={threadRef}
               role="log"
@@ -327,10 +374,10 @@ export function AdminAiHub() {
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-navy-900">
-                      Hỏi trợ lý AI về doanh thu, kho hàng hoặc sản phẩm
+                      Hỏi trợ lý AI về doanh thu, nhập kho hoặc sản phẩm
                     </h3>
                     <p className="mt-1 text-body-sm text-fg-muted">
-                      Trợ lý kết hợp dữ liệu bán hàng và kho tri thức RAG để trả lời cùng số liệu, thẻ sản phẩm và nguồn trích dẫn.
+                      Trợ lý truy vấn trực tiếp số liệu doanh thu, xếp hạng SKU, gợi ý nhập kho 14 ngày và kho tri thức RAG.
                     </p>
                   </div>
                   <div className="grid gap-2 text-left sm:grid-cols-2">
@@ -491,7 +538,6 @@ export function AdminAiHub() {
               )}
             </div>
 
-            {/* Composer */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -516,19 +562,45 @@ export function AdminAiHub() {
           </section>
         </TabsContent>
 
-        {/* TAB 2: AI SETTINGS */}
+        {/* TAB 2: AI SETTINGS + PROVIDER TEST */}
         <TabsContent value="settings">
           <form
             onSubmit={handleSaveSettings}
             className="max-w-3xl space-y-5 rounded-xl border border-border bg-bg p-5 shadow-2xs"
           >
-            <div>
-              <h2 className="text-lg font-bold text-navy-900">Cài đặt mô hình &amp; chế độ AI</h2>
-              <p className="text-body-sm text-fg-muted">
-                Cấu hình mô hình trò chuyện, mô hình phân tích và mức cân bằng chi phí qua{" "}
-                <code className="font-mono text-caption">PATCH /admin/ai/settings</code>.
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-navy-900">
+                  Cài đặt mô hình &amp; chế độ AI
+                </h2>
+                <p className="text-body-sm text-fg-muted">
+                  Chọn mô hình Workers AI cho chatbot khách hàng, phân tích quản trị và ngân sách truy xuất RAG.
+                </p>
+              </div>
+              <StoreButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={testingProvider}
+                onClick={() => void handleTestProvider()}
+              >
+                <Zap aria-hidden className="size-4 text-brand-600" />
+                Kiểm tra kết nối AI
+              </StoreButton>
             </div>
+
+            {providerTestResult ? (
+              <div
+                role="status"
+                className="flex flex-wrap items-center gap-2 rounded-xl border border-success-600/25 bg-success-50 p-3 text-body-sm text-success-600"
+              >
+                <CheckCircle2 aria-hidden className="size-4 shrink-0" />
+                <span>
+                  Mô hình <strong className="font-mono">{providerTestResult.model}</strong> phản hồi:{" "}
+                  “{providerTestResult.answer}”
+                </span>
+              </div>
+            ) : null}
 
             {settingsError ? (
               <div
@@ -552,7 +624,7 @@ export function AdminAiHub() {
                   <StoreField
                     label="Mô hình trò chuyện (chat_model)"
                     htmlFor="ai-chat-model"
-                    hint="Dùng cho hội thoại trực tiếp và truy vấn nhanh."
+                    hint="Dùng cho chatbot cửa hàng và phản hồi nhanh."
                   >
                     {modelChoices.length > 0 ? (
                       <select
@@ -562,7 +634,7 @@ export function AdminAiHub() {
                         onChange={(e) =>
                           setSettings((prev) => ({ ...prev, chat_model: e.target.value }))
                         }
-                        className={cn(storeInputClasses, "font-mono text-body-sm")}
+                        className={cn(storeInputClasses, "font-mono text-caption")}
                       >
                         {!settings.chat_model ? <option value="">Chọn mô hình…</option> : null}
                         {modelChoices.map((model) => (
@@ -579,8 +651,8 @@ export function AdminAiHub() {
                         onChange={(e) =>
                           setSettings((prev) => ({ ...prev, chat_model: e.target.value }))
                         }
-                        placeholder="VD: gemini-2.5-flash"
-                        className={cn(storeInputClasses, "font-mono text-body-sm")}
+                        placeholder="@cf/mistralai/mistral-small-3.1-24b-instruct"
+                        className={cn(storeInputClasses, "font-mono text-caption")}
                       />
                     )}
                   </StoreField>
@@ -588,7 +660,7 @@ export function AdminAiHub() {
                   <StoreField
                     label="Mô hình phân tích (analysis_model)"
                     htmlFor="ai-analysis-model"
-                    hint="Dùng cho tác vụ tổng hợp số liệu và báo cáo chuyên sâu."
+                    hint="Dùng cho Trợ lý quản trị và Playground."
                   >
                     {modelChoices.length > 0 ? (
                       <select
@@ -598,7 +670,7 @@ export function AdminAiHub() {
                         onChange={(e) =>
                           setSettings((prev) => ({ ...prev, analysis_model: e.target.value }))
                         }
-                        className={cn(storeInputClasses, "font-mono text-body-sm")}
+                        className={cn(storeInputClasses, "font-mono text-caption")}
                       >
                         {!settings.analysis_model ? <option value="">Chọn mô hình…</option> : null}
                         {modelChoices.map((model) => (
@@ -615,8 +687,8 @@ export function AdminAiHub() {
                         onChange={(e) =>
                           setSettings((prev) => ({ ...prev, analysis_model: e.target.value }))
                         }
-                        placeholder="VD: gemini-2.5-pro"
-                        className={cn(storeInputClasses, "font-mono text-body-sm")}
+                        placeholder="@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+                        className={cn(storeInputClasses, "font-mono text-caption")}
                       />
                     )}
                   </StoreField>
@@ -624,7 +696,7 @@ export function AdminAiHub() {
 
                 <fieldset className="space-y-2.5">
                   <legend className="text-body-sm font-semibold text-navy-900">
-                    Chế độ vận hành (mode)
+                    Chế độ truy xuất (mode)
                   </legend>
                   <div className="grid gap-3 sm:grid-cols-3">
                     {(["economy", "balanced", "deep"] as const).map((mode) => {
@@ -674,14 +746,14 @@ export function AdminAiHub() {
           </form>
         </TabsContent>
 
-        {/* TAB 3: AI USAGE */}
+        {/* TAB 3: AI USAGE & HISTORY */}
         <TabsContent value="usage" className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-navy-900">Thống kê sử dụng AI</h2>
+              <h2 className="text-lg font-bold text-navy-900">Thống kê sử dụng &amp; Nhật ký AI</h2>
               <p className="text-caption text-fg-muted">
-                Theo dõi lượt gọi, lượng token và phân bổ theo mô hình từ{" "}
-                <code className="font-mono">GET /admin/ai/usage</code>.
+                Tổng hợp trực tiếp từ <code className="font-mono">GET /admin/ai/usage</code> và{" "}
+                <code className="font-mono">GET /admin/rag/history</code>.
               </p>
             </div>
             <StoreButton
@@ -713,50 +785,55 @@ export function AdminAiHub() {
             <>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <AdminKpiCard
-                  label="Tổng lượt gọi AI"
-                  value={numberFormat.format(usage.total_requests)}
+                  label="Tổng lượt hội thoại"
+                  value={numberFormat.format(usage.requests)}
                   icon={MessageSquare}
                   tone="brand"
                 />
                 <AdminKpiCard
-                  label="Tổng token tiêu thụ"
-                  value={numberFormat.format(usage.total_tokens)}
-                  hint={`Vào: ${numberFormat.format(usage.prompt_tokens)} · Ra: ${numberFormat.format(usage.completion_tokens)}`}
+                  label="Lượt gọi mô hình AI"
+                  value={numberFormat.format(usage.provider_calls)}
+                  hint="Bao gồm embedding & chat"
                   icon={Cpu}
                   tone="navy"
                 />
                 <AdminKpiCard
-                  label="Số mô hình đã dùng"
-                  value={numberFormat.format(usage.by_model.length)}
-                  icon={Sparkles}
-                  tone="success"
+                  label="Thời gian xử lý TB"
+                  value={`${numberFormat.format(usage.avg_elapsed_ms)} ms`}
+                  hint={`Tổng: ${numberFormat.format(usage.elapsed_ms)} ms`}
+                  icon={Clock}
+                  tone="warning"
                 />
                 <AdminKpiCard
-                  label="Chi phí ước tính (USD)"
-                  value={
-                    usage.estimated_cost_usd !== null
-                      ? `$${usage.estimated_cost_usd.toFixed(4)}`
-                      : "Chưa thống kê"
-                  }
+                  label="Tỷ lệ trúng bộ đệm"
+                  value={usage.cache_hit_rate !== null ? `${usage.cache_hit_rate}%` : "—"}
+                  hint="Trên 100 sự kiện gần nhất"
                   icon={Activity}
-                  tone="warning"
+                  tone="success"
                 />
               </div>
 
               <div className="grid gap-4 lg:grid-cols-2">
                 <section className="rounded-xl border border-border bg-bg p-4 sm:p-5">
                   <h3 className="mb-3 text-body font-semibold text-navy-900">
-                    Lượt sử dụng theo ngày
+                    Lượt hội thoại &amp; gọi AI theo ngày
                   </h3>
                   {usage.daily.length === 0 ? (
                     <p className="py-14 text-center text-caption text-fg-muted">
-                      Chưa có chuỗi dữ liệu sử dụng theo ngày.
+                      Chưa có sự kiện hội thoại nào trong lịch sử.
                     </p>
                   ) : (
                     <div className="h-64 w-full">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={usage.daily} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                        <BarChart
+                          data={usage.daily}
+                          margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                        >
+                          <CartesianGrid
+                            strokeDasharray="3 3"
+                            stroke="var(--border)"
+                            vertical={false}
+                          />
                           <XAxis
                             dataKey="date"
                             tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
@@ -777,7 +854,13 @@ export function AdminAiHub() {
                               fontSize: 12,
                             }}
                           />
-                          <Bar dataKey="requests" name="Lượt gọi" fill="#f97316" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="requests" name="Hội thoại" fill="#f97316" radius={[4, 4, 0, 0]} />
+                          <Bar
+                            dataKey="provider_calls"
+                            name="Lượt gọi AI"
+                            fill="#1e3a5f"
+                            radius={[4, 4, 0, 0]}
+                          />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -786,48 +869,87 @@ export function AdminAiHub() {
 
                 <section className="rounded-xl border border-border bg-bg p-4 sm:p-5">
                   <h3 className="mb-3 text-body font-semibold text-navy-900">
-                    Phân bổ theo mô hình
+                    Chủ đề câu hỏi phổ biến
                   </h3>
-                  {usage.by_model.length === 0 ? (
+                  {usage.by_topic.length === 0 ? (
                     <p className="py-14 text-center text-caption text-fg-muted">
-                      Chưa có số liệu phân bổ theo từng mô hình.
+                      Chưa có phân bổ chủ đề.
                     </p>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-body-sm">
-                        <thead className="border-b border-border text-caption text-fg-muted">
-                          <tr>
-                            <th className="py-2 pr-3">Mô hình</th>
-                            <th className="px-3 py-2 text-right">Lượt gọi</th>
-                            <th className="px-3 py-2 text-right">Token</th>
-                            <th className="py-2 pl-3 text-right">Chi phí</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
-                          {usage.by_model.map((row) => (
-                            <tr key={row.model}>
-                              <td className="py-2.5 pr-3 font-mono text-caption font-semibold text-navy-900">
-                                {row.model}
-                              </td>
-                              <td className="px-3 py-2.5 text-right tabular-nums">
-                                {numberFormat.format(row.requests)}
-                              </td>
-                              <td className="px-3 py-2.5 text-right tabular-nums">
-                                {numberFormat.format(row.tokens)}
-                              </td>
-                              <td className="py-2.5 pl-3 text-right tabular-nums text-fg-muted">
-                                {row.cost_usd !== null && row.cost_usd !== undefined
-                                  ? `$${row.cost_usd.toFixed(4)}`
-                                  : "—"}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <ul className="space-y-2.5">
+                      {usage.by_topic.map((row) => (
+                        <li
+                          key={row.topic}
+                          className="flex items-center justify-between gap-3 rounded-lg bg-bg-subtle px-3 py-2 text-body-sm"
+                        >
+                          <span className="font-medium text-navy-900">{row.label}</span>
+                          <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-caption font-semibold tabular-nums text-brand-700">
+                            {numberFormat.format(row.count)} lượt
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </section>
               </div>
+
+              {/* Recent AI Events Log */}
+              <section className="overflow-hidden rounded-xl border border-border bg-bg">
+                <div className="border-b border-border px-4 py-3">
+                  <h3 className="text-body font-semibold text-navy-900">
+                    Nhật ký sự kiện AI gần đây ({historyEvents.length})
+                  </h3>
+                </div>
+                {historyEvents.length === 0 ? (
+                  <p className="p-6 text-center text-caption text-fg-muted">
+                    Chưa có nhật ký sự kiện AI.
+                  </p>
+                ) : (
+                  <div className="max-h-80 overflow-auto">
+                    <table className="w-full text-left text-caption">
+                      <thead className="sticky top-0 border-b border-border bg-bg-subtle text-fg-muted">
+                        <tr className="h-10">
+                          <th className="px-4 py-2 font-semibold">Thời gian</th>
+                          <th className="px-4 py-2 font-semibold">Hành động</th>
+                          <th className="px-4 py-2 font-semibold">Chủ đề / Phiên bản</th>
+                          <th className="px-4 py-2 text-right font-semibold">Đoạn / SKU</th>
+                          <th className="px-4 py-2 text-right font-semibold">Gọi AI</th>
+                          <th className="px-4 py-2 text-right font-semibold">Thời gian</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {historyEvents.slice(0, 30).map((ev) => (
+                          <tr key={ev.id} className="h-10 hover:bg-bg-subtle/60">
+                            <td className="px-4 py-2 tabular-nums text-fg-muted">
+                              {ev.created_at
+                                ? eventDateFormat.format(new Date(ev.created_at))
+                                : "—"}
+                            </td>
+                            <td className="px-4 py-2 font-semibold text-navy-900">
+                              {aiActionLabel(ev.action)}
+                            </td>
+                            <td className="px-4 py-2 text-fg-muted">{aiTopicLabel(ev.topic)}</td>
+                            <td className="px-4 py-2 text-right tabular-nums text-fg-muted">
+                              {ev.chunks} / {ev.skus}
+                            </td>
+                            <td className="px-4 py-2 text-right tabular-nums">
+                              {ev.provider_calls}
+                              {ev.cache_hit ? (
+                                <span className="ml-1.5 rounded bg-success-50 px-1.5 py-0.5 text-[10px] font-semibold text-success-600">
+                                  cache
+                                </span>
+                              ) : null}
+                            </td>
+                            <td className="px-4 py-2 text-right tabular-nums text-fg-muted">
+                              {numberFormat.format(ev.elapsed_ms)} ms
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
             </>
           ) : null}
         </TabsContent>

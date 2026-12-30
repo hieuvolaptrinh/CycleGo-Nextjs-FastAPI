@@ -706,8 +706,8 @@ export function buildAtomicProductPayload(
     category_id: Number(draft.category_id),
     brand_id: draft.brand_id.trim() ? Number(draft.brand_id) : null,
     is_active: draft.is_active,
-    short_description: draft.short_description.trim() || null,
-    description: draft.description.trim() || null,
+    short_description: draft.short_description.trim(),
+    description: draft.description.trim(),
     image_urls: draft.image_urls.map((u) => u.trim()).filter(Boolean),
     ...(draft.product_type === "bicycle"
       ? {
@@ -749,4 +749,53 @@ export function buildAtomicProductPayload(
   };
 
   return payload;
+}
+
+/**
+ * Merges category-defined default attributes (`Record<string, string[]>`) into
+ * the product editor's axes and colorMeta without losing already entered values.
+ */
+export function mergeCategoryAttributesIntoDraft(
+  draft: AtomicProductDraft,
+  categoryAttributes: Record<string, string[]> | null | undefined,
+): AtomicProductDraft {
+  if (!categoryAttributes || Object.keys(categoryAttributes).length === 0) return draft;
+  const nextAxes: OptionAxisDraft[] = draft.axes.map((a) => ({ ...a, values: [...a.values] }));
+  const nextColorMeta: Record<string, ColorMediaMeta> = { ...draft.colorMeta };
+
+  for (const [rawKey, rawValues] of Object.entries(categoryAttributes)) {
+    const name = rawKey.trim();
+    if (!name || !Array.isArray(rawValues)) continue;
+    const cleanValues = [...new Set(rawValues.map((v) => String(v).trim()).filter(Boolean))];
+    const existingIdx = nextAxes.findIndex(
+      (a) => a.name.trim().toLowerCase() === name.toLowerCase(),
+    );
+
+    if (existingIdx >= 0) {
+      const existing = nextAxes[existingIdx];
+      const lower = new Set(existing.values.map((v) => v.toLowerCase()));
+      for (const val of cleanValues) {
+        if (!lower.has(val.toLowerCase())) {
+          existing.values.push(val);
+          lower.add(val.toLowerCase());
+        }
+      }
+    } else if (nextAxes.length < MAX_AXES) {
+      nextAxes.push({
+        id: `axis-cat-${slugifyToken(name) || nextAxes.length}`,
+        name,
+        values: cleanValues,
+      });
+    }
+
+    if (isColorAxisName(name)) {
+      for (const val of cleanValues) {
+        if (!nextColorMeta[val]) {
+          nextColorMeta[val] = { hex: resolveColorHex(val), image_urls: [] };
+        }
+      }
+    }
+  }
+
+  return { ...draft, axes: nextAxes, colorMeta: nextColorMeta };
 }

@@ -106,7 +106,7 @@ export function buildOrderStatusChartData(
 }
 
 export function analyticsPath(days: number): string {
-  const safeDays = [7, 30, 90].includes(days) ? days : 30;
+  const safeDays = Number.isInteger(days) && days >= 1 && days <= 366 ? days : 30;
   return `dashboard/analytics?days=${safeDays}`;
 }
 

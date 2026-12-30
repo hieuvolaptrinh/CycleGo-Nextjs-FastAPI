@@ -114,8 +114,8 @@ export type AdminProductAtomicPayload = {
   category_id: number;
   brand_id: number | null;
   is_active: boolean;
-  short_description: string | null;
-  description: string | null;
+  short_description: string;
+  description: string;
   image_urls: string[];
   bicycle_specs?: {
     wheel_size_inches: string | null;
@@ -196,6 +196,7 @@ export type AdminOrderItemSnapshot = {
   color_at_purchase: string | null;
   options_at_purchase?: Record<string, string> | null;
   color_hex?: string | null;
+  color_hex_at_purchase?: string | null;
   unit_price_minor: number;
   quantity: number;
   line_subtotal_minor: number;

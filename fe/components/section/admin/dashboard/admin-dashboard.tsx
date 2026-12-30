@@ -119,6 +119,7 @@ const ANALYTICS_WINDOWS = [
   { days: 7, label: "7 ngày" },
   { days: 30, label: "30 ngày" },
   { days: 90, label: "90 ngày" },
+  { days: 365, label: "1 năm" },
 ] as const;
 
 function formatBucketLabel(isoDate: string, period: RevenuePeriod, long = false): string {

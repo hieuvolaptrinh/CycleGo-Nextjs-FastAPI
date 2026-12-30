@@ -5,16 +5,23 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
+  AlertCircle,
   AlertTriangle,
+  ArrowDownUp,
   Boxes,
   Check,
   EyeOff,
+  History,
   Package,
   Pencil,
   Plus,
+  RefreshCw,
+  Save,
   Search,
+  Sparkles,
   Trash2,
 } from "lucide-react";
+import { toast } from "sonner";
 import { StoreButton, storeButtonVariants } from "@/components/storefront/button";
 import {
   Combobox,
@@ -32,9 +39,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { adminApi } from "@/lib/api";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { adminApi, ApiRequestError } from "@/lib/api";
+import {
+  bulkUpdateInventory,
+  listInventoryMovements,
+  type AdminInventoryMovement,
+} from "@/lib/api/admin-commerce";
 import { validateStockInput, variantAction } from "@/lib/admin-inventory";
-import { appendAdminNote } from "@/lib/admin-notes";
 import { formatVnd } from "@/lib/format";
 import type {
   AdminInventoryUpdateResponse,
@@ -51,7 +63,6 @@ import {
 } from "@/lib/variant-options";
 import { AdminDataTable } from "../layout/admin-data-table";
 import { AdminHeading, AdminKpiCard } from "../layout/admin-heading";
-import { AdminNotesPanel } from "../layout/admin-notes-panel";
 import { AdminPagination } from "../layout/admin-pagination";
 import { VariantEditor } from "./variant-editor";
 
@@ -59,6 +70,13 @@ type StockFilter = "all" | "out" | "low" | "healthy" | "hidden";
 type ProductOption = { value: string; label: string };
 
 const countFormat = new Intl.NumberFormat("vi-VN");
+const movementDateFormat = new Intl.DateTimeFormat("vi-VN", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 async function fetchAllProducts(signal: AbortSignal): Promise<AdminProduct[]> {
   const first = await adminApi.get<AdminProductsPage>("products?page=1&page_size=100", { signal });
@@ -107,6 +125,8 @@ export function AdminInventory() {
   const searchParams = useSearchParams();
   const requestedProductId = Number(searchParams.get("product_id") || "");
 
+  const [activeTab, setActiveTab] = useState<"stock" | "movements">("stock");
+
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [productsError, setProductsError] = useState("");
@@ -126,10 +146,20 @@ export function AdminInventory() {
   const [variantsAttempt, setVariantsAttempt] = useState(0);
 
   const [stockDrafts, setStockDrafts] = useState<Record<number, string>>({});
-  const [stockNotes, setStockNotes] = useState<Record<number, string>>({});
   const [stockErrors, setStockErrors] = useState<Record<number, string>>({});
   const [savingSku, setSavingSku] = useState<string | null>(null);
-  const [notesRefreshKey, setNotesRefreshKey] = useState(0);
+  const [bulkValue, setBulkValue] = useState("");
+  const [bulkSaving, setBulkSaving] = useState(false);
+
+  // Server movements state
+  const [movementSkuInput, setMovementSkuInput] = useState("");
+  const [movementSkuFilter, setMovementSkuFilter] = useState("");
+  const [movements, setMovements] = useState<AdminInventoryMovement[]>([]);
+  const [loadingMovements, setLoadingMovements] = useState(false);
+  const [loadingMoreMovements, setLoadingMoreMovements] = useState(false);
+  const [hasMoreMovements, setHasMoreMovements] = useState(false);
+  const [movementsError, setMovementsError] = useState("");
+  const [movementsTick, setMovementsTick] = useState(0);
 
   const [notice, setNotice] = useState("");
   const [editor, setEditor] = useState<AdminVariant | "new" | null>(null);
@@ -203,6 +233,57 @@ export function AdminInventory() {
     return () => controller.abort();
   }, [selectedId, variantsAttempt]);
 
+  // Load server inventory movements
+  useEffect(() => {
+    if (activeTab !== "movements") return;
+    const controller = new AbortController();
+    async function loadMovements() {
+      setLoadingMovements(true);
+      setMovementsError("");
+      try {
+        const items = await listInventoryMovements(
+          { sku: movementSkuFilter || undefined, limit: 50 },
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        setMovements(items);
+        setHasMoreMovements(items.length === 50);
+      } catch (cause) {
+        if (controller.signal.aborted) return;
+        setMovementsError(
+          cause instanceof ApiRequestError && [404, 405, 501].includes(cause.status)
+            ? "Endpoint GET /admin/inventory/movements chưa sẵn sàng trên máy chủ hiện tại."
+            : cause instanceof Error
+              ? cause.message
+              : "Không tải được lịch sử biến động kho.",
+        );
+      } finally {
+        if (!controller.signal.aborted) setLoadingMovements(false);
+      }
+    }
+    void loadMovements();
+    return () => controller.abort();
+  }, [activeTab, movementSkuFilter, movementsTick]);
+
+  async function loadOlderMovements() {
+    if (loadingMoreMovements || movements.length === 0) return;
+    const lastId = movements[movements.length - 1].id;
+    setLoadingMoreMovements(true);
+    try {
+      const older = await listInventoryMovements({
+        sku: movementSkuFilter || undefined,
+        limit: 50,
+        before: lastId,
+      });
+      setMovements((prev) => [...prev, ...older]);
+      setHasMoreMovements(older.length === 50);
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Không tải thêm được lịch sử kho.");
+    } finally {
+      setLoadingMoreMovements(false);
+    }
+  }
+
   const selectedProduct = useMemo(
     () => products.find((item) => item.id === selectedId) ?? null,
     [products, selectedId],
@@ -246,6 +327,15 @@ export function AdminInventory() {
     });
   }, [variants, stockFilter, skuSearch]);
 
+  const dirtyVariants = useMemo(
+    () =>
+      variants.filter((v) => {
+        const draftVal = (stockDrafts[v.id] ?? String(v.on_hand)).trim();
+        return draftVal !== String(v.on_hand);
+      }),
+    [variants, stockDrafts],
+  );
+
   const variantPageCount = Math.max(1, Math.ceil(filteredVariants.length / variantPageSize));
   const currentVariantPage = Math.min(variantPage, variantPageCount);
   const pagedVariants = filteredVariants.slice(
@@ -260,8 +350,7 @@ export function AdminInventory() {
           onHand: acc.onHand + item.on_hand,
           reserved: acc.reserved + item.reserved,
           available: acc.available + item.available_quantity,
-          attention:
-            acc.attention + (item.is_active && item.available_quantity <= 3 ? 1 : 0),
+          attention: acc.attention + (item.is_active && item.available_quantity <= 3 ? 1 : 0),
         }),
         { onHand: 0, reserved: 0, available: 0, attention: 0 },
       ),
@@ -283,7 +372,7 @@ export function AdminInventory() {
   const handleSaveStock = useCallback(
     async (event: FormEvent<HTMLFormElement>, variant: AdminVariant) => {
       event.preventDefault();
-      if (savingSku) return;
+      if (savingSku || bulkSaving) return;
 
       const raw = stockDrafts[variant.id] ?? String(variant.on_hand);
       const parsed = validateStockInput(raw);
@@ -294,9 +383,6 @@ export function AdminInventory() {
         }));
         return;
       }
-
-      const prevOnHand = variant.on_hand;
-      const reasonNote = (stockNotes[variant.id] ?? "").trim();
 
       setSavingSku(variant.sku);
       setStockErrors((previous) => {
@@ -324,18 +410,8 @@ export function AdminInventory() {
           ),
         );
         setStockDrafts((previous) => ({ ...previous, [variant.id]: String(updated.on_hand) }));
-        if (selectedId) {
-          const noteBody = reasonNote || `Điều chỉnh tồn kho từ ${prevOnHand} → ${updated.on_hand}`;
-          appendAdminNote(
-            "inventory",
-            selectedId,
-            noteBody,
-            `${updated.sku} (${prevOnHand} → ${updated.on_hand})`,
-          );
-          setStockNotes((prev) => ({ ...prev, [variant.id]: "" }));
-          setNotesRefreshKey((k) => k + 1);
-        }
         setNotice(`Đã cập nhật tồn kho ${updated.sku} thành ${updated.on_hand}.`);
+        setMovementsTick((v) => v + 1);
       } catch (cause) {
         setStockErrors((previous) => ({
           ...previous,
@@ -345,8 +421,87 @@ export function AdminInventory() {
         setSavingSku(null);
       }
     },
-    [savingSku, stockDrafts, stockNotes, selectedId],
+    [savingSku, bulkSaving, stockDrafts],
   );
+
+  function applyBulkValueToFiltered() {
+    const parsed = validateStockInput(bulkValue);
+    if (parsed.error || parsed.value === null) {
+      toast.error(parsed.error ?? "Nhập số lượng tồn kho hợp lệ.");
+      return;
+    }
+    setStockDrafts((prev) => {
+      const next = { ...prev };
+      for (const variant of filteredVariants) {
+        next[variant.id] = String(parsed.value);
+      }
+      return next;
+    });
+    toast.info(`Đã điền tồn = ${parsed.value} cho ${filteredVariants.length} SKU. Bấm “Lưu hàng loạt” để xác nhận.`);
+  }
+
+  async function handleBulkSave() {
+    if (bulkSaving || dirtyVariants.length === 0) return;
+    const nextErrors: Record<number, string> = {};
+    const payloadItems: Array<{ sku: string; on_hand: number }> = [];
+
+    for (const variant of dirtyVariants) {
+      const parsed = validateStockInput(stockDrafts[variant.id] ?? "");
+      if (parsed.error || parsed.value === null) {
+        nextErrors[variant.id] = parsed.error ?? "Tồn kho không hợp lệ.";
+      } else {
+        payloadItems.push({ sku: variant.sku, on_hand: parsed.value });
+      }
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setStockErrors((prev) => ({ ...prev, ...nextErrors }));
+      toast.error("Có dòng tồn kho chưa hợp lệ, vui lòng kiểm tra lại.");
+      return;
+    }
+
+    setBulkSaving(true);
+    setStockErrors({});
+    setNotice("");
+    try {
+      const updatedList = await bulkUpdateInventory(payloadItems);
+      const byId = new Map(updatedList.map((u) => [u.variant_id, u]));
+      setVariants((prev) =>
+        prev.map((item) => {
+          const hit = byId.get(item.id);
+          return hit
+            ? {
+                ...item,
+                on_hand: hit.on_hand,
+                reserved: hit.reserved,
+                available_quantity: hit.available_quantity,
+              }
+            : item;
+        }),
+      );
+      setStockDrafts((prev) => {
+        const next = { ...prev };
+        for (const hit of updatedList) {
+          next[hit.variant_id] = String(hit.on_hand);
+        }
+        return next;
+      });
+      const msg = `Đã cập nhật hàng loạt tồn kho cho ${updatedList.length} SKU.`;
+      setNotice(msg);
+      toast.success(msg);
+      setMovementsTick((v) => v + 1);
+    } catch (cause) {
+      const msg =
+        cause instanceof ApiRequestError && [404, 405, 501].includes(cause.status)
+          ? "Endpoint POST /admin/inventory/bulk chưa sẵn sàng trên máy chủ hiện tại."
+          : cause instanceof Error
+            ? cause.message
+            : "Cập nhật hàng loạt thất bại.";
+      toast.error(msg);
+    } finally {
+      setBulkSaving(false);
+    }
+  }
 
   async function confirmDelete() {
     if (!deleteTarget || !selectedProduct || deleting) return;
@@ -423,11 +578,10 @@ export function AdminInventory() {
       },
       {
         accessorKey: "on_hand",
-        header: "Điều chỉnh tồn & ghi chú",
+        header: "Tồn kho (on-hand)",
         cell: ({ row }) => {
           const variant = row.original;
           const draftValue = stockDrafts[variant.id] ?? String(variant.on_hand);
-          const noteValue = stockNotes[variant.id] ?? "";
           const rowError = stockErrors[variant.id];
           const dirty = draftValue.trim() !== String(variant.on_hand);
           const isSaving = savingSku === variant.sku;
@@ -435,7 +589,7 @@ export function AdminInventory() {
             <div>
               <form
                 noValidate
-                className="flex flex-wrap items-center gap-1.5"
+                className="flex items-center gap-1.5"
                 onSubmit={(event) => void handleSaveStock(event, variant)}
               >
                 <input
@@ -446,7 +600,7 @@ export function AdminInventory() {
                   aria-label={`Tồn kho cho ${variant.sku}`}
                   aria-invalid={Boolean(rowError)}
                   value={draftValue}
-                  disabled={isSaving}
+                  disabled={isSaving || bulkSaving}
                   onChange={(event) => {
                     setStockDrafts((previous) => ({
                       ...previous,
@@ -459,26 +613,17 @@ export function AdminInventory() {
                       return next;
                     });
                   }}
-                  className="h-9 w-20 rounded-md border border-border bg-bg px-2 text-right text-body-sm tabular-nums text-fg focus-visible:outline-2 focus-visible:outline-brand-600 aria-[invalid=true]:border-danger-600"
-                />
-                <input
-                  type="text"
-                  maxLength={120}
-                  placeholder="Ghi chú lý do…"
-                  aria-label={`Ghi chú điều chỉnh kho cho ${variant.sku}`}
-                  value={noteValue}
-                  disabled={isSaving}
-                  onChange={(event) =>
-                    setStockNotes((prev) => ({ ...prev, [variant.id]: event.target.value }))
-                  }
-                  className="h-9 w-36 rounded-md border border-border bg-bg px-2 text-caption text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-brand-600"
+                  className={cn(
+                    "h-9 w-24 rounded-md border bg-bg px-2.5 text-right text-body-sm tabular-nums text-fg focus-visible:outline-2 focus-visible:outline-brand-600 aria-[invalid=true]:border-danger-600",
+                    dirty ? "border-brand-600 bg-brand-50/40" : "border-border",
+                  )}
                 />
                 <StoreButton
                   type="submit"
                   variant="secondary"
                   size="sm"
                   loading={isSaving}
-                  disabled={!dirty || isSaving}
+                  disabled={!dirty || isSaving || bulkSaving}
                   aria-label={`Lưu tồn kho ${variant.sku}`}
                 >
                   {!isSaving ? <Check aria-hidden className="size-3.5" /> : null}
@@ -530,6 +675,19 @@ export function AdminInventory() {
               <StoreButton
                 variant="ghost"
                 className="size-9 px-0"
+                aria-label={`Xem biến động kho ${variant.sku}`}
+                title="Lịch sử biến động SKU"
+                onClick={() => {
+                  setMovementSkuInput(variant.sku);
+                  setMovementSkuFilter(variant.sku);
+                  setActiveTab("movements");
+                }}
+              >
+                <History aria-hidden className="size-4" />
+              </StoreButton>
+              <StoreButton
+                variant="ghost"
+                className="size-9 px-0"
                 aria-label={`Sửa biến thể ${variant.sku}`}
                 title="Sửa biến thể"
                 onClick={() => {
@@ -562,7 +720,80 @@ export function AdminInventory() {
         },
       },
     ],
-    [handleSaveStock, savingSku, stockDrafts, stockErrors, stockNotes],
+    [bulkSaving, handleSaveStock, savingSku, stockDrafts, stockErrors],
+  );
+
+  const movementColumns = useMemo<ColumnDef<AdminInventoryMovement, unknown>[]>(
+    () => [
+      {
+        accessorKey: "created_at",
+        header: "Thời gian",
+        cell: ({ row }) => (
+          <time className="text-caption tabular-nums text-fg-muted" dateTime={row.original.created_at}>
+            {movementDateFormat.format(new Date(row.original.created_at))}
+          </time>
+        ),
+      },
+      {
+        accessorKey: "sku",
+        header: "Mã SKU",
+        cell: ({ row }) => (
+          <span className="font-mono text-caption font-semibold text-navy-900">
+            {row.original.sku}
+          </span>
+        ),
+      },
+      {
+        id: "on_hand_delta",
+        header: "Biến động tồn (on-hand)",
+        accessorFn: (row) => row.on_hand_after - row.on_hand_before,
+        cell: ({ row }) => {
+          const delta = row.original.on_hand_after - row.original.on_hand_before;
+          return (
+            <div className="flex items-center gap-2 tabular-nums">
+              <span className="text-fg-muted">
+                {countFormat.format(row.original.on_hand_before)} →{" "}
+                <strong className="text-navy-900">{countFormat.format(row.original.on_hand_after)}</strong>
+              </span>
+              {delta !== 0 ? (
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                    delta > 0
+                      ? "bg-success-50 text-success-600"
+                      : "bg-danger-50 text-danger-600",
+                  )}
+                >
+                  {delta > 0 ? `+${delta}` : delta}
+                </span>
+              ) : null}
+            </div>
+          );
+        },
+      },
+      {
+        id: "reserved_delta",
+        header: "Giữ hàng (reserved)",
+        accessorFn: (row) => row.reserved_after - row.reserved_before,
+        cell: ({ row }) => {
+          const delta = row.original.reserved_after - row.original.reserved_before;
+          return (
+            <div className="flex items-center gap-2 tabular-nums text-fg-muted">
+              <span>
+                {countFormat.format(row.original.reserved_before)} →{" "}
+                {countFormat.format(row.original.reserved_after)}
+              </span>
+              {delta !== 0 ? (
+                <span className="rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-semibold text-navy-700">
+                  {delta > 0 ? `+${delta}` : delta}
+                </span>
+              ) : null}
+            </div>
+          );
+        },
+      },
+    ],
+    [],
   );
 
   const hideTarget = deleteTarget ? variantAction(deleteTarget) === "hide" : false;
@@ -571,8 +802,8 @@ export function AdminInventory() {
     <div className="space-y-5">
       <AdminHeading
         eyebrow="Sản phẩm & Kho"
-        title="Kho hàng &amp; Biến thể"
-        description="Tìm nhanh sản phẩm, lọc tình trạng tồn kho theo SKU, điều chỉnh số lượng và lưu nhật ký ghi chú kiểm kho."
+        title="Kho hàng, Cập nhật hàng loạt &amp; Biến động"
+        description="Điều chỉnh tồn kho từng SKU hoặc cập nhật nguyên tử hàng loạt và tra cứu nhật ký biến động tồn kho từ máy chủ."
         action={
           <>
             <Link
@@ -630,188 +861,352 @@ export function AdminInventory() {
         </p>
       ) : null}
 
-      {productsError ? (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl bg-danger-50 px-4 py-3 text-body-sm text-danger-600"
-        >
-          <span>{productsError}</span>
-          <StoreButton
-            variant="ghost"
-            size="sm"
-            onClick={() => setProductsAttempt((value) => value + 1)}
-          >
-            Thử lại
-          </StoreButton>
-        </div>
-      ) : null}
+      <Tabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val as "stock" | "movements")}
+        className="w-full space-y-4"
+      >
+        <TabsList className="h-11 w-full justify-start rounded-xl border border-border bg-bg p-1 sm:w-fit">
+          <TabsTrigger value="stock" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+            <Boxes aria-hidden className="size-4" />
+            Tồn kho &amp; Cập nhật hàng loạt
+          </TabsTrigger>
+          <TabsTrigger value="movements" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+            <ArrowDownUp aria-hidden className="size-4" />
+            Lịch sử biến động kho
+          </TabsTrigger>
+        </TabsList>
 
-      {variantsError ? (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-2 rounded-xl bg-danger-50 px-4 py-3 text-body-sm text-danger-600"
-        >
-          <span>{variantsError}</span>
-          <StoreButton
-            variant="ghost"
-            size="sm"
-            onClick={() => setVariantsAttempt((value) => value + 1)}
-          >
-            Thử lại
-          </StoreButton>
-        </div>
-      ) : null}
+        <TabsContent value="stock" className="space-y-4">
+          {productsError ? (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-3 rounded-xl bg-danger-50 px-4 py-3 text-body-sm text-danger-600"
+            >
+              <span>{productsError}</span>
+              <StoreButton
+                variant="ghost"
+                size="sm"
+                onClick={() => setProductsAttempt((value) => value + 1)}
+              >
+                Thử lại
+              </StoreButton>
+            </div>
+          ) : null}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <AdminDataTable
-          ariaLabel="Danh sách biến thể và tồn kho"
-          data={pagedVariants}
-          columns={columns}
-          loading={loadingProducts || loadingVariants}
-          showColumnToggle
-          getRowId={(row) => String(row.id)}
-          toolbar={
-            <div className="flex w-full flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-64 flex-1 max-w-md">
-                  <Combobox
-                    items={productOptions}
-                    value={selectedProductOption}
-                    itemToStringLabel={(item: ProductOption) => item.label}
-                    isItemEqualToValue={(a: ProductOption, b: ProductOption) =>
-                      a.value === b.value
-                    }
-                    onValueChange={(next: ProductOption | null) => {
-                      if (next) selectProduct(Number(next.value));
-                    }}
-                  >
-                    <ComboboxTrigger aria-label="Chọn sản phẩm quản lý kho" className="w-full">
-                      <span className="truncate">
-                        {selectedProductOption?.label ??
-                          (loadingProducts ? "Đang tải sản phẩm…" : "Chọn sản phẩm…")}
-                      </span>
-                    </ComboboxTrigger>
-                    <ComboboxContent className="min-w-72">
-                      <ComboboxSearch placeholder="Tìm nhanh sản phẩm…" />
-                      <ComboboxEmpty>Không tìm thấy sản phẩm</ComboboxEmpty>
-                      <ComboboxList>
-                        {(item: ProductOption) => (
-                          <ComboboxItem key={item.value} value={item}>
-                            {item.label}
-                          </ComboboxItem>
-                        )}
-                      </ComboboxList>
-                    </ComboboxContent>
-                  </Combobox>
+          {variantsError ? (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-2 rounded-xl bg-danger-50 px-4 py-3 text-body-sm text-danger-600"
+            >
+              <span>{variantsError}</span>
+              <StoreButton
+                variant="ghost"
+                size="sm"
+                onClick={() => setVariantsAttempt((value) => value + 1)}
+              >
+                Thử lại
+              </StoreButton>
+            </div>
+          ) : null}
+
+          <AdminDataTable
+            ariaLabel="Danh sách biến thể và tồn kho"
+            data={pagedVariants}
+            columns={columns}
+            loading={loadingProducts || loadingVariants}
+            showColumnToggle
+            getRowId={(row) => String(row.id)}
+            toolbar={
+              <div className="flex w-full flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-64 flex-1 max-w-md">
+                    <Combobox
+                      items={productOptions}
+                      value={selectedProductOption}
+                      itemToStringLabel={(item: ProductOption) => item.label}
+                      isItemEqualToValue={(a: ProductOption, b: ProductOption) =>
+                        a.value === b.value
+                      }
+                      onValueChange={(next: ProductOption | null) => {
+                        if (next) selectProduct(Number(next.value));
+                      }}
+                    >
+                      <ComboboxTrigger aria-label="Chọn sản phẩm quản lý kho" className="w-full">
+                        <span className="truncate">
+                          {selectedProductOption?.label ??
+                            (loadingProducts ? "Đang tải sản phẩm…" : "Chọn sản phẩm…")}
+                        </span>
+                      </ComboboxTrigger>
+                      <ComboboxContent className="min-w-72">
+                        <ComboboxSearch placeholder="Tìm nhanh sản phẩm…" />
+                        <ComboboxEmpty>Không tìm thấy sản phẩm</ComboboxEmpty>
+                        <ComboboxList>
+                          {(item: ProductOption) => (
+                            <ComboboxItem key={item.value} value={item}>
+                              {item.label}
+                            </ComboboxItem>
+                          )}
+                        </ComboboxList>
+                      </ComboboxContent>
+                    </Combobox>
+                  </div>
+
+                  <label className="relative min-w-52">
+                    <span className="sr-only">Tìm SKU hoặc phân loại</span>
+                    <Search
+                      aria-hidden
+                      className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
+                    />
+                    <input
+                      type="search"
+                      value={skuSearch}
+                      onChange={(e) => {
+                        setSkuSearch(e.target.value);
+                        setVariantPage(1);
+                      }}
+                      placeholder="Lọc SKU, màu, size…"
+                      className="h-10 w-full rounded-lg border border-border bg-bg pl-9 pr-3 text-body-sm text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
+                    />
+                  </label>
                 </div>
 
-                <label className="relative min-w-52">
-                  <span className="sr-only">Tìm SKU hoặc phân loại</span>
-                  <Search
-                    aria-hidden
-                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
-                  />
-                  <input
-                    type="search"
-                    value={skuSearch}
-                    onChange={(e) => {
-                      setSkuSearch(e.target.value);
-                      setVariantPage(1);
-                    }}
-                    placeholder="Lọc SKU, màu, size…"
-                    className="h-10 w-full rounded-lg border border-border bg-bg pl-9 pr-3 text-body-sm text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
-                  />
-                </label>
-              </div>
-
-              <div role="group" aria-label="Lọc tình trạng tồn kho" className="flex flex-wrap gap-1.5">
-                {(
-                  [
-                    { value: "all", label: `Tất cả (${variants.length})` },
-                    { value: "out", label: "Hết hàng" },
-                    { value: "low", label: "Sắp hết (≤ 3)" },
-                    { value: "healthy", label: "Còn nhiều (> 3)" },
-                    { value: "hidden", label: "Đã ẩn" },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    aria-pressed={stockFilter === opt.value}
-                    onClick={() => {
-                      setStockFilter(opt.value);
-                      setVariantPage(1);
-                    }}
-                    className={cn(
-                      "h-8 rounded-lg px-3 text-caption font-medium transition-colors",
-                      stockFilter === opt.value
-                        ? "bg-brand-600 text-white"
-                        : "bg-navy-50 text-navy-700 hover:bg-navy-100",
-                    )}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div
+                    role="group"
+                    aria-label="Lọc tình trạng tồn kho"
+                    className="flex flex-wrap gap-1.5"
                   >
-                    {opt.label}
-                  </button>
-                ))}
+                    {(
+                      [
+                        { value: "all", label: `Tất cả (${variants.length})` },
+                        { value: "out", label: "Hết hàng" },
+                        { value: "low", label: "Sắp hết (≤ 3)" },
+                        { value: "healthy", label: "Còn nhiều (> 3)" },
+                        { value: "hidden", label: "Đã ẩn" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        aria-pressed={stockFilter === opt.value}
+                        onClick={() => {
+                          setStockFilter(opt.value);
+                          setVariantPage(1);
+                        }}
+                        className={cn(
+                          "h-8 rounded-lg px-3 text-caption font-medium transition-colors",
+                          stockFilter === opt.value
+                            ? "bg-brand-600 text-white"
+                            : "bg-navy-50 text-navy-700 hover:bg-navy-100",
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Bulk Stock Controls (POST /admin/inventory/bulk) */}
+                  {variants.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-bg-subtle px-2.5 py-1.5">
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        inputMode="numeric"
+                        aria-label="Số lượng tồn kho điền hàng loạt"
+                        placeholder="Đặt tồn…"
+                        value={bulkValue}
+                        disabled={bulkSaving}
+                        onChange={(e) => setBulkValue(e.target.value)}
+                        className="h-8 w-24 rounded-md border border-border bg-bg px-2 text-right text-caption tabular-nums text-fg"
+                      />
+                      <StoreButton
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="h-8"
+                        disabled={!bulkValue.trim() || bulkSaving || filteredVariants.length === 0}
+                        onClick={applyBulkValueToFiltered}
+                      >
+                        <Sparkles aria-hidden className="size-3.5 text-brand-600" />
+                        Điền ({filteredVariants.length})
+                      </StoreButton>
+                      <StoreButton
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        className="h-8"
+                        loading={bulkSaving}
+                        disabled={dirtyVariants.length === 0 || bulkSaving}
+                        onClick={() => void handleBulkSave()}
+                      >
+                        <Save aria-hidden className="size-3.5" />
+                        Lưu hàng loạt ({dirtyVariants.length})
+                      </StoreButton>
+                    </div>
+                  ) : null}
+                </div>
               </div>
+            }
+            emptyState={
+              <div className="grid justify-items-center gap-2 px-4 py-12 text-center">
+                <Boxes aria-hidden className="size-8 text-fg-muted" />
+                <h2 className="font-semibold text-navy-900">
+                  {!selectedProduct
+                    ? "Chưa có sản phẩm"
+                    : variants.length === 0
+                      ? "Chưa có biến thể nào"
+                      : "Không có SKU khớp bộ lọc"}
+                </h2>
+                {selectedProduct && variants.length > 0 ? (
+                  <StoreButton
+                    variant="secondary"
+                    onClick={() => {
+                      setStockFilter("all");
+                      setSkuSearch("");
+                    }}
+                  >
+                    Xóa bộ lọc
+                  </StoreButton>
+                ) : selectedProduct ? (
+                  <StoreButton variant="secondary" onClick={() => setEditor("new")}>
+                    Thêm biến thể đầu tiên
+                  </StoreButton>
+                ) : null}
+              </div>
+            }
+            footer={
+              filteredVariants.length > 0 ? (
+                <AdminPagination
+                  ariaLabel="Phân trang biến thể"
+                  page={currentVariantPage}
+                  pageSize={variantPageSize}
+                  total={filteredVariants.length}
+                  loading={false}
+                  sizeOptions={[12, 24, 48]}
+                  onPageChange={setVariantPage}
+                  onPageSizeChange={(size) => {
+                    setVariantPageSize(size);
+                    setVariantPage(1);
+                  }}
+                />
+              ) : null
+            }
+          />
+        </TabsContent>
+
+        {/* SERVER INVENTORY MOVEMENTS TAB */}
+        <TabsContent value="movements" className="space-y-4">
+          {movementsError ? (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-warning-50 px-4 py-3 text-body-sm text-warning-600"
+            >
+              <span className="flex items-center gap-2">
+                <AlertCircle aria-hidden className="size-4 shrink-0" />
+                {movementsError}
+              </span>
+              <StoreButton
+                variant="secondary"
+                size="sm"
+                onClick={() => setMovementsTick((v) => v + 1)}
+              >
+                Thử lại
+              </StoreButton>
             </div>
-          }
-          emptyState={
-            <div className="grid justify-items-center gap-2 px-4 py-12 text-center">
-              <Boxes aria-hidden className="size-8 text-fg-muted" />
-              <h2 className="font-semibold text-navy-900">
-                {!selectedProduct
-                  ? "Chưa có sản phẩm"
-                  : variants.length === 0
-                    ? "Chưa có biến thể nào"
-                    : "Không có SKU khớp bộ lọc"}
-              </h2>
-              {selectedProduct && variants.length > 0 ? (
-                <StoreButton
-                  variant="secondary"
-                  onClick={() => {
-                    setStockFilter("all");
-                    setSkuSearch("");
+          ) : null}
+
+          <AdminDataTable
+            ariaLabel="Lịch sử biến động tồn kho"
+            data={movements}
+            columns={movementColumns}
+            loading={loadingMovements}
+            getRowId={(row) => String(row.id)}
+            toolbar={
+              <div className="flex w-full flex-wrap items-center justify-between gap-3">
+                <form
+                  role="search"
+                  className="flex flex-wrap items-center gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    setMovementSkuFilter(movementSkuInput.trim());
                   }}
                 >
-                  Xóa bộ lọc
-                </StoreButton>
-              ) : selectedProduct ? (
-                <StoreButton variant="secondary" onClick={() => setEditor("new")}>
-                  Thêm biến thể đầu tiên
-                </StoreButton>
-              ) : null}
-            </div>
-          }
-          footer={
-            filteredVariants.length > 0 ? (
-              <AdminPagination
-                ariaLabel="Phân trang biến thể"
-                page={currentVariantPage}
-                pageSize={variantPageSize}
-                total={filteredVariants.length}
-                loading={false}
-                sizeOptions={[12, 24, 48]}
-                onPageChange={setVariantPage}
-                onPageSizeChange={(size) => {
-                  setVariantPageSize(size);
-                  setVariantPage(1);
-                }}
-              />
-            ) : null
-          }
-        />
+                  <label className="relative min-w-56">
+                    <span className="sr-only">Lọc lịch sử biến động theo mã SKU</span>
+                    <Search
+                      aria-hidden
+                      className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
+                    />
+                    <input
+                      type="search"
+                      value={movementSkuInput}
+                      onChange={(e) => setMovementSkuInput(e.target.value)}
+                      placeholder="Nhập chính xác mã SKU để lọc…"
+                      className="h-10 w-full rounded-lg border border-border bg-bg pl-9 pr-3 font-mono text-caption text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
+                    />
+                  </label>
+                  <StoreButton type="submit" variant="secondary" size="sm" className="h-10">
+                    Lọc SKU
+                  </StoreButton>
+                  {movementSkuFilter ? (
+                    <StoreButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setMovementSkuInput("");
+                        setMovementSkuFilter("");
+                      }}
+                    >
+                      Xóa lọc
+                    </StoreButton>
+                  ) : null}
+                </form>
 
-        {selectedProduct ? (
-          <AdminNotesPanel
-            key={`${selectedProduct.id}-${notesRefreshKey}`}
-            entity="inventory"
-            entityId={selectedProduct.id}
-            title="Nhật ký ghi chú kho"
-            placeholder="VD: Nhập thêm lô hàng ngày 30/12, kiểm kê kho thực tế…"
-            className="self-start"
+                <StoreButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={loadingMovements}
+                  onClick={() => setMovementsTick((v) => v + 1)}
+                >
+                  <RefreshCw aria-hidden className="size-3.5" />
+                  Làm mới
+                </StoreButton>
+              </div>
+            }
+            emptyState={
+              <div className="grid justify-items-center gap-2 px-4 py-12 text-center">
+                <History aria-hidden className="size-8 text-fg-muted" />
+                <p className="font-semibold text-navy-900">
+                  {movementSkuFilter
+                    ? `Chưa có biến động kho cho SKU “${movementSkuFilter}”`
+                    : "Chưa có lịch sử biến động tồn kho"}
+                </p>
+                <p className="text-body-sm text-fg-muted">
+                  Mọi lần điều chỉnh tồn kho, giữ hàng và trừ kho đơn hàng đều được máy chủ ghi nhận tại đây.
+                </p>
+              </div>
+            }
+            footer={
+              hasMoreMovements ? (
+                <div className="flex justify-center border-t border-border p-3">
+                  <StoreButton
+                    variant="secondary"
+                    size="sm"
+                    loading={loadingMoreMovements}
+                    onClick={() => void loadOlderMovements()}
+                  >
+                    Tải thêm lịch sử cũ hơn
+                  </StoreButton>
+                </div>
+              ) : null
+            }
           />
-        ) : null}
-      </div>
+        </TabsContent>
+      </Tabs>
 
       {editor && selectedProduct ? (
         <VariantEditor

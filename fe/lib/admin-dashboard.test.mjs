@@ -99,5 +99,6 @@ test("analyticsPath clamps allowed days values cleanly", () => {
   assert.equal(analyticsPath(7), "dashboard/analytics?days=7");
   assert.equal(analyticsPath(30), "dashboard/analytics?days=30");
   assert.equal(analyticsPath(90), "dashboard/analytics?days=90");
+  assert.equal(analyticsPath(365), "dashboard/analytics?days=365");
   assert.equal(analyticsPath(999), "dashboard/analytics?days=30");
 });

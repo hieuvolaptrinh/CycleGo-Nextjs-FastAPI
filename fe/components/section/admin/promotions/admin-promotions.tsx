@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { CalendarClock, Flame, Layers, Pencil, Plus, Search, TicketPercent, Trash2 } from "lucide-react";
+import { Award, CalendarClock, Flame, Layers, Pencil, Plus, Search, TicketPercent, Trash2 } from "lucide-react";
 import { StoreButton } from "@/components/storefront/button";
 import {
   Dialog,
@@ -32,6 +32,7 @@ import type {
 import { cn } from "@/lib/utils";
 import { AdminDataTable } from "../layout/admin-data-table";
 import { AdminHeading, AdminKpiCard } from "../layout/admin-heading";
+import { AdminVipTiersManager } from "../customers/admin-vip-tiers";
 import { ComboPromotionEditor } from "./combo-promotion-editor";
 import { SalePromotionEditor } from "./sale-promotion-editor";
 
@@ -99,8 +100,10 @@ function summarizeNames(names: string[], emptyFallback: string): string {
   return `${names.slice(0, 2).join(", ")} +${names.length - 2}`;
 }
 
+type PromotionTab = AdminPromotionKind | "vip";
+
 export function AdminPromotions() {
-  const [tab, setTab] = useState<AdminPromotionKind>("sale");
+  const [tab, setTab] = useState<PromotionTab>("sale");
   const [sales, setSales] = useState<AdminPromotion[]>([]);
   const [combos, setCombos] = useState<AdminPromotion[]>([]);
   const [products, setProducts] = useState<AdminProduct[]>([]);
@@ -167,7 +170,10 @@ export function AdminPromotions() {
   );
   const canCreateCombo = hasBicycle && hasAccessory;
 
-  const activeItems = tab === "sale" ? sales : combos;
+  const activeItems = useMemo(
+    () => (tab === "sale" ? sales : tab === "combo" ? combos : []),
+    [tab, sales, combos],
+  );
   const now = useMemo(() => new Date(loadedAt), [loadedAt]);
 
   const allStats = useMemo(() => {
@@ -201,7 +207,7 @@ export function AdminPromotions() {
     [activeItems, statusFilter, query, productNameById, now],
   );
 
-  function switchTab(nextTab: AdminPromotionKind) {
+  function switchTab(nextTab: PromotionTab) {
     if (nextTab === tab) return;
     setTab(nextTab);
     setStatusFilter("all");
@@ -470,7 +476,7 @@ export function AdminPromotions() {
             >
               <Plus aria-hidden /> Tạo đợt sale
             </StoreButton>
-          ) : (
+          ) : tab === "combo" ? (
             <StoreButton
               disabled={loading || !canCreateCombo}
               onClick={() => {
@@ -480,7 +486,7 @@ export function AdminPromotions() {
             >
               <Plus aria-hidden /> Tạo combo
             </StoreButton>
-          )
+          ) : undefined
         }
       />
 
@@ -546,6 +552,21 @@ export function AdminPromotions() {
             {combos.length}
           </span>
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "vip"}
+          onClick={() => switchTab("vip")}
+          className={cn(
+            "inline-flex min-h-11 items-center gap-2 border-b-2 px-4 text-body-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand-600",
+            tab === "vip"
+              ? "border-brand-600 text-navy-900"
+              : "border-transparent text-fg-muted hover:text-fg",
+          )}
+        >
+          <Award aria-hidden className="size-4 text-brand-600" />
+          <span>Hạng VIP</span>
+        </button>
       </div>
 
       {notice ? (
@@ -566,6 +587,9 @@ export function AdminPromotions() {
         </div>
       ) : null}
 
+      {tab === "vip" ? (
+        <AdminVipTiersManager />
+      ) : (
       <AdminDataTable
         ariaLabel={tab === "sale" ? "Danh sách đợt sale" : "Danh sách combo ưu đãi"}
         data={visiblePromotions}
@@ -674,6 +698,7 @@ export function AdminPromotions() {
           </div>
         }
       />
+      )}
 
       {saleEditor ? (
         <SalePromotionEditor

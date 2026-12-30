@@ -72,6 +72,25 @@ test("buildCategoryCreatePayload and buildCategoryUpdatePayload trim values and 
     buildCategoryUpdatePayload(original, { name: "Xe địa hình", slug: "xe-dia-hinh" }),
     { slug: "xe-dia-hinh" },
   );
+  assert.deepEqual(
+    buildCategoryCreatePayload({
+      name: "Xe trợ lực",
+      slug: "xe-tro-luc",
+      attributes: { " Pin ": ["36V", "48V", "36V"], "Size": ["M", "L"] },
+    }),
+    {
+      name: "Xe trợ lực",
+      slug: "xe-tro-luc",
+      attributes: { Pin: ["36V", "48V"], Size: ["M", "L"] },
+    },
+  );
+  assert.deepEqual(
+    buildCategoryUpdatePayload(
+      { ...original, attributes: { Size: ["S", "M"] } },
+      { name: "Xe địa hình", slug: "demo-mtb", attributes: { Size: ["S", "M", "L"] } },
+    ),
+    { attributes: { Size: ["S", "M", "L"] } },
+  );
 });
 
 test("getCategoryDeleteState disables delete with inline reason when product_count > 0", () => {

@@ -18,6 +18,7 @@ const shopLinks = [
 ];
 
 const cartLink = { label: "Giỏ hàng", href: "/cart" };
+const homeLink = { label: "Trang chủ", href: "/" };
 
 const footerGroups = [
   {
@@ -108,7 +109,7 @@ function ShopHeaderContent() {
           aria-label="Điều hướng chính"
           className="col-span-2 row-start-3 flex min-w-0 items-center justify-between gap-x-2 overflow-x-auto border-t border-zinc-100 md:col-span-3 md:row-start-2 md:justify-center md:gap-x-8 xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:border-0"
         >
-          {[...shopLinks, cartLink].map(({ label, href }) => (
+          {[homeLink, ...shopLinks].map(({ label, href }) => (
             <Link
               key={href}
               href={href}

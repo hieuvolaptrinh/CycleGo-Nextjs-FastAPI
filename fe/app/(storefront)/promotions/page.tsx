@@ -1,13 +1,11 @@
-import type { Metadata } from "next"
-
-import { PromotionsSection } from "@/components/section/user/promotions/promotions-section"
+import type { Metadata } from "next";
+import { PromotionsSection } from "@/components/section/user/promotions/promotions-section";
 
 export const metadata: Metadata = {
-  title: "Promotions & Deals",
-  description:
-    "Save 10% on 2+ eligible bike parts or ₫200,000 when pairing any bike with TrailGrip Pedals. Strongest discount applies automatically.",
-}
+  title: "Khuyến mãi xe đạp và phụ kiện",
+  description: "Xem giá ưu đãi, số tiền tiết kiệm và thời hạn khuyến mãi cho xe đạp và phụ kiện tại CycleGo.",
+};
 
 export default function PromotionsPage() {
-  return <PromotionsSection />
+  return <PromotionsSection />;
 }

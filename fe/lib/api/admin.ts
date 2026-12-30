@@ -50,6 +50,8 @@ export function createAdminApi(
       }),
     patch: <T>(path: string, body: unknown, options?: RequestInit) =>
       send<T>(path, { ...options, method: "PATCH", body: JSON.stringify(body) }),
+    put: <T>(path: string, body: unknown, options?: RequestInit) =>
+      send<T>(path, { ...options, method: "PUT", body: JSON.stringify(body) }),
     delete: <T = void>(path: string, options?: RequestInit) => send<T>(path, { ...options, method: "DELETE" }),
   };
 }

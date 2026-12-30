@@ -12,6 +12,7 @@ export type AdminCustomerSummary = {
   email: string | null;
   phone_number: string | null;
   created_at?: string | null;
+  group_id?: number | null;
   order_count: number;
   total_spent_minor: number;
   vip_tier: AdminVipTier | null;

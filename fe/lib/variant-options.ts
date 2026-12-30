@@ -87,6 +87,7 @@ export type VariantOptionSource = {
   color_at_purchase?: string | null;
   size_at_purchase?: string | null;
   color_hex?: string | null;
+  color_hex_at_purchase?: string | null;
 };
 
 /**
@@ -198,7 +199,10 @@ export function buildVariantAxes(variants: readonly SelectableVariant[]): Dynami
       }
       axisValues.get(axis)!.push(value);
       if (isColorAxisName(axis) && !colorHexByValue.has(value)) {
-        colorHexByValue.set(value, resolveColorHex(value, variant.color_hex));
+        colorHexByValue.set(
+          value,
+          resolveColorHex(value, variant.color_hex ?? variant.color_hex_at_purchase),
+        );
       }
       if (variant.available_quantity > 0) {
         stockByAxisValue.add(`${axis}\u0000${value}`);

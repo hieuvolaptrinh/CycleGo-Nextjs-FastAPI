@@ -68,6 +68,7 @@ export type CustomerOrderItem = {
   color_at_purchase: string | null
   options_at_purchase?: Record<string, string> | null
   color_hex?: string | null
+  color_hex_at_purchase?: string | null
   unit_price_minor: number
   quantity: number
   line_subtotal_minor: number

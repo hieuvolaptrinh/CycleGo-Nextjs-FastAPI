@@ -6,3 +6,17 @@ export function catalogSearchHref(fields: FormData) {
   }
   return params.size ? `/products?${params}` : "/products";
 }
+
+/** API path for search suggestions. `filters` uses the /products page parameters. */
+export function suggestionPath(text: string, filters = "") {
+  const page = new URLSearchParams(filters);
+  const query = new URLSearchParams({ q: text, page_size: "5" });
+  const type = page.get("type");
+  if (type) query.set("product_type", type === "bike" ? "bicycle" : "accessory");
+  for (const [from, to] of [["category", "category"], ["minPrice", "min_price"], ["maxPrice", "max_price"]]) {
+    const value = page.get(from);
+    if (value) query.set(to, value);
+  }
+  if (page.get("inStock")) query.set("in_stock", "true");
+  return `/products?${query}`;
+}

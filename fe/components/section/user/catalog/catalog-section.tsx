@@ -10,6 +10,7 @@ import { readCategoryFacets, readListingDetail, readProducts } from "./catalog-d
 import { ListingSkeleton } from "./catalog-skeleton";
 import { CatalogFilterPanel } from "./catalog-filter-panel";
 import { CatalogHero } from "./catalog-hero";
+import { CatalogSearch } from "./catalog-search";
 import { ListingCard } from "./listing-card";
 
 const money = (value: string) => `${Number(value).toLocaleString("vi-VN")} ₫`;
@@ -108,6 +109,7 @@ export async function CatalogSection({ searchParams }: Pick<PageProps<"/products
             </Link>
           </div>
         )}
+        <CatalogSearch q={fields.q} query={link({ q: "" }).split("?")[1] ?? ""} label={`Tìm trong ${categoryName ? categoryName.toLowerCase() : typeName}`} />
       </div>
 
       <div className="mt-6 grid items-start gap-5 lg:mt-8 lg:grid-cols-[220px_minmax(0,1fr)]">
@@ -153,7 +155,7 @@ export async function CatalogSection({ searchParams }: Pick<PageProps<"/products
             <Link key={slug} href={`${link({ category: slug })}#ket-qua`} aria-current={slug === fields.category ? "true" : undefined}
               className="group rounded-[8px] text-sm font-semibold text-navy-900 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600">
               <span className={cn(
-                "block aspect-[5/3] overflow-hidden rounded-[8px] bg-[#f3f3f3]",
+                "block aspect-[3/2] overflow-hidden rounded-[8px] bg-[#f3f3f3]",
                 slug === fields.category && slug && "outline-2 outline-offset-2 outline-brand-600",
               )}>
                 {image && (

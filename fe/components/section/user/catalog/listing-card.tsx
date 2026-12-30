@@ -9,7 +9,6 @@ import type { StoreProductCardModel } from "@/components/storefront/product-card
 import type { ListingDetail } from "./catalog-data";
 import { getColorSwatchHex } from "./types";
 
-const badge = "rounded-[4px] px-2.5 py-1 text-xs leading-[18px]";
 
 export function ListingCard({ product, detail }: { product: StoreProductCardModel; detail?: ListingDetail }) {
   const variants = detail?.variants ?? [];
@@ -33,21 +32,23 @@ export function ListingCard({ product, detail }: { product: StoreProductCardMode
 
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-[8px] border border-neutral-200 bg-white transition-colors focus-within:border-navy-900 hover:border-navy-900">
-      <div className="relative aspect-square overflow-hidden bg-[#f3f3f3]">
+      {/* Photos always fill the width and sit in the middle. Only tall photos lose their top and bottom. */}
+      <div className="relative aspect-square overflow-hidden bg-[#fbf8f5]">
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={image} alt="" loading="lazy"
-            className={cn("absolute inset-0 size-full object-cover", !product.in_stock && "opacity-60")} />
+            className={cn("absolute inset-x-0 top-1/2 h-auto w-full -translate-y-1/2", !product.in_stock && "opacity-35")} />
         ) : (
           <Bike aria-hidden="true" className="absolute inset-0 m-auto size-14 text-neutral-400" />
         )}
-        <div className="absolute top-3 left-3 flex flex-wrap gap-2 sm:top-4 sm:left-4">
-          {!product.in_stock && <span className={cn(badge, "bg-navy-900 text-white")}>Hết hàng</span>}
-          {sale !== undefined && (
-            <span className={cn(badge, "bg-white text-brand-700")}>-{Math.round((1 - sale / price) * 100)}%</span>
-          )}
-          {detail?.frameMaterial && <span className={cn(badge, "bg-white text-navy-900")}>{detail.frameMaterial}</span>}
-        </div>
+        {sale !== undefined && (
+          <span className="absolute top-3 left-3 rounded-[4px] bg-white px-2.5 py-1 text-xs leading-[18px] text-brand-700 sm:top-4 sm:left-4">
+            -{Math.round((1 - sale / price) * 100)}%
+          </span>
+        )}
+        {!product.in_stock && (
+          <span className="absolute inset-0 grid place-items-center text-lg font-semibold text-neutral-600 sm:text-xl">Hết hàng</span>
+        )}
         <span aria-hidden="true"
           className="absolute inset-x-0 bottom-0 flex h-12 translate-y-full items-center justify-center gap-2 bg-navy-900 text-sm font-semibold text-white transition-transform duration-200 group-focus-within:translate-y-0 group-hover:translate-y-0 motion-reduce:transition-none">
           Xem chi tiết <ArrowRight className="size-4" />

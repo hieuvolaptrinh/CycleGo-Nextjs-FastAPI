@@ -386,6 +386,30 @@ def test_validation_conflicts_missing_refs_and_filters(client, users, catalog_re
     assert bike["id"] != acc["id"]
 
 
+def test_editor_round_trip_partial_ebike_matrix(client, users, catalog_refs):
+    from itertools import product
+
+    headers = users["admin"]["headers"]
+    combinations = product(("Đen", "Đỏ", "Trắng"), ("M", "L"), ("10Ah", "15Ah"), ("Pro", "Standard"))
+    rows = [
+        dict(sku=f"EB-{index}", options={"Màu sắc": color, "Size": size, "Pin": battery, "Bản": edition},
+             unit_price_minor=12_000_000 + index * 100_000, on_hand=index, is_active=True,
+             image_urls=[f"/ebike-{index}.jpg"])
+        for index, (color, size, battery, edition) in enumerate(combinations)
+        if index != 7
+    ]
+    created = client.post(URL + "/with-variants", headers=headers, json=_bike_payload(catalog_refs, variants=rows))
+    assert created.status_code == 201, created.text
+    item = created.json()["data"]
+    saved = client.get(f"{URL}/{item['id']}/editor", headers=headers).json()["data"]
+    assert len(saved["variants"]) == 23
+    by_sku = {v["sku"]: v for v in saved["variants"]}
+    for row in rows:
+        assert all(by_sku[row["sku"]][field] == value for field, value in row.items())
+    public = client.get("/api/v1/products/" + item["slug"]).json()["data"]
+    assert {v["sku"] for v in public["variants"]} == set(by_sku)
+
+
 def test_dynamic_editor_atomicity_and_version(client, users, catalog_refs):
     headers = users["admin"]["headers"]
     row = {"sku": "L-1", "options": {"Size": "L", "Màu sắc": "Đỏ", "Phanh": "Đĩa"},

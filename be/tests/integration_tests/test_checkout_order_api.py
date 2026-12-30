@@ -118,6 +118,8 @@ def test_checkout_creates_server_priced_order_and_inventory_hold(client, mail_ou
             "product_name_at_purchase": "Trail X1",
             "size_at_purchase": "M",
             "color_at_purchase": "Black",
+            "options_at_purchase": {"Size": "M", "Màu sắc": "Black"},
+            "color_hex_at_purchase": None,
             "unit_price_minor": 1_500_000,
             "quantity": 2,
             "line_subtotal_minor": 3_000_000,

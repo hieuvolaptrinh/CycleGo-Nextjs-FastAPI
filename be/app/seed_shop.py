@@ -17,7 +17,7 @@ from app.model.product import Product
 from app.model.promotion import Promotion
 from app.model.promotion_product import PromotionProduct
 from app.model.vip_tier import VipTier
-from app.model.product_variant import ProductVariant
+from app.model.product_variant import ProductVariant, option_signature
 
 
 def insert_or_find(connection: Connection, table, key: str, **values) -> int:
@@ -173,6 +173,8 @@ def seed_catalog(connection: Connection) -> tuple[int, int]:
         (helmet_id, "DEMO-HELMET", None, None, 300_000, 8),
     )
     for product_id, sku, size, color, price, on_hand in variants:
+        # Core inserts bypass the ProductVariant ORM listener.
+        options = {key: value for key, value in (("Size", size), ("Màu sắc", color)) if value}
         variant_id = insert_or_find(
             connection,
             ProductVariant.__table__,
@@ -181,6 +183,8 @@ def seed_catalog(connection: Connection) -> tuple[int, int]:
             sku=sku,
             size=size,
             color=color,
+            options=options,
+            option_signature=option_signature(options),
             unit_price_minor=price,
         )
         connection.execute(

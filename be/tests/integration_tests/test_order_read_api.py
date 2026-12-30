@@ -209,6 +209,8 @@ def test_order_detail_returns_snapshot_and_payment_status(client, order_read_see
             "product_name_at_purchase": "Trail X1",
             "size_at_purchase": "M",
             "color_at_purchase": "Black",
+            "options_at_purchase": {},
+            "color_hex_at_purchase": None,
             "unit_price_minor": 100_000,
             "quantity": 2,
             "line_subtotal_minor": 200_000,

@@ -23,20 +23,25 @@ export type AuthResponse = {
 };
 
 export type AdminOption = { id: number; name: string; slug: string };
+export type AdminBicycleSpecs = {
+  frame_material: string | null;
+  brake_type: string | null;
+  gear_count: number | null;
+  wheel_size_inches: number | string | null;
+};
+
 export type AdminProduct = {
   id: number;
   name: string;
   slug: string;
   product_type: "bicycle" | "accessory";
   is_active: boolean;
+  short_description?: string | null;
+  description?: string | null;
+  version?: number;
   category: AdminOption;
   brand: AdminOption | null;
-  bicycle_specs: {
-    frame_material: string | null;
-    brake_type: string | null;
-    gear_count: number | null;
-    wheel_size_inches: number | string | null;
-  } | null;
+  bicycle_specs: AdminBicycleSpecs | null;
   image_urls: string[];
   min_price_minor: number | null;
   max_price_minor: number | null;
@@ -53,12 +58,83 @@ export type AdminVariant = {
   sku: string;
   size: string | null;
   color: string | null;
+  options?: Record<string, string>;
+  color_hex?: string | null;
+  image_urls?: string[];
   unit_price_minor: number;
   is_active: boolean;
   on_hand: number;
   reserved: number;
   available_quantity: number;
   has_orders: boolean;
+};
+
+export type AdminProductEditorVariant = {
+  id?: number;
+  sku: string;
+  options: Record<string, string>;
+  color_hex?: string | null;
+  image_urls: string[];
+  unit_price_minor: number;
+  on_hand: number;
+  is_active: boolean;
+  size?: string | null;
+  color?: string | null;
+  reserved?: number;
+  available_quantity?: number;
+  has_orders?: boolean;
+};
+
+/**
+ * Shared v1 contract for GET /admin/products/{id}/editor.
+ * Supports flat category_id/brand_id as well as nested category/brand objects.
+ */
+export type AdminProductEditorData = {
+  id: number;
+  name: string;
+  slug: string;
+  product_type: "bicycle" | "accessory";
+  is_active: boolean;
+  short_description: string | null;
+  description: string | null;
+  version: number;
+  category_id?: number;
+  brand_id?: number | null;
+  category?: AdminOption;
+  brand?: AdminOption | null;
+  bicycle_specs: AdminBicycleSpecs | null;
+  image_urls: string[];
+  variants: AdminProductEditorVariant[];
+};
+
+export type AdminProductAtomicPayload = {
+  product_type?: "bicycle" | "accessory";
+  name: string;
+  slug: string;
+  category_id: number;
+  brand_id: number | null;
+  is_active: boolean;
+  short_description: string | null;
+  description: string | null;
+  image_urls: string[];
+  bicycle_specs?: {
+    wheel_size_inches: string | null;
+    gear_count: number | null;
+    brake_type: string | null;
+    frame_material: string | null;
+  } | null;
+  version?: number;
+  variants: Array<{
+    id?: number;
+    sku: string;
+    options: Record<string, string>;
+    color_hex?: string | null;
+    image_urls: string[];
+    unit_price_minor: number;
+    on_hand: number;
+    is_active: boolean;
+  }>;
+  deleted_variant_ids: number[];
 };
 
 export type AdminVariantDeleteResponse = {
@@ -118,6 +194,8 @@ export type AdminOrderItemSnapshot = {
   product_name_at_purchase: string;
   size_at_purchase: string | null;
   color_at_purchase: string | null;
+  options_at_purchase?: Record<string, string> | null;
+  color_hex?: string | null;
   unit_price_minor: number;
   quantity: number;
   line_subtotal_minor: number;

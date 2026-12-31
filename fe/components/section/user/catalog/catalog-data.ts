@@ -33,6 +33,10 @@ async function readOptional<T>(path: string): Promise<T | undefined> {
   }
 }
 
+export async function readBrands() {
+  return (await readOptional<{ name: string; slug: string }[]>("/brands")) ?? [];
+}
+
 export async function readProducts(query: URLSearchParams) {
   try {
     const response = await fetch(`${origin}/api/v1/products?${query}`, { cache: "no-store" });

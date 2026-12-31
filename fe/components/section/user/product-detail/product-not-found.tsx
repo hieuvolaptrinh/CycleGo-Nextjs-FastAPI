@@ -1,19 +1,27 @@
 import Link from "next/link";
 import { ArrowLeft, Bike, Compass, Wrench } from "lucide-react";
-import { products } from "@/lib/storefront/catalog";
-import { ProductCard } from "@/components/section/user/catalog/product-card";
-import type { StorefrontProduct } from "@/components/section/user/catalog/types";
+import { Suspense } from "react";
+import { ProductCard } from "@/components/storefront/product-card";
+import { readProducts } from "../catalog/catalog-data";
+
+async function Suggestions() {
+  const { data } = await readProducts(new URLSearchParams({ in_stock: "true", page_size: "3" }));
+  if (!data?.items.length) return null;
+  return (
+    <div className="mt-12">
+      <h2 className="mb-5 text-lg font-bold tracking-tight text-slate-900">Sản phẩm gợi ý</h2>
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {data.items.map((item) => <ProductCard key={item.slug} product={item} />)}
+      </div>
+    </div>
+  );
+}
 
 interface ProductNotFoundProps {
   slug?: string;
 }
 
 export function ProductNotFound({ slug }: ProductNotFoundProps) {
-  const allProducts = products as readonly StorefrontProduct[];
-  const suggested = allProducts.filter((p) => p.featured).slice(0, 3);
-  const fallbackSuggested =
-    suggested.length > 0 ? suggested : allProducts.slice(0, 3);
-
   return (
     <div className="min-h-[75vh] bg-[#F6FBF8] px-4 py-14 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl">
@@ -67,18 +75,7 @@ export function ProductNotFound({ slug }: ProductNotFoundProps) {
           </div>
         </div>
 
-        {fallbackSuggested.length > 0 && (
-          <div className="mt-12">
-            <h2 className="mb-5 text-lg font-bold tracking-tight text-slate-900">
-              Sản phẩm gợi ý
-            </h2>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {fallbackSuggested.map((item) => (
-                <ProductCard key={item.slug} product={item} />
-              ))}
-            </div>
-          </div>
-        )}
+        <Suspense fallback={null}><Suggestions /></Suspense>
       </div>
     </div>
   );

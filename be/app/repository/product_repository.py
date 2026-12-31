@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 
-from sqlalchemy import func, or_, select, true
+from sqlalchemy import Numeric, cast, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.core.exceptions_handler import NotFoundError
@@ -31,7 +31,8 @@ from app.schema.product_schema import (
 from app.schema.product_variant_schema import VariantInfo
 from app.model.promotion import Promotion
 from app.model.promotion_product import PromotionProduct
-from app.services.promotion_service import pick_best_sale
+from app.model.promotion_variant import PromotionVariant
+from app.services.promotion_service import BASIS_POINTS_DIVISOR, pick_best_sale
 from app.repository.promotion_repository import PromotionRepository
 
 
@@ -69,6 +70,42 @@ class ProductRepository:
             quotes[variant.id] = (best[1], best[0].name) if best else (0, None)
         return quotes
 
+    def list_brands(self) -> list[BrandInfo]:
+        query = (
+            select(Brand)
+            .join(Product, Product.brand_id == Brand.id)
+            .join(ProductVariant, ProductVariant.product_id == Product.id)
+            .where(Product.is_active.is_(True), ProductVariant.is_active.is_(True))
+            .distinct()
+            .order_by(Brand.name, Brand.id)
+        )
+        with self.session_factory() as session:
+            return [BrandInfo.model_validate(brand) for brand in session.scalars(query)]
+
+    @staticmethod
+    def _display_price(matches):
+        # Apply the same basis-point rounding and SKU targeting as pick_best_sale.
+        now = datetime.now(timezone.utc)
+        targeted = select(PromotionVariant.variant_id).where(
+            PromotionVariant.promotion_id == Promotion.id
+        ).correlate(Promotion)
+        discount = (
+            select(func.max(Promotion.discount_value))
+            .join(PromotionProduct, PromotionProduct.promotion_id == Promotion.id)
+            .where(
+                PromotionProduct.product_id == matches.c.product_id,
+                Promotion.kind == "sale",
+                Promotion.is_active.is_(True),
+                Promotion.starts_at <= now,
+                Promotion.ends_at >= now,
+                or_(~targeted.exists(), matches.c.variant_id.in_(targeted)),
+            )
+            .correlate(matches)
+            .scalar_subquery()
+        )
+        price = matches.c.variant_price
+        return price - func.floor(cast(price, Numeric) * func.coalesce(discount, 0) / BASIS_POINTS_DIVISOR)
+
     def list_products(self, filters: CatalogFilters) -> ProductPage:
         available = func.coalesce(Inventory.on_hand - Inventory.reserved, 0)
         product_ids = ProductVariant.product_id
@@ -76,6 +113,7 @@ class ProductRepository:
         ranked_matches = (
             select(
                 product_ids,
+                price.label("variant_price"),
                 ProductVariant.id.label("variant_id"),
                 func.min(price).over(partition_by=product_ids).label("min_price"),
                 func.max(price).over(partition_by=product_ids).label("max_price"),
@@ -95,6 +133,10 @@ class ProductRepository:
         )
         if filters.q and (keyword := filters.q.strip()):
             ranked_matches = ranked_matches.where(Product.name.icontains(keyword, autoescape=True))
+        if filters.brand is not None:
+            ranked_matches = ranked_matches.join(Brand, Brand.id == Product.brand_id).where(
+                Brand.slug == filters.brand
+            )
         if filters.category is not None:
             ranked_matches = ranked_matches.where(Category.slug == filters.category)
         if filters.product_type is not None:
@@ -118,10 +160,21 @@ class ProductRepository:
             )
             .exists()
         ).label("product_in_stock")
-        # Sold-out products come last across all pages, then newest first.
+
+        def ordering(columns):
+            if filters.sort == "price_asc":
+                return columns.display_price.asc(), columns.product_id.desc()
+            if filters.sort == "price_desc":
+                return columns.display_price.desc(), columns.product_id.desc()
+            return columns.product_in_stock.desc(), columns.product_id.desc()
+
+        candidates = select(matches, product_in_stock)
+        if filters.sort:
+            candidates = candidates.add_columns(self._display_price(matches).label("display_price"))
+        candidates = candidates.subquery()
         page = (
-            select(matches, product_in_stock)
-            .order_by(product_in_stock.desc(), matches.c.product_id.desc())
+            select(candidates)
+            .order_by(*ordering(candidates.c))
             .offset((filters.page - 1) * filters.page_size)
             .limit(filters.page_size)
             .subquery()
@@ -162,7 +215,7 @@ class ProductRepository:
             .outerjoin(Product, Product.id == page.c.product_id)
             .outerjoin(Category, Category.id == Product.category_id)
             .outerjoin(Brand, Brand.id == Product.brand_id)
-            .order_by(page.c.product_in_stock.desc(), page.c.product_id.desc())
+            .order_by(*ordering(page.c))
         )
         with self.session_factory() as session:
             rows = session.execute(statement).all()
@@ -174,9 +227,10 @@ class ProductRepository:
                 )
             )) if page_product_ids else []
             quotes = self._sale_quotes(session, page_variants)
+            prices = {v.id: v.unit_price_minor - quotes[v.id][0] for v in page_variants}
             finals: dict[int, int] = {}
             for variant in page_variants:
-                final = variant.unit_price_minor - quotes[variant.id][0]
+                final = prices[variant.id]
                 finals[variant.product_id] = min(final, finals.get(variant.product_id, final))
             return ProductPage(
                 items=[
@@ -189,6 +243,7 @@ class ProductRepository:
                         in_stock=in_stock,
                         matching_in_stock=matching_in_stock,
                         matched_variant_id=variant_id,
+                        matched_final_price_minor=prices[variant_id],
                     )
                     for _, product, category, brand, variant_id, min_price, max_price, matching_in_stock, in_stock, image_url in rows
                     if product is not None

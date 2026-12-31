@@ -22,12 +22,9 @@ export function ListingCard({ product, detail }: { product: StoreProductCardMode
   const target = picked ? inColor.find(({ available_quantity }) => available_quantity > 0) ?? inColor[0] : undefined;
   const href = `/products/${product.slug}?variant_id=${target?.id ?? product.matched_variant_id}`;
 
-  const price = product.min_price_minor;
-  // The list's lowest final price ignores the filters, so it can belong to another variant.
-  // Compare the shown price only with the final price of variants sold at that same price.
-  const finals = variants.flatMap((variant) =>
-    variant.unit_price_minor === price && variant.final_price_minor > 0 ? variant.final_price_minor : []);
-  const lowest = Math.min(price, ...finals);
+  const selected = target ?? matched;
+  const price = selected?.unit_price_minor ?? product.min_price_minor;
+  const lowest = selected?.final_price_minor ?? product.matched_final_price_minor ?? price;
   const sale = lowest < price ? lowest : undefined;
 
   return (

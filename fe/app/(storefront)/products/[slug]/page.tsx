@@ -5,9 +5,6 @@ import { EmptyState } from "@/components/storefront/empty-state";
 import { storeButtonVariants } from "@/components/storefront/button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { products } from "@/lib/storefront/catalog";
-import type { StorefrontProduct } from "@/components/section/user/catalog/types";
-import { ProductDetailSection } from "@/components/section/user/product-detail/product-detail-section";
 import { ProductDetailSkeleton } from "@/components/section/user/product-detail/product-detail-skeleton";
 import { AddOns } from "@/components/section/user/product-detail/add-ons";
 import { ProductDetailView, type CatalogDetail } from "@/components/section/user/product-detail/product-detail-view";
@@ -19,31 +16,14 @@ interface ProductPageProps {
   searchParams: Promise<{ variant_id?: string | string[] }>;
 }
 
-const catalogProducts = products as readonly StorefrontProduct[];
-
-export function generateStaticParams() {
-  return catalogProducts.map((product) => ({
-    slug: product.slug,
-  }));
-}
-
-export async function generateMetadata({
-  params,
-}: ProductPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const product = catalogProducts.find((item) => item.slug === slug);
-
-  if (!product) {
-    return {
-      title: "Chi tiết sản phẩm",
-      description: "Xem sản phẩm, giá và tình trạng còn hàng tại CycleGo.",
-    };
+  try {
+    const product = await apiRequest<CatalogDetail>(`/products/${encodeURIComponent(slug)}`);
+    return { title: product.name, description: product.short_description || product.description || undefined };
+  } catch {
+    return { title: "Chi tiết sản phẩm" };
   }
-
-  return {
-    title: product.name,
-    description: product.description,
-  };
 }
 
 async function AccessoryAddOns({ slug }: { slug: string }) {
@@ -55,8 +35,6 @@ async function AccessoryAddOns({ slug }: { slug: string }) {
 async function ProductDetailLoader({ params, searchParams }: ProductPageProps) {
   const { slug } = await params;
   const { variant_id: variantId } = await searchParams;
-  const demo = catalogProducts.find((item) => item.slug === slug);
-  if (demo && !variantId) return <ProductDetailSection key={slug} product={demo} />;
 
   const query = variantId ? `?variant_id=${encodeURIComponent(String(variantId))}` : "";
   const productPath = `/products/${encodeURIComponent(slug)}`;

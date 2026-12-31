@@ -17,6 +17,10 @@ export function suggestionPath(text: string, filters = "") {
     const value = page.get(from);
     if (value) query.set(to, value);
   }
+  for (const key of ["brand", "sort"]) {
+    const value = page.get(key);
+    if (value) query.set(key, value);
+  }
   if (page.get("inStock")) query.set("in_stock", "true");
   return `/products?${query}`;
 }

@@ -53,15 +53,33 @@ export function pruneVariantIdsForProducts(
   variantIds: number[],
   selectedProductIds: number[],
   variantProductById: Map<number, number>,
+  allSelectedProductsLoaded = false,
 ): number[] {
   if (variantIds.length === 0) return [];
   const allowedProducts = new Set(selectedProductIds);
   if (allowedProducts.size === 0) return [];
   return normalizePositiveIds(variantIds).filter((variantId) => {
     const productId = variantProductById.get(variantId);
-    // Keep variants whose product hasn't finished loading yet unless products are empty.
-    return productId === undefined || allowedProducts.has(productId);
+    if (productId === undefined) return !allSelectedProductsLoaded;
+    return allowedProducts.has(productId);
   });
+}
+
+export function missingComboSkuProducts(
+  comboProductIdsList: number[],
+  variantIds: number[],
+  variantProductById: Map<number, number>,
+): number[] {
+  const cleanVariants = normalizePositiveIds(variantIds);
+  if (cleanVariants.length === 0) return [];
+  const coveredProducts = new Set<number>();
+  for (const variantId of cleanVariants) {
+    const productId = variantProductById.get(variantId);
+    if (productId !== undefined) coveredProducts.add(productId);
+  }
+  return normalizePositiveIds(comboProductIdsList).filter(
+    (productId) => !coveredProducts.has(productId),
+  );
 }
 
 export function toLocalDateTimeInput(iso: string | null | undefined): string {
@@ -207,8 +225,11 @@ export function validateSaleDraft(draft: SaleDraft): SaleErrors {
     errors.ends_at = "Thời gian kết thúc phải sau thời gian bắt đầu.";
   }
 
-  if (draft.product_ids.length === 0) {
+  const productIds = normalizePositiveIds(draft.product_ids);
+  if (productIds.length === 0) {
     errors.product_ids = "Chọn ít nhất 1 sản phẩm áp dụng.";
+  } else if (productIds.length > MAX_PROMOTION_TARGETS) {
+    errors.product_ids = `Tối đa ${MAX_PROMOTION_TARGETS} sản phẩm trong một ưu đãi.`;
   }
 
   const variantIds = normalizePositiveIds(draft.variant_ids);
@@ -252,18 +273,19 @@ export function saleUpdatePayload(
   if (discountValue !== null && discountValue !== original.discount_value) {
     payload.discount_value = discountValue;
   }
-  if (startsIso !== new Date(original.starts_at).toISOString()) {
+  const startsUnchanged = draft.starts_at === toLocalDateTimeInput(original.starts_at);
+  if (!startsUnchanged && startsIso !== new Date(original.starts_at).toISOString()) {
     payload.starts_at = startsIso;
   }
-  if (endsIso !== null && endsIso !== originalEndsIso) {
+  const endsUnchanged =
+    original.ends_at !== null && draft.ends_at === toLocalDateTimeInput(original.ends_at);
+  if (!endsUnchanged && endsIso !== null && endsIso !== originalEndsIso) {
     payload.ends_at = endsIso;
   }
   if (draft.is_active !== original.is_active) {
     payload.is_active = draft.is_active;
   }
-  const sameProducts =
-    nextIds.length === prevIds.length && nextIds.every((id, index) => id === prevIds[index]);
-  if (!sameProducts) {
+  if (!sameIdSet(nextIds, prevIds)) {
     payload.product_ids = nextIds;
   }
   if (!sameIdSet(nextVariantIds, prevVariantIds)) {
@@ -461,6 +483,8 @@ export function validateComboDraft(draft: ComboDraft): ComboErrors {
   );
   if (validAccessories.length === 0) {
     errors.accessory_ids = "Chọn ít nhất 1 phụ kiện kèm theo.";
+  } else if (validAccessories.length + 1 > MAX_PROMOTION_TARGETS) {
+    errors.accessory_ids = `Tối đa ${MAX_PROMOTION_TARGETS} sản phẩm trong một combo.`;
   }
 
   if (normalizePositiveIds(draft.variant_ids).length > MAX_PROMOTION_TARGETS) {
@@ -504,18 +528,19 @@ export function comboUpdatePayload(
   if (discountValue !== null && discountValue !== original.discount_value) {
     payload.discount_value = discountValue;
   }
-  if (startsIso !== new Date(original.starts_at).toISOString()) {
+  const startsUnchanged = draft.starts_at === toLocalDateTimeInput(original.starts_at);
+  if (!startsUnchanged && startsIso !== new Date(original.starts_at).toISOString()) {
     payload.starts_at = startsIso;
   }
-  if (endsIso !== null && endsIso !== originalEndsIso) {
+  const endsUnchanged =
+    original.ends_at !== null && draft.ends_at === toLocalDateTimeInput(original.ends_at);
+  if (!endsUnchanged && endsIso !== null && endsIso !== originalEndsIso) {
     payload.ends_at = endsIso;
   }
   if (draft.is_active !== original.is_active) {
     payload.is_active = draft.is_active;
   }
-  const sameProducts =
-    nextIds.length === prevIds.length && nextIds.every((id, index) => id === prevIds[index]);
-  if (!sameProducts) {
+  if (!sameIdSet(nextIds, prevIds)) {
     payload.product_ids = nextIds;
   }
   if (!sameIdSet(nextVariantIds, prevVariantIds)) {
@@ -694,6 +719,8 @@ export function validateVipDraft(
     const productIds = normalizePositiveIds(draft.product_ids);
     if (productIds.length === 0) {
       errors.product_ids = "Chọn ít nhất 1 sản phẩm hoặc chuyển sang áp dụng toàn bộ cửa hàng.";
+    } else if (productIds.length > MAX_PROMOTION_TARGETS) {
+      errors.product_ids = `Tối đa ${MAX_PROMOTION_TARGETS} sản phẩm trong một ưu đãi.`;
     }
     if (normalizePositiveIds(draft.variant_ids).length > MAX_PROMOTION_TARGETS) {
       errors.variant_ids = `Tối đa ${MAX_PROMOTION_TARGETS} SKU được chọn trong một ưu đãi.`;
@@ -750,19 +777,19 @@ export function vipUpdatePayload(
   if (discountValue !== null && discountValue !== original.discount_value) {
     payload.discount_value = discountValue;
   }
-  if (startsIso !== new Date(original.starts_at).toISOString()) {
+  const startsUnchanged = draft.starts_at === toLocalDateTimeInput(original.starts_at);
+  if (!startsUnchanged && startsIso !== new Date(original.starts_at).toISOString()) {
     payload.starts_at = startsIso;
   }
-  if (endsIso !== null && endsIso !== originalEndsIso) {
+  const endsUnchanged =
+    original.ends_at !== null && draft.ends_at === toLocalDateTimeInput(original.ends_at);
+  if (!endsUnchanged && endsIso !== null && endsIso !== originalEndsIso) {
     payload.ends_at = endsIso;
   }
   if (draft.is_active !== original.is_active) {
     payload.is_active = draft.is_active;
   }
-  const sameProducts =
-    nextProductIds.length === prevProductIds.length &&
-    nextProductIds.every((id, index) => id === prevProductIds[index]);
-  if (!sameProducts) {
+  if (!sameIdSet(nextProductIds, prevProductIds)) {
     payload.product_ids = nextProductIds;
   }
   if (!sameIdSet(nextVariantIds, prevVariantIds)) {

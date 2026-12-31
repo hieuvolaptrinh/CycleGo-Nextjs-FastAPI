@@ -12,6 +12,7 @@ import {
   comboUpdatePayload,
   computePromotionStatus,
   filterPromotions,
+  missingComboSkuProducts,
   notAppliedReasonLabel,
   parseFixedDiscountMinor,
   percentToBasisPoints,
@@ -519,4 +520,43 @@ test("promotion preview input validation, payload builder, and Vietnamese labels
   assert.match(notAppliedReasonLabel("vip_tier_not_reached"), /VIP/);
   assert.match(notAppliedReasonLabel("combo_products_missing"), /combo/i);
   assert.match(notAppliedReasonLabel("lower_than_selected"), /thấp hơn/);
+});
+
+test("missingComboSkuProducts flags combo products lacking targeted SKUs when SKU targeting is active", () => {
+  const variantOwner = new Map([
+    [101, 10],
+    [102, 10],
+    [201, 20],
+  ]);
+  assert.deepEqual(missingComboSkuProducts([10, 20], [], variantOwner), []);
+  assert.deepEqual(missingComboSkuProducts([10, 20], [101], variantOwner), [20]);
+  assert.deepEqual(missingComboSkuProducts([10, 20], [101, 201], variantOwner), []);
+});
+
+test("pruneVariantIdsForProducts drops unknown orphan variants once all selected products loaded", () => {
+  const loadedMap = new Map([[101, 1]]);
+  assert.deepEqual(pruneVariantIdsForProducts([101, 999], [1], loadedMap, false), [101, 999]);
+  assert.deepEqual(pruneVariantIdsForProducts([101, 999], [1], loadedMap, true), [101]);
+});
+
+test("update payload builders ignore product_ids order differences and unchanged minute-precision dates", () => {
+  const comboWithSeconds = {
+    id: 12,
+    name: "Combo Trail",
+    kind: "combo",
+    discount_type: "fixed",
+    discount_value: 200_000,
+    starts_at: "2026-12-20T08:15:42Z",
+    ends_at: "2026-12-30T17:45:19Z",
+    is_active: true,
+    product_ids: [3, 10],
+    variant_ids: [],
+    status: "active",
+  };
+  const productsMap = new Map([
+    [10, { id: 10, product_type: "bicycle" }],
+    [3, { id: 3, product_type: "accessory" }],
+  ]);
+  const draft = comboDraft(comboWithSeconds, productsMap);
+  assert.deepEqual(comboUpdatePayload(draft, comboWithSeconds), {});
 });

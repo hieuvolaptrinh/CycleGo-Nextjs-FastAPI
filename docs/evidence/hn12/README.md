@@ -1,5 +1,23 @@
 # HN12 · Kiểm thử liên hoàn luồng mua hàng
 
+## Kiểm thử lại ngày 31/12/2026
+
+**Đạt luồng tạo, giữ hàng và hủy đơn trên cả hai màn hình.** Phạm vi theo [đối chiếu VH07](vh07-mapping.md). Đợt này chưa chạy thanh toán Stripe hay gửi thư Mailtrap thật.
+
+| Màn hình | Mã đơn thử | Sau khi tải lại | Sau khi hủy |
+| --- | --- | --- | --- |
+| 390 px | CG-31122026-K4T75X | PENDING_PAYMENT, còn 0 xe khả dụng | Đã hủy, còn 1 xe |
+| 1366 px | CG-31122026-PMYS6G | PENDING_PAYMENT, còn 0 xe khả dụng | Đã hủy, còn 1 xe |
+
+- Mở Checkout với giỏ trống thấy hướng dẫn xem sản phẩm. Từ trang chủ thêm Trail X1 M và mũ Trail. [HN06](../hn06/README.md) ghi hình bước thêm giỏ, thử vượt tồn và giảm về 1 xe.
+- Kiểm tra hai SKU và đổi giao thường → nhanh → thường. Tổng tiền lần lượt 4.410.000 → 4.470.000 → 4.410.000 đ. Sale giảm 450.000 đ được chọn thay cho combo giảm 200.000 đ.
+- Bấm xác nhận hai lần liên tiếp chỉ phát sinh một POST tạo đơn hợp lệ. Gửi lại cùng nội dung trả 200 và giữ nguyên mã đơn. Tải lại chi tiết rồi hủy. Gọi hủy lần nữa trả 200, tồn vẫn là 1 và giỏ còn mỗi SKU một món. Không tạo đơn trên hệ thống nhóm.
+
+[Ảnh và video trên Google Drive](https://drive.google.com/drive/folders/1dkmSaq-IxCdSVFi-L76MtBp7o-hvhYfq) · Edge 159, mobile giả lập cảm ứng 390 × 844 và desktop 1366 × 900. Chạy bản production local từ `892cb77` với FastAPI và PostgreSQL riêng.
+
+## Lịch sử kiểm thử
+
+
 **[Kiểm tra lại 30/12/2026 · c2c0e1d](../retest-2026-12-30.md)** · Đặt và hủy đơn đạt ở 390 và 1366 px. Bộ sale gốc đạt 14/14, không tái hiện HN12-VH07-01.
 
 **Cập nhật 29/12/2026** · Đã nhận VH07. Luồng mua đến khi tạo và hủy đơn đạt ở hai kích thước. Chưa xác nhận Stripe và Mailtrap thật. [Kết quả và video](vh07-retest.md) · [Đối chiếu HN04–HN12](vh07-mapping.md) · [Phiếu lỗi](Phieu_Loi_BugLog.csv)

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { Bike, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageOff, Tag } from "lucide-react";
 import { cn } from "cn";
 
 export function DetailGallery({ name, brand, images, current, onSelect }: {
@@ -26,7 +26,7 @@ export function DetailGallery({ name, brand, images, current, onSelect }: {
     <section aria-label="Ảnh sản phẩm" className="relative rounded-[12px] bg-white p-4 sm:p-5">
       {brand && (
         <div className="absolute top-4 left-4 z-10 flex items-center gap-2 rounded-[8px] bg-neutral-50 px-2.5 py-1.5">
-          <Bike aria-hidden="true" className="size-4 text-navy-400" />
+          <Tag aria-hidden="true" className="size-4 text-navy-400" />
           <p className="text-xs text-neutral-600">Thương hiệu <b className="font-semibold text-navy-900">{brand}</b></p>
         </div>
       )}
@@ -35,7 +35,10 @@ export function DetailGallery({ name, brand, images, current, onSelect }: {
           // eslint-disable-next-line @next/next/no-img-element
           <img key={current} src={current} alt={`${name}, ảnh ${index + 1}`} fetchPriority="high" className="absolute inset-0 size-full rounded-[10px] object-contain" />
         ) : (
-          <div className="absolute inset-0 grid place-items-center text-neutral-400"><Bike aria-hidden="true" className="size-20" /></div>
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-[10px] bg-neutral-50 text-neutral-600">
+            <ImageOff aria-hidden="true" className="size-10 text-neutral-400" />
+            <span className="text-sm">Đang cập nhật ảnh sản phẩm</span>
+          </div>
         )}
       </div>
       <svg aria-hidden="true" viewBox="0 0 830 150" fill="none" className="mx-auto -mt-8 block w-[92%] max-w-[480px] sm:-mt-10">

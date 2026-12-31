@@ -54,11 +54,11 @@ const COLOR_SWATCH_MAP: Array<[RegExp, string]> = [
 ];
 
 function isColorAxisName(axisName: string): boolean {
-  return COLOR_AXIS_ALIASES.has(axisName.trim().toLowerCase());
+  return COLOR_AXIS_ALIASES.has(axisName.trim().normalize("NFC").toLowerCase());
 }
 
 function isSizeAxisName(axisName: string): boolean {
-  return SIZE_AXIS_ALIASES.has(axisName.trim().toLowerCase());
+  return SIZE_AXIS_ALIASES.has(axisName.trim().normalize("NFC").toLowerCase());
 }
 
 function normalizeHexColor(value: string | null | undefined): string | null {
@@ -118,6 +118,14 @@ function extractVariantOptions(source: {
 
 export const MAX_VARIANT_COMBINATIONS = 500;
 export const MAX_AXES = 8;
+export const MAX_VARIANT_IMAGES = 20;
+
+function normalizeAxisName(name: string): string {
+  const normalized = name.trim().normalize("NFC");
+  if (isColorAxisName(normalized)) return COLOR_AXIS_NAME;
+  if (isSizeAxisName(normalized)) return SIZE_AXIS_NAME;
+  return normalized;
+}
 
 export const AXIS_PRESETS: Array<{ name: string; samples: string[] }> = [
   { name: COLOR_AXIS_NAME, samples: ["Đen", "Trắng", "Đỏ", "Xanh dương", "Cam"] },
@@ -176,29 +184,18 @@ export type AtomicProductDraft = {
 };
 
 export type AtomicProductValidation = {
-  fields: Partial<
-    Record<
-      | "name"
-      | "slug"
-      | "category_id"
-      | "wheel_size_inches"
-      | "gear_count"
-      | "image_urls"
-      | "variants",
-      string
-    >
-  >;
-  variantErrors: Record<string, { sku?: string; unit_price_minor?: string; on_hand?: string }>;
+  fields: Partial<Record<keyof AtomicProductDraft, string>>;
+  variantErrors: Record<string, Partial<Record<keyof EditorVariantRow, string>>>;
   summaryErrors: string[];
 };
 
 export function canonicalOptionsKey(options: Record<string, string>): string {
-  return Object.entries(options)
-    .map(([k, v]) => [k.trim().toLowerCase(), v.trim().toLowerCase()] as const)
-    .filter(([k, v]) => Boolean(k && v))
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([k, v]) => `${k}=${v}`)
-    .join("|");
+  return JSON.stringify(
+    Object.entries(options)
+      .map(([k, v]) => [normalizeAxisName(k).toLowerCase(), v.trim().normalize("NFC").toLowerCase()] as const)
+      .filter(([k, v]) => Boolean(k && v))
+      .sort(([a], [b]) => a.localeCompare(b)),
+  );
 }
 
 function skuSegment(value: string, maxLen = 10): string {
@@ -239,6 +236,43 @@ export function estimateCombinationCount(axes: readonly OptionAxisDraft[]): numb
   return active.reduce((acc, axis) => acc * axis.values.length, 1);
 }
 
+export function pickNextUnusedOptions(
+  axes: readonly OptionAxisDraft[],
+  existingVariants: readonly Pick<EditorVariantRow, "options">[],
+): { options: Record<string, string>; exhausted: boolean } {
+  const activeAxes = axes
+    .map((axis) => ({
+      name: normalizeAxisName(axis.name),
+      values: [...new Set(axis.values.map((v) => v.trim().normalize("NFC")).filter(Boolean))],
+    }))
+    .filter((axis) => axis.name && axis.values.length > 0);
+
+  if (activeAxes.length === 0) return { options: {}, exhausted: false };
+
+  const existingKeys = new Set(existingVariants.map((row) => canonicalOptionsKey(row.options)));
+  const current: Record<string, string> = {};
+
+  function search(index: number): Record<string, string> | null {
+    if (index === activeAxes.length) {
+      return existingKeys.has(canonicalOptionsKey(current)) ? null : { ...current };
+    }
+    const axis = activeAxes[index];
+    for (const value of axis.values) {
+      current[axis.name] = value;
+      const found = search(index + 1);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  const unused = search(0);
+  if (unused) return { options: unused, exhausted: false };
+
+  const fallback: Record<string, string> = {};
+  for (const axis of activeAxes) fallback[axis.name] = axis.values[0];
+  return { options: fallback, exhausted: true };
+}
+
 export function getColorFromOptions(options: Record<string, string>): string | null {
   for (const [axis, value] of Object.entries(options)) {
     if (isColorAxisName(axis) && value.trim()) return value.trim();
@@ -256,7 +290,7 @@ export type GenerateResult =
     }
   | {
       ok: false;
-      reason: "no-axes" | "exceeds-limit";
+      reason: "no-axes" | "exceeds-limit" | "invalid-axes";
       totalCount: number;
       message: string;
     };
@@ -277,10 +311,19 @@ export function generateVariantCombinations(params: {
 }): GenerateResult {
   const activeAxes = params.axes
     .map((axis) => ({
-      name: axis.name.trim(),
+      name: normalizeAxisName(axis.name),
       values: [...new Set(axis.values.map((v) => v.trim()).filter(Boolean))],
     }))
     .filter((axis) => axis.name && axis.values.length > 0);
+
+  if (new Set(activeAxes.map((axis) => axis.name.toLowerCase())).size !== activeAxes.length) {
+    return {
+      ok: false,
+      reason: "invalid-axes",
+      totalCount: 0,
+      message: "Tên nhóm phân loại bị trùng (kể cả các tên khác của Màu sắc hoặc Size).",
+    };
+  }
 
   if (activeAxes.length === 0) {
     return {
@@ -407,7 +450,7 @@ export function applyBulkVariantUpdate(
   },
 ): EditorVariantRow[] {
   return variants.map((row) => {
-    if (targetKeys && targetKeys.size > 0 && !targetKeys.has(row.localKey)) {
+    if (targetKeys !== null && !targetKeys.has(row.localKey)) {
       return row;
     }
     return {
@@ -428,6 +471,7 @@ export function applyColorImagesToVariants(
   colorValue: string,
   imageUrls: string[],
   hex?: string,
+  previousImageUrls?: readonly string[],
 ): EditorVariantRow[] {
   const cleanHex = hex ? normalizeHexColor(hex) : null;
   return variants.map((row) => {
@@ -435,7 +479,13 @@ export function applyColorImagesToVariants(
     if (rowColor !== colorValue) return row;
     return {
       ...row,
-      image_urls: [...imageUrls],
+      // Automatic sync changes shared color photos only. Explicit Apply replaces all.
+      image_urls: previousImageUrls === undefined
+        ? [...imageUrls]
+        : [...new Set([
+            ...row.image_urls.filter((url) => !previousImageUrls.includes(url) || imageUrls.includes(url)),
+            ...imageUrls.filter((url) => !previousImageUrls.includes(url)),
+          ])],
       ...(cleanHex ? { color_hex: cleanHex } : {}),
     };
   });
@@ -491,8 +541,9 @@ export function hydrateDraftFromEditorData(data: AdminProductEditorData): Atomic
           hex: resolvedHex ?? resolveColorHex(colorValue),
           image_urls: [...variantImages],
         };
-      } else if (existingMeta.image_urls.length === 0 && variantImages.length > 0) {
-        existingMeta.image_urls = [...variantImages];
+      } else {
+        // Only photos shared by every SKU of this color can safely be synchronized.
+        existingMeta.image_urls = existingMeta.image_urls.filter((url) => variantImages.includes(url));
       }
     }
 
@@ -641,10 +692,23 @@ export function validateAtomicProductDraft(draft: AtomicProductDraft): AtomicPro
   }
 
   const seenSkus = new Map<string, string>();
+  const seenOptions = new Set<string>();
   let badVariantCount = 0;
 
   for (const row of draft.variants) {
-    const rowErr: { sku?: string; unit_price_minor?: string; on_hand?: string } = {};
+    const rowErr: AtomicProductValidation["variantErrors"][string] = {};
+    const optionEntries = Object.entries(row.options);
+    const names = optionEntries.map(([name]) => normalizeAxisName(name).toLowerCase());
+    if (new Set(names).size !== names.length || optionEntries.some(([name, value]) =>
+      !name.trim() || !value.trim() || name.trim().length > 64 || value.trim().length > 160)) {
+      rowErr.options = "Tên hoặc giá trị phân loại trống, quá dài hoặc trùng tên.";
+    }
+    const combination = canonicalOptionsKey(row.options);
+    if (seenOptions.has(combination)) rowErr.options = "Tổ hợp phân loại bị trùng.";
+    seenOptions.add(combination);
+    if (row.image_urls.length > MAX_VARIANT_IMAGES) {
+      rowErr.image_urls = `Mỗi SKU tối đa ${MAX_VARIANT_IMAGES} ảnh.`;
+    }
     const sku = row.sku.trim();
     if (!sku) {
       rowErr.sku = "Thiếu mã SKU.";
@@ -673,17 +737,48 @@ export function validateAtomicProductDraft(draft: AtomicProductDraft): AtomicPro
       rowErr.on_hand = "Tồn kho nguyên ≥ 0.";
     }
 
-    if (rowErr.sku || rowErr.unit_price_minor || rowErr.on_hand) {
+    if (Object.keys(rowErr).length > 0) {
       variantErrors[row.localKey] = rowErr;
       badVariantCount += 1;
     }
   }
 
   if (badVariantCount > 0) {
-    summaryErrors.push(`Có ${badVariantCount} biến thể chưa hợp lệ (kiểm tra SKU, giá hoặc tồn kho).`);
+    summaryErrors.push(`Có ${badVariantCount} biến thể chưa hợp lệ (kiểm tra SKU, phân loại, ảnh, giá hoặc tồn kho).`);
   }
 
   return { fields, variantErrors, summaryErrors };
+}
+
+export function productEditorSaveError(
+  error: { status: number; message: string; errors?: Array<{ field: string | null; message: string }> | null },
+  variants: readonly EditorVariantRow[],
+): AtomicProductValidation & { message: string; versionConflict: boolean } {
+  const fields: AtomicProductValidation["fields"] = {};
+  const variantErrors: AtomicProductValidation["variantErrors"] = {};
+  const summaryErrors: string[] = [];
+  const draftFields = createEmptyProductDraft();
+  for (const item of error.errors ?? []) {
+    const path = (item.field ?? "").replace(/^body\./, "");
+    const match = /^variants\.(\d+)\.(\w+)/.exec(path);
+    const row = match ? variants[Number(match[1])] : undefined;
+    if (row && match && match[2] in row) {
+      variantErrors[row.localKey] = { ...variantErrors[row.localKey], [match[2]]: item.message };
+      summaryErrors.push(`SKU ${row.sku}: ${item.message}`);
+    } else {
+      const field = path.replace(/^bicycle_specs\./, "").split(".")[0];
+      if (field in draftFields) fields[field as keyof AtomicProductDraft] = item.message;
+      summaryErrors.push(`${path ? `${path}: ` : ""}${item.message}`);
+    }
+  }
+  return {
+    fields,
+    variantErrors,
+    summaryErrors,
+    message: summaryErrors[0] || error.message,
+    // Other 409 responses describe duplicate data, stock or referenced variants.
+    versionConflict: error.status === 409 && error.message === "Sản phẩm đã thay đổi, hãy tải lại",
+  };
 }
 
 export function buildAtomicProductPayload(
@@ -725,7 +820,7 @@ export function buildAtomicProductPayload(
     variants: draft.variants.map((row) => {
       const cleanOptions: Record<string, string> = {};
       for (const [k, v] of Object.entries(row.options)) {
-        if (k.trim() && v.trim()) cleanOptions[k.trim()] = v.trim();
+        if (k.trim() && v.trim()) cleanOptions[normalizeAxisName(k)] = v.trim().normalize("NFC");
       }
       const colorValue = getColorFromOptions(cleanOptions);
       const hex = colorValue
@@ -764,11 +859,11 @@ export function mergeCategoryAttributesIntoDraft(
   const nextColorMeta: Record<string, ColorMediaMeta> = { ...draft.colorMeta };
 
   for (const [rawKey, rawValues] of Object.entries(categoryAttributes)) {
-    const name = rawKey.trim();
+    const name = normalizeAxisName(rawKey);
     if (!name || !Array.isArray(rawValues)) continue;
     const cleanValues = [...new Set(rawValues.map((v) => String(v).trim()).filter(Boolean))];
     const existingIdx = nextAxes.findIndex(
-      (a) => a.name.trim().toLowerCase() === name.toLowerCase(),
+      (a) => normalizeAxisName(a.name).toLowerCase() === name.toLowerCase(),
     );
 
     if (existingIdx >= 0) {

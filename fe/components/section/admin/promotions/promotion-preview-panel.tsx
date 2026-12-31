@@ -74,14 +74,25 @@ export function PromotionPreviewPanel({ products }: PromotionPreviewPanelProps) 
   const [loadingCustomers, setLoadingCustomers] = useState(true);
   const [customersError, setCustomersError] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
+  const [selectedCustomerRecord, setSelectedCustomerRecord] = useState<AdminCustomerSummary | null>(
+    null,
+  );
 
   const activeProducts = useMemo(
     () => products.filter((product) => product.is_active),
     [products],
   );
-  const [selectedProductId, setSelectedProductId] = useState<number | null>(
-    () => products.find((p) => p.is_active)?.id ?? products[0]?.id ?? null,
-  );
+  const [selectedProductId, setSelectedProductId] = useState<number | null | undefined>(undefined);
+  const effectiveProductId = useMemo(() => {
+    if (selectedProductId === null) return null;
+    if (
+      selectedProductId !== undefined &&
+      activeProducts.some((p) => p.id === selectedProductId)
+    ) {
+      return selectedProductId;
+    }
+    return activeProducts[0]?.id ?? null;
+  }, [activeProducts, selectedProductId]);
   const [variants, setVariants] = useState<AdminVariant[]>([]);
   const [loadingVariants, setLoadingVariants] = useState(false);
   const [variantsError, setVariantsError] = useState("");
@@ -106,8 +117,17 @@ export function PromotionPreviewPanel({ products }: PromotionPreviewPanelProps) 
         if (controller.signal.aborted) return;
         setCustomers(page.items);
         setSelectedCustomerId((prev) => {
-          if (prev !== null && page.items.some((item) => item.id === prev)) return prev;
-          return page.items[0]?.id ?? prev;
+          if (prev !== null) {
+            const refreshed = page.items.find((item) => item.id === prev);
+            if (refreshed) {
+              setSelectedCustomerRecord(refreshed);
+              return prev;
+            }
+            return prev;
+          }
+          const first = page.items[0] ?? null;
+          if (first) setSelectedCustomerRecord(first);
+          return first?.id ?? null;
         });
       } catch (cause) {
         if (!controller.signal.aborted) {
@@ -127,8 +147,8 @@ export function PromotionPreviewPanel({ products }: PromotionPreviewPanelProps) 
   }, [customerQuery]);
 
   useEffect(() => {
-    if (selectedProductId === null) return;
-    const productId = selectedProductId;
+    if (effectiveProductId === null) return;
+    const productId = effectiveProductId;
     const controller = new AbortController();
     async function loadVariants() {
       setLoadingVariants(true);
@@ -153,16 +173,25 @@ export function PromotionPreviewPanel({ products }: PromotionPreviewPanelProps) 
     }
     void loadVariants();
     return () => controller.abort();
-  }, [selectedProductId]);
+  }, [effectiveProductId]);
 
   const selectedCustomer = useMemo(
-    () => customers.find((customer) => customer.id === selectedCustomerId) ?? null,
-    [customers, selectedCustomerId],
+    () =>
+      customers.find((customer) => customer.id === selectedCustomerId) ??
+      (selectedCustomerRecord?.id === selectedCustomerId ? selectedCustomerRecord : null),
+    [customers, selectedCustomerId, selectedCustomerRecord],
   );
 
+  const customerOptions = useMemo(() => {
+    if (!selectedCustomer || customers.some((item) => item.id === selectedCustomer.id)) {
+      return customers;
+    }
+    return [selectedCustomer, ...customers];
+  }, [customers, selectedCustomer]);
+
   const selectedProduct = useMemo(
-    () => products.find((product) => product.id === selectedProductId) ?? null,
-    [products, selectedProductId],
+    () => activeProducts.find((product) => product.id === effectiveProductId) ?? null,
+    [activeProducts, effectiveProductId],
   );
 
   function addSkuToCart() {
@@ -297,13 +326,19 @@ export function PromotionPreviewPanel({ products }: PromotionPreviewPanelProps) 
               aria-label="Khách hàng mô phỏng"
               value={selectedCustomerId ?? ""}
               onChange={(event) => {
-                setSelectedCustomerId(event.target.value ? Number(event.target.value) : null);
+                const nextId = event.target.value ? Number(event.target.value) : null;
+                setSelectedCustomerId(nextId);
+                setSelectedCustomerRecord(
+                  nextId !== null
+                    ? customerOptions.find((item) => item.id === nextId) ?? null
+                    : null,
+                );
                 setResult(null);
               }}
               className="h-10 w-full rounded-lg border border-border bg-bg px-3 text-body-sm text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
             >
               <option value="">-- Chọn khách hàng --</option>
-              {customers.map((customer) => {
+              {customerOptions.map((customer) => {
                 const tier = vipTierMeta(customer.vip_tier);
                 return (
                   <option key={customer.id} value={customer.id}>
@@ -327,7 +362,7 @@ export function PromotionPreviewPanel({ products }: PromotionPreviewPanelProps) 
             <label className="space-y-1">
               <span className="text-caption font-medium text-fg-muted">Sản phẩm đang bán</span>
               <select
-                value={selectedProductId ?? ""}
+                value={effectiveProductId ?? ""}
                 onChange={(event) => {
                   const nextId = event.target.value ? Number(event.target.value) : null;
                   setSelectedProductId(nextId);
@@ -498,7 +533,7 @@ export function PromotionPreviewPanel({ products }: PromotionPreviewPanelProps) 
           </div>
         ) : (
           <div className="space-y-4">
-            <dl className="grid grid-cols-3 gap-2.5">
+            <dl className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <div className="rounded-xl border border-border bg-bg-subtle p-3">
                 <dt className="text-caption text-fg-muted">Tạm tính gốc</dt>
                 <dd className="mt-1 text-body font-semibold tabular-nums text-navy-900">

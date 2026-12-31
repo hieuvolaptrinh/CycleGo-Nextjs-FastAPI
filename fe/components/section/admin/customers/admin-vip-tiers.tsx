@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils";
 
 type EditorState = { mode: "create" } | { mode: "edit"; tier: AdminVipTierRecord } | null;
 
-export function AdminVipTiersManager() {
+export function AdminVipTiersManager({ onChanged }: { onChanged?: () => void } = {}) {
   const [tiers, setTiers] = useState<AdminVipTierRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -122,6 +122,7 @@ export function AdminVipTiersManager() {
       }
       setEditor(null);
       setAttempt((n) => n + 1);
+      onChanged?.();
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : "Không thể lưu hạng VIP.");
     } finally {
@@ -138,6 +139,7 @@ export function AdminVipTiersManager() {
       toast.success(`Đã xóa hạng VIP “${deleteTarget.code}”.`);
       setDeleteTarget(null);
       setAttempt((n) => n + 1);
+      onChanged?.();
     } catch (cause) {
       setDeleteError(cause instanceof Error ? cause.message : "Không thể xóa hạng VIP.");
     } finally {

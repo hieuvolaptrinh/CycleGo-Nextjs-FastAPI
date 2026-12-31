@@ -32,7 +32,7 @@ export function BikeShowcase({ products }: { products: StoreProductCardModel[] }
         <p className="home-kicker">{selected.category.name} / {String(index + 1).padStart(2, "0")}</p>
         <h3>{selected.name}</h3>
         <p className="bike-showcase-brand">{selected.brand?.name ?? "CycleGo"}</p>
-        <Price minAmount={selected.min_price_minor} className="bike-showcase-price" />
+        <Price amount={selected.matched_final_price_minor ?? selected.min_price_minor} className="bike-showcase-price" />
         <p className="bike-showcase-stock"><span />{selected.in_stock ? "Có phiên bản còn hàng" : "Hiện đã hết hàng"}</p>
         <Link href={href} className="home-button home-button-dark">Xem chi tiết xe <span><ArrowUpRight aria-hidden="true" size={19} /></span></Link>
       </div>

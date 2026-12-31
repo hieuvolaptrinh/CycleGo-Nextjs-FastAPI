@@ -5,6 +5,7 @@ export type ProductPage = { items: StoreProductCardModel[]; page: number; page_s
 export type ListingVariant = {
   id: number;
   color: string | null;
+  color_hex?: string | null;
   available_quantity: number;
   unit_price_minor: number;
   final_price_minor: number;

@@ -226,3 +226,138 @@ test("mergeCategoryAttributesIntoDraft merges default category axes and color sw
   assert.deepEqual(merged.axes[2].values, ["36V 10Ah", "48V 15Ah"]);
   assert.equal(merged.colorMeta["Đỏ"].hex, "#DC2626");
 });
+
+function variant(overrides = {}) {
+  return {
+    localKey: "id-1", id: 1, sku: "RED-M", options: { "Màu sắc": "Đỏ", Size: "M" },
+    color_hex: "#FF0000", image_urls: ["/red.webp"], unit_price_minor: "1000",
+    on_hand: "2", is_active: true, ...overrides,
+  };
+}
+
+function validDraft(variants = [variant()]) {
+  return { ...createEmptyProductDraft(), name: "Xe thử", slug: "xe-thu", category_id: "1", variants };
+}
+
+test("bulk apply with no filtered matches never changes other stock or prices", () => {
+  const rows = [variant()];
+  assert.deepEqual(applyBulkVariantUpdate(rows, new Set(), { on_hand: "0" }), rows);
+  assert.equal(applyBulkVariantUpdate(rows, null, { on_hand: "0" })[0].on_hand, "0");
+});
+
+test("automatic color sync preserves SKU-only photos, order and other colors", () => {
+  const rows = [variant({ image_urls: ["/private.webp", "/red.webp"] }),
+    variant({ localKey: "white", options: { "Màu sắc": "Trắng" }, image_urls: ["/white.webp"] })];
+  const added = applyColorImagesToVariants(rows, "Đỏ", ["/red.webp", "/new.webp"], "#FF0000", ["/red.webp"]);
+  assert.deepEqual(added[0].image_urls, ["/private.webp", "/red.webp", "/new.webp"]);
+  assert.equal(added[1], rows[1]);
+  const removed = applyColorImagesToVariants(added, "Đỏ", ["/new.webp"], "#FF0000", ["/red.webp", "/new.webp"]);
+  assert.deepEqual(removed[0].image_urls, ["/private.webp", "/new.webp"]);
+  assert.deepEqual(applyColorImagesToVariants(rows, "Đỏ", ["/new.webp"])[0].image_urls, ["/new.webp"]);
+});
+
+test("reloading derives color gallery from shared photos without copying another SKU's photos", () => {
+  const draft = validDraft([
+    variant({ image_urls: ["/private-m.webp", "/red.webp"] }),
+    variant({ id: 2, sku: "RED-L", options: { "Màu sắc": "Đỏ", Size: "L" }, image_urls: ["/red.webp", "/private-l.webp"] }),
+  ]);
+  const hydrated = hydrateDraftFromEditorData({ ...buildAtomicProductPayload(draft, false), id: 1, version: 1 });
+  assert.deepEqual(hydrated.colorMeta["Đỏ"].image_urls, ["/red.webp"]);
+  assert.deepEqual(hydrated.variants[0].image_urls, ["/private-m.webp", "/red.webp"]);
+  const withEmpty = hydrateDraftFromEditorData({ ...buildAtomicProductPayload(draft, false), id: 1,
+    variants: [variant(), variant({ image_urls: [] })] });
+  assert.deepEqual(withEmpty.colorMeta["Đỏ"].image_urls, []);
+});
+
+test("color and size aliases round-trip to backend names while preserving SKU identity", () => {
+  const row = variant({ options: { colour: "Đỏ", " kích cỡ ": "M", Pin: "36V" } });
+  const draft = validDraft([row]);
+  const payload = buildAtomicProductPayload(draft, true);
+  assert.deepEqual(payload.variants[0].options, { "Màu sắc": "Đỏ", Size: "M", Pin: "36V" });
+  const merged = mergeCategoryAttributesIntoDraft(createEmptyProductDraft(), { color: ["Đỏ"], size: ["M"] });
+  assert.equal(merged.axes.length, 2);
+  const result = generateVariantCombinations({ axes: [...merged.axes, { id: "pin", name: "Pin", values: ["36V"] }],
+    existingVariants: [row], existingDeletedIds: [], productSlug: "xe", defaultPriceMinor: "0", defaultOnHand: "0", colorMeta: {} });
+  assert.equal(result.ok, true);
+  assert.equal(result.variants[0].id, row.id);
+  assert.equal(result.variants[0].sku, row.sku);
+  assert.deepEqual(result.deleted_variant_ids, []);
+});
+
+test("duplicate axis aliases are rejected before generation can discard an axis", () => {
+  const result = generateVariantCombinations({ axes: [
+    { id: "a", name: "Màu sắc", values: ["Đỏ"] }, { id: "b", name: "color", values: ["Trắng"] },
+  ], existingVariants: [], existingDeletedIds: [], productSlug: "xe", defaultPriceMinor: "0", defaultOnHand: "0", colorMeta: {} });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "invalid-axes");
+  const validation = validateAtomicProductDraft(validDraft([variant({ options: { color: "Đỏ", "Màu sắc": "Trắng" } })]));
+  assert.ok(validation.variantErrors["id-1"].options);
+});
+
+test("duplicate combinations and more than 20 SKU images are caught before save", () => {
+  const result = validateAtomicProductDraft(validDraft([
+    variant(), variant({ localKey: "new", sku: "OTHER", options: { color: "Đỏ", size: "M" },
+      image_urls: Array.from({ length: 21 }, (_, i) => `/image-${i}.webp`) }),
+  ]));
+  assert.match(result.variantErrors.new.options, /trùng/);
+  assert.match(result.variantErrors.new.image_urls, /20/);
+  const defaultRows = validateAtomicProductDraft(validDraft([
+    variant({ options: {} }), variant({ localKey: "new", sku: "OTHER", options: {} }),
+  ]));
+  assert.match(defaultRows.variantErrors.new.options, /trùng/);
+});
+
+test("save errors distinguish version conflicts from business conflicts and preserve 404 messages", async () => {
+  const { productEditorSaveError } = await import("./admin-product-editor.ts");
+  for (const message of ["Trùng đường dẫn, SKU hoặc tổ hợp thuộc tính", "Biến thể đang được sử dụng, hãy tắt biến thể", "Tồn kho thấp hơn số lượng đang giữ"]) {
+    const result = productEditorSaveError({ status: 409, message }, []);
+    assert.equal(result.versionConflict, false);
+    assert.equal(result.message, message);
+  }
+  assert.equal(productEditorSaveError({ status: 409, message: "Sản phẩm đã thay đổi, hãy tải lại" }, []).versionConflict, true);
+  assert.equal(productEditorSaveError({ status: 404, message: "Không tìm thấy danh mục" }, []).message, "Không tìm thấy danh mục");
+});
+
+test("API validation maps submitted variant indexes and nested fields to form errors", async () => {
+  const { productEditorSaveError } = await import("./admin-product-editor.ts");
+  const result = productEditorSaveError({ status: 422, message: "Invalid request data", errors: [
+    { field: "variants.1.on_hand", message: "Invalid stock" },
+    { field: "variants.1.image_urls.0", message: "Invalid URL" },
+    { field: "bicycle_specs.gear_count", message: "Invalid gears" },
+    { field: "slug", message: "Invalid slug" },
+  ] }, [variant(), variant({ localKey: "row-27", sku: "RED-L" })]);
+  assert.equal(result.variantErrors["row-27"].on_hand, "Invalid stock");
+  assert.equal(result.variantErrors["row-27"].image_urls, "Invalid URL");
+  assert.equal(result.fields.gear_count, "Invalid gears");
+  assert.equal(result.fields.slug, "Invalid slug");
+  assert.match(result.message, /RED-L/);
+});
+
+test("NFD Unicode color and size axis names are recognized immediately", async () => {
+  const { isColorAxisName, isSizeAxisName } = await import("./variant-options.ts");
+  assert.equal(isColorAxisName("Màu sắc".normalize("NFD")), true);
+  assert.equal(isColorAxisName("màu".normalize("NFD")), true);
+  assert.equal(isSizeAxisName("Kích cỡ".normalize("NFD")), true);
+  assert.equal(isSizeAxisName("kích thước".normalize("NFD")), true);
+});
+
+test("pickNextUnusedOptions selects first unused combination and flags exhausted state", async () => {
+  const { pickNextUnusedOptions } = await import("./admin-product-editor.ts");
+  const axes = [
+    { id: "c", name: "Màu sắc", values: ["Đỏ", "Đen"] },
+    { id: "s", name: "Size", values: ["M", "L"] },
+  ];
+  const first = pickNextUnusedOptions(axes, [variant({ options: { "Màu sắc": "Đỏ", Size: "M" } })]);
+  assert.equal(first.exhausted, false);
+  assert.deepEqual(first.options, { "Màu sắc": "Đỏ", Size: "L" });
+
+  const all = [
+    { options: { "Màu sắc": "Đỏ", Size: "M" } },
+    { options: { "Màu sắc": "Đỏ", Size: "L" } },
+    { options: { "Màu sắc": "Đen", Size: "M" } },
+    { options: { "Màu sắc": "Đen", Size: "L" } },
+  ];
+  const exhausted = pickNextUnusedOptions(axes, all);
+  assert.equal(exhausted.exhausted, true);
+  assert.deepEqual(exhausted.options, { "Màu sắc": "Đỏ", Size: "M" });
+});

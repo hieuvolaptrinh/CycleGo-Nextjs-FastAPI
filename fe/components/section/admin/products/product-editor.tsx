@@ -49,6 +49,7 @@ import { MAX_PRODUCT_IMAGES, validateImageFile } from "@/lib/admin-product";
 import {
   AXIS_PRESETS,
   MAX_AXES,
+  MAX_VARIANT_IMAGES,
   MAX_VARIANT_COMBINATIONS,
   applyBulkVariantUpdate,
   applyColorImagesToVariants,
@@ -61,7 +62,10 @@ import {
   hydrateDraftFromEditorData,
   hydrateDraftFromLegacy,
   mergeCategoryAttributesIntoDraft,
+  pickNextUnusedOptions,
   validateAtomicProductDraft,
+  productEditorSaveError,
+  type AtomicProductValidation,
   type AtomicProductDraft,
   type EditorVariantRow,
 } from "@/lib/admin-product-editor";
@@ -100,6 +104,9 @@ async function uploadImageFiles(files: File[]): Promise<string[]> {
     const validation = validateImageFile(file);
     if (validation) throw new Error(validation);
     formData.append("files", file);
+  }
+  if (files.reduce((total, file) => total + file.size, 0) > 25 * 1024 * 1024) {
+    throw new Error("Tổng dung lượng mỗi lần tải tối đa 25 MB.");
   }
   return adminApi.post<string[]>("products/photos", formData);
 }
@@ -140,6 +147,10 @@ export function ProductEditor({
   const [submitError, setSubmitError] = useState("");
   const [versionConflict, setVersionConflict] = useState(false);
   const [showValidation, setShowValidation] = useState(false);
+  const [saveValidation, setSaveValidation] = useState<{
+    draft: AtomicProductDraft;
+    result: AtomicProductValidation;
+  } | null>(null);
 
   const productFileInputRef = useRef<HTMLInputElement | null>(null);
   const basicRef = useRef<HTMLElement | null>(null);
@@ -170,6 +181,8 @@ export function ProductEditor({
             setDraft(hydrateDraftFromEditorData(editorData));
             setCustomSlug(true);
             setVersionConflict(false);
+            setSubmitError("");
+            setSaveValidation(null);
           } catch (cause) {
             if (!active) return;
             if (cause instanceof ApiRequestError && [404, 405, 501].includes(cause.status)) {
@@ -205,7 +218,8 @@ export function ProductEditor({
     };
   }, [isEditing, product, loadAttempt]);
 
-  const validation = useMemo(() => validateAtomicProductDraft(draft), [draft]);
+  const localValidation = useMemo(() => validateAtomicProductDraft(draft), [draft]);
+  const validation = saveValidation?.draft === draft ? saveValidation.result : localValidation;
   const estimatedCombos = useMemo(() => estimateCombinationCount(draft.axes), [draft.axes]);
 
   // Distinct color values discovered from the color axis or current variants
@@ -266,7 +280,7 @@ export function ProductEditor({
     return { activeCount, totalStock, minPrice, maxPrice, previewImage };
   }, [draft.image_urls, draft.variants]);
 
-  const busy = saving || uploadingTarget !== null || loadingEditor;
+  const busy = saving || uploadingTarget !== null || loadingEditor || Boolean(loadError);
 
   function updateField<K extends keyof AtomicProductDraft>(key: K, value: AtomicProductDraft[K]) {
     setDraft((prev) => {
@@ -396,11 +410,9 @@ export function ProductEditor({
       return;
     }
     const usedSkus = new Set(draft.variants.map((v) => v.sku.trim().toUpperCase()));
-    const optionsMap: Record<string, string> = {};
-    for (const axis of draft.axes) {
-      if (axis.name.trim() && axis.values[0]) {
-        optionsMap[axis.name.trim()] = axis.values[0];
-      }
+    const { options: optionsMap, exhausted } = pickNextUnusedOptions(draft.axes, draft.variants);
+    if (exhausted) {
+      toast.info("Tất cả tổ hợp hiện có đã được tạo. Hãy thêm giá trị mới hoặc chỉnh phân loại trực tiếp trong bảng.");
     }
     const colorVal = getColorFromOptions(optionsMap);
     const sku = generateSkuForOptions(
@@ -471,6 +483,10 @@ export function ProductEditor({
       targetKeys = selectedVariantKeys;
     } else if (bulkScope === "filtered") {
       targetKeys = new Set(filteredVariants.map((v) => v.localKey));
+      if (targetKeys.size === 0) {
+        toast.info("Không có biến thể khớp bộ lọc để cập nhật.");
+        return;
+      }
     }
 
     const updatedCount = targetKeys ? targetKeys.size : draft.variants.length;
@@ -491,13 +507,13 @@ export function ProductEditor({
     event.target.value = "";
     if (!files.length || uploadingTarget) return;
     const remaining = MAX_PRODUCT_IMAGES - draft.image_urls.length;
-    if (remaining <= 0) {
+    if (files.length > remaining) {
       toast.error(`Mỗi sản phẩm tối đa ${MAX_PRODUCT_IMAGES} ảnh chung.`);
       return;
     }
     setUploadingTarget("product");
     try {
-      const urls = await uploadImageFiles(files.slice(0, remaining));
+      const urls = await uploadImageFiles(files);
       setDraft((prev) => ({ ...prev, image_urls: [...prev.image_urls, ...urls] }));
       toast.success(`Đã tải lên ${urls.length} ảnh sản phẩm.`);
     } catch (cause) {
@@ -510,9 +526,18 @@ export function ProductEditor({
   // Upload per-color images and apply to all matching SKUs
   async function handleColorImagesUpload(colorValue: string, files: File[]) {
     if (!files.length || uploadingTarget) return;
+    const imageCount = Math.max(
+      draft.colorMeta[colorValue]?.image_urls.length ?? 0,
+      ...draft.variants.filter((row) => getColorFromOptions(row.options) === colorValue)
+        .map((row) => row.image_urls.length),
+    );
+    if (imageCount + files.length > MAX_VARIANT_IMAGES) {
+      toast.error(`Mỗi SKU tối đa ${MAX_VARIANT_IMAGES} ảnh. Xóa bớt ảnh hoặc chọn ít tệp hơn.`);
+      return;
+    }
     setUploadingTarget(`color:${colorValue}`);
     try {
-      const urls = await uploadImageFiles(files.slice(0, 6));
+      const urls = await uploadImageFiles(files);
       setDraft((prev) => {
         const currentMeta = prev.colorMeta[colorValue] ?? {
           hex: resolveColorHex(colorValue),
@@ -525,7 +550,7 @@ export function ProductEditor({
             ...prev.colorMeta,
             [colorValue]: { ...currentMeta, image_urls: mergedUrls },
           },
-          variants: applyColorImagesToVariants(prev.variants, colorValue, mergedUrls, currentMeta.hex),
+          variants: applyColorImagesToVariants(prev.variants, colorValue, mergedUrls, currentMeta.hex, currentMeta.image_urls),
         };
       });
       toast.success(`Đã tải ảnh màu “${colorValue}” và đồng bộ vào các SKU cùng màu.`);
@@ -557,7 +582,7 @@ export function ProductEditor({
       return {
         ...prev,
         colorMeta: { ...prev.colorMeta, [colorValue]: { ...currentMeta, image_urls: nextUrls } },
-        variants: applyColorImagesToVariants(prev.variants, colorValue, nextUrls, currentMeta.hex),
+        variants: applyColorImagesToVariants(prev.variants, colorValue, nextUrls, currentMeta.hex, currentMeta.image_urls),
       };
     });
   }
@@ -565,9 +590,15 @@ export function ProductEditor({
   // Upload per-SKU image
   async function handleSkuImagesUpload(localKey: string, files: File[]) {
     if (!files.length || uploadingTarget) return;
+    const row = draft.variants.find((item) => item.localKey === localKey);
+    if (!row) return;
+    if (row.image_urls.length + files.length > MAX_VARIANT_IMAGES) {
+      toast.error(`Mỗi SKU tối đa ${MAX_VARIANT_IMAGES} ảnh.`);
+      return;
+    }
     setUploadingTarget(`sku:${localKey}`);
     try {
-      const urls = await uploadImageFiles(files.slice(0, 6));
+      const urls = await uploadImageFiles(files);
       setDraft((prev) => ({
         ...prev,
         variants: prev.variants.map((row) =>
@@ -595,15 +626,29 @@ export function ProductEditor({
     });
   }
 
+  function revealValidation(result: AtomicProductValidation) {
+    const firstInvalidIndex = draft.variants.findIndex((row) => result.variantErrors[row.localKey]);
+    if (firstInvalidIndex >= 0) {
+      setVariantSearch("");
+      setVariantColorFilter("");
+      setVariantPage(Math.floor(firstInvalidIndex / ROWS_PER_PAGE) + 1);
+      variantsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      basicRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !options) return;
     setShowValidation(true);
     setSubmitError("");
     setVersionConflict(false);
+    setSaveValidation(null);
 
-    if (validation.summaryErrors.length > 0) {
-      setSubmitError(validation.summaryErrors[0]);
+    if (localValidation.summaryErrors.length > 0) {
+      setSubmitError(localValidation.summaryErrors[0]);
+      revealValidation(localValidation);
       return;
     }
 
@@ -620,16 +665,12 @@ export function ProductEditor({
       );
       onSaved({ id: saved.id, name: saved.name });
     } catch (cause) {
-      if (cause instanceof ApiRequestError && cause.status === 409) {
-        setVersionConflict(true);
-        setSubmitError(
-          cause.message ||
-            "Phiên bản sản phẩm đã thay đổi bởi người dùng khác (409). Hãy tải lại bản mới nhất trước khi lưu.",
-        );
-      } else if (cause instanceof ApiRequestError && [404, 405, 501].includes(cause.status)) {
-        setSubmitError(
-          "API nguyên tử /admin/products/with-variants chưa được kích hoạt trên máy chủ hiện tại. Kiểm tra branch backend tương ứng.",
-        );
+      if (cause instanceof ApiRequestError) {
+        const result = productEditorSaveError(cause, draft.variants);
+        setVersionConflict(isEditing && result.versionConflict);
+        setSubmitError(result.message);
+        setSaveValidation({ draft, result });
+        if (result.summaryErrors.length > 0) revealValidation(result);
       } else {
         setSubmitError(
           cause instanceof Error ? cause.message : "Không thể lưu sản phẩm và biến thể.",
@@ -682,8 +723,8 @@ export function ProductEditor({
         className="flex max-w-none flex-col gap-0 overflow-hidden rounded-2xl border border-border bg-bg p-0 text-fg shadow-2xl sm:max-w-none"
       >
         {/* Top Dialog Header */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-bg px-5 py-3.5">
-          <DialogHeader className="min-w-0 gap-0.5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-bg px-5 py-3.5">
+          <DialogHeader className="min-w-0 flex-1 gap-0.5">
             <div className="flex flex-wrap items-center gap-2">
               <DialogTitle className="font-heading text-lg font-bold text-navy-900 sm:text-xl">
                 {isEditing ? "Chỉnh sửa sản phẩm & biến thể" : "Tạo sản phẩm mới"}
@@ -754,10 +795,10 @@ export function ProductEditor({
           id="atomic-product-editor-form"
           noValidate
           onSubmit={handleSubmit}
-          className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_336px]"
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_336px] lg:overflow-hidden"
         >
           {/* Left Workspace */}
-          <div className="min-h-0 overflow-y-auto px-5 py-5 space-y-6">
+          <div className="min-h-0 shrink-0 space-y-6 px-5 py-5 lg:overflow-y-auto">
             {loadError ? (
               <div
                 role="alert"
@@ -785,6 +826,14 @@ export function ProductEditor({
                 <AlertCircle aria-hidden className="size-4 shrink-0" />
                 <span>{legacyFallbackNotice}</span>
               </div>
+            ) : null}
+
+            {saveValidation?.draft === draft && saveValidation.result.summaryErrors.length > 0 ? (
+              <ul role="alert" className="list-inside list-disc rounded-lg bg-danger-50 p-3 text-body-sm text-danger-600">
+                {saveValidation.result.summaryErrors.map((message, index) => (
+                  <li key={index}>{message}</li>
+                ))}
+              </ul>
             ) : null}
 
             {loadingEditor ? (
@@ -900,7 +949,7 @@ export function ProductEditor({
                       </select>
                     </StoreField>
 
-                    <StoreField label="Thương hiệu" htmlFor="ape-brand">
+                    <StoreField label="Thương hiệu" htmlFor="ape-brand" error={showValidation ? validation.fields.brand_id : undefined}>
                       <select
                         id="ape-brand"
                         value={draft.brand_id}
@@ -922,6 +971,7 @@ export function ProductEditor({
                     <StoreField
                       label="Mô tả ngắn"
                       htmlFor="ape-short-desc"
+                      error={showValidation ? validation.fields.short_description : undefined}
                       hint="Hiển thị tóm tắt trên thẻ sản phẩm và đầu trang chi tiết."
                     >
                       <textarea
@@ -939,6 +989,7 @@ export function ProductEditor({
                     <StoreField
                       label="Mô tả chi tiết"
                       htmlFor="ape-desc"
+                      error={showValidation ? validation.fields.description : undefined}
                       hint="Thông tin nổi bật, hướng dẫn sử dụng và bảo hành."
                     >
                       <textarea
@@ -1643,26 +1694,63 @@ export function ProductEditor({
                                   <td className="px-3 py-2">
                                     <div className="flex flex-wrap gap-1">
                                       {Object.entries(row.options).length > 0 ? (
-                                        Object.entries(row.options).map(([axis, value]) => (
-                                          <span
-                                            key={axis}
-                                            className="inline-flex items-center gap-1 rounded-md bg-bg-subtle px-2 py-0.5 text-[11px] font-medium text-fg ring-1 ring-border"
-                                          >
-                                            {isColorAxisName(axis) && row.color_hex ? (
-                                              <span
-                                                aria-hidden
-                                                className="size-2.5 rounded-full ring-1 ring-black/15"
-                                                style={{ backgroundColor: row.color_hex }}
-                                              />
-                                            ) : null}
-                                            <span className="text-fg-muted">{axis}:</span>
-                                            <span>{value}</span>
-                                          </span>
-                                        ))
+                                        Object.entries(row.options).map(([axis, value]) => {
+                                          const matchingAxis = draft.axes.find(
+                                            (a) =>
+                                              a.name.trim().normalize("NFC").toLowerCase() ===
+                                                axis.trim().normalize("NFC").toLowerCase() ||
+                                              (isColorAxisName(a.name) && isColorAxisName(axis)),
+                                          );
+                                          const choices = matchingAxis
+                                            ? [...new Set([value, ...matchingAxis.values.map((v) => v.trim()).filter(Boolean)])]
+                                            : [];
+                                          const isColor = isColorAxisName(axis);
+                                          return (
+                                            <span
+                                              key={axis}
+                                              className="inline-flex items-center gap-1 rounded-md bg-bg-subtle px-2 py-0.5 text-[11px] font-medium text-fg ring-1 ring-border"
+                                            >
+                                              {isColor && row.color_hex ? (
+                                                <span
+                                                  aria-hidden
+                                                  className="size-2.5 shrink-0 rounded-full ring-1 ring-black/15"
+                                                  style={{ backgroundColor: row.color_hex }}
+                                                />
+                                              ) : null}
+                                              <span className="text-fg-muted">{axis}:</span>
+                                              {choices.length > 1 ? (
+                                                <select
+                                                  aria-label={`${axis} cho ${row.sku}`}
+                                                  value={value}
+                                                  onChange={(e) => {
+                                                    const nextVal = e.target.value;
+                                                    const nextOptions = { ...row.options, [axis]: nextVal };
+                                                    updateVariantRow(row.localKey, {
+                                                      options: nextOptions,
+                                                      ...(isColor
+                                                        ? { color_hex: draft.colorMeta[nextVal]?.hex ?? resolveColorHex(nextVal) }
+                                                        : {}),
+                                                    });
+                                                  }}
+                                                  className="max-w-28 bg-transparent font-medium text-fg outline-none focus:text-brand-700"
+                                                >
+                                                  {choices.map((choice) => (
+                                                    <option key={choice} value={choice}>
+                                                      {choice}
+                                                    </option>
+                                                  ))}
+                                                </select>
+                                              ) : (
+                                                <span>{value}</span>
+                                              )}
+                                            </span>
+                                          );
+                                        })
                                       ) : (
                                         <span className="text-fg-muted">Mặc định</span>
                                       )}
                                     </div>
+                                    {rowErr?.options ? <p className="text-caption text-danger-600">{rowErr.options}</p> : null}
                                   </td>
                                   <td className="px-3 py-2">
                                     <input
@@ -1742,6 +1830,7 @@ export function ProductEditor({
                                         updateVariantRow(row.localKey, { image_urls: urls })
                                       }
                                     />
+                                    {rowErr?.image_urls ? <p className="text-caption text-danger-600">{rowErr.image_urls}</p> : null}
                                   </td>
                                   <td className="px-2 py-2 text-right">
                                     <button
@@ -1804,7 +1893,7 @@ export function ProductEditor({
           {/* RIGHT ALWAYS-VISIBLE SIDE PANEL */}
           <aside
             aria-label="Bảng tóm tắt sản phẩm, ảnh theo màu và kiểm tra"
-            className="min-h-0 space-y-5 overflow-y-auto border-t border-border bg-bg-subtle/75 p-4 lg:border-t-0 lg:border-l"
+            className="min-h-0 shrink-0 space-y-5 border-t border-border bg-bg-subtle/75 p-4 lg:overflow-y-auto lg:border-t-0 lg:border-l"
           >
             {/* Live Preview Card */}
             <div className="overflow-hidden rounded-xl border border-border bg-bg shadow-2xs">
@@ -1979,7 +2068,9 @@ export function ProductEditor({
                           {meta.image_urls.length > 0 && skuCount > 0 ? (
                             <button
                               type="button"
+                              disabled={busy}
                               onClick={() => {
+                                if (!window.confirm("Thay toàn bộ ảnh của các SKU cùng màu bằng bộ ảnh này?")) return;
                                 setDraft((prev) => ({
                                   ...prev,
                                   variants: applyColorImagesToVariants(
@@ -1993,7 +2084,7 @@ export function ProductEditor({
                               }}
                               className="rounded-md bg-brand-50 px-2 py-1 text-[11px] font-medium text-brand-700 hover:bg-brand-100"
                             >
-                              Áp cho {skuCount} SKU
+                              Thay toàn bộ ảnh {skuCount} SKU
                             </button>
                           ) : null}
                         </div>
@@ -2026,7 +2117,7 @@ export function ProductEditor({
         </form>
 
         {/* Sticky Footer */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-bg px-5 py-3">
+        <div className="flex shrink-0 flex-col items-stretch justify-between gap-3 border-t border-border bg-bg px-5 py-3 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
             {submitError ? (
               <div
@@ -2034,13 +2125,17 @@ export function ProductEditor({
                 className="flex flex-wrap items-center gap-2 text-body-sm text-danger-600"
               >
                 <AlertCircle aria-hidden className="size-4 shrink-0" />
-                <span className="truncate">{submitError}</span>
+                <span className="break-words">{submitError}</span>
                 {versionConflict ? (
                   <StoreButton
                     type="button"
                     variant="secondary"
                     size="sm"
-                    onClick={() => setLoadAttempt((n) => n + 1)}
+                    onClick={() => {
+                      if (window.confirm("Tải bản mới sẽ thay thế nội dung bạn chưa lưu. Tiếp tục?")) {
+                        setLoadAttempt((n) => n + 1);
+                      }
+                    }}
                   >
                     <RefreshCw aria-hidden className="size-3.5" />
                     Tải lại bản mới nhất
@@ -2049,7 +2144,7 @@ export function ProductEditor({
               </div>
             ) : (
               <p className="text-caption text-fg-muted">
-                Lưu nguyên tử sản phẩm cùng {countFormat.format(draft.variants.length)} biến thể qua hợp đồng API v1.
+                Lưu sản phẩm cùng {countFormat.format(draft.variants.length)} biến thể.
               </p>
             )}
           </div>
@@ -2132,12 +2227,41 @@ function SkuImagePopover({
 
         {row.image_urls.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
-            {row.image_urls.map((url) => (
+            {row.image_urls.map((url, idx) => (
               <div
                 key={url}
                 className="relative size-14 overflow-hidden rounded-md border border-border bg-bg-subtle"
               >
                 <Image src={url} alt="" fill unoptimized className="object-cover" />
+                {idx === 0 ? (
+                  <span className="absolute bottom-0.5 left-0.5 rounded bg-navy-900/85 px-1 text-[9px] font-semibold text-white">
+                    Chính
+                  </span>
+                ) : null}
+                {row.image_urls.length > 1 ? (
+                  <div className="absolute top-0.5 left-0.5 flex rounded bg-bg/90">
+                    {[-1, 1].map((delta) => {
+                      const next = idx + delta;
+                      if (next < 0 || next >= row.image_urls.length) return null;
+                      const Arrow = delta < 0 ? ArrowLeft : ArrowRight;
+                      return (
+                        <button
+                          key={delta}
+                          type="button"
+                          aria-label={`Chuyển ảnh SKU ${idx + 1} sang ${delta < 0 ? "trái" : "phải"}`}
+                          onClick={() => {
+                            const reordered = [...row.image_urls];
+                            [reordered[idx], reordered[next]] = [reordered[next], reordered[idx]];
+                            onChangeUrls(reordered);
+                          }}
+                          className="grid size-4 place-items-center rounded hover:bg-bg-subtle"
+                        >
+                          <Arrow aria-hidden className="size-2.5" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
                 <button
                   type="button"
                   aria-label="Xóa ảnh SKU"
@@ -2163,6 +2287,7 @@ function SkuImagePopover({
                   <button
                     key={url}
                     type="button"
+                    disabled={!attached && row.image_urls.length >= MAX_VARIANT_IMAGES}
                     onClick={() =>
                       onChangeUrls(
                         attached

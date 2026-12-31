@@ -54,3 +54,24 @@ def test_upcoming_and_expired_sales_keep_original_price(catalog):
         assert variant["promotion_name"] is None
     item = catalog.get("/api/v1/products", params={"q": "Trail X1"}).json()["data"]["items"][0]
     assert item["min_final_price_minor"] == item["min_price_minor"]
+
+
+def test_brand_and_price_sort_across_pages(catalog):
+    brands = catalog.get("/api/v1/brands").json()["data"]
+    assert "demo-trail" in {brand["slug"] for brand in brands}
+    add_sale("demo-trail-x1", value=9900)
+    for direction, first in [("price_asc", "demo-trail-x1"), ("price_desc", "demo-trail-helmet")]:
+        items = []
+        for page in (1, 2):
+            response = catalog.get("/api/v1/products", params={
+                "brand": "demo-trail", "sort": direction, "page_size": 1, "page": page,
+            })
+            assert response.status_code == 200
+            data = response.json()["data"]
+            assert data["total"] == 2
+            items.extend(data["items"])
+        assert items[0]["slug"] == first
+        assert len({item["id"] for item in items}) == 2
+        assert all(item["brand"]["slug"] == "demo-trail" for item in items)
+    assert catalog.get("/api/v1/products?sort=bad").status_code == 422
+    assert catalog.get("/api/v1/products?brand=unknown").json()["data"]["total"] == 0

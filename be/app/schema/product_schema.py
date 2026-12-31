@@ -16,6 +16,8 @@ MAX_PRICE_MINOR = 9_223_372_036_854_775_807
 class CatalogFilters(BaseModel):
     q: str | None = Field(default=None, max_length=100)
     category: str | None = Field(default=None, min_length=1, max_length=120)
+    brand: str | None = Field(default=None, min_length=1, max_length=160)
+    sort: Literal["price_asc", "price_desc"] | None = None
     product_type: ProductType | None = None
     min_price: int | None = Field(default=None, ge=0, le=MAX_PRICE_MINOR)
     max_price: int | None = Field(default=None, ge=0, le=MAX_PRICE_MINOR)
@@ -46,6 +48,7 @@ class ProductInfo(BaseModel):
 class ProductCard(ProductInfo):
     image_url: str | None
     min_price_minor: int
+    matched_final_price_minor: int
     min_final_price_minor: int
     max_price_minor: int
     in_stock: bool

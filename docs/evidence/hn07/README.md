@@ -1,5 +1,37 @@
 # HN07 · Cao Thị Hân · Kiểm thử sale và combo
 
+## Kiểm thử lại ngày 31/12/2026
+
+**Checkout đạt 5/5 ca ở mỗi kích thước. HN-QA-07 còn tái hiện trên thẻ danh mục khi đổi trạng thái sale.**
+
+- **HN-QA-06** · API quản trị local trả 200 trên cả hai lượt. Trang quản trị hiển thị được sale 10% và combo giảm cố định 200.000 đ. Chưa tái hiện lỗi 500.
+- **HN-QA-07** · Cho sale Trail X1 hết hạn trong CSDL thử rồi tải lại `/products?type=bike`. API ưu đãi đã trả danh sách trống, thẻ xe vẫn hiện 4.050.000 đ và nhãn −10%. Trang chi tiết sau khi hết hạn hiện đúng 4.500.000 đ. Trên desktop, ngay sau khi bật sale cũng có một lượt thẻ hiện giá gốc.
+- API nhóm `GET /api/v1/promotions` trả 200 và danh sách trống. `POST /api/v1/cart/quote` khi chưa đăng nhập trả 401. Các kết quả tính tiền bên dưới chỉ áp dụng cho local.
+
+| Màn hình | Lần tải còn hiện sale | Lần tải đầu ghi nhận giá gốc | Thời gian kết thúc lượt kiểm tra |
+| --- | --- | --- | ---: |
+| 390 px | list-expired6 | list-expired7 | 83,6 giây |
+| 1366 px | list-expired4 | list-expired5 | 62,0 giây |
+
+Thời gian tính từ lúc đổi hạn sale, bao gồm tải trang và chụp ảnh, không xác định chính xác thời điểm giá đổi. [Dữ liệu biến thể trên thẻ](../../../fe/components/section/user/catalog/catalog-data.ts) dùng `readOptional` với `revalidate: 60`. [Thẻ danh mục](../../../fe/components/section/user/catalog/listing-card.tsx) đọc giá giảm từ biến thể. Đề nghị kiểm tra việc làm mới dữ liệu giá khi bắt đầu hoặc kết thúc sale.
+
+### Đối chiếu báo giá API với Checkout
+
+Mỗi dòng đã kiểm tra ở cả hai màn hình. Tổng gồm 60.000 đ giao thường. Tệp `checkout-*.json` trong ZIP lưu số tiền và SKU theo từng ca.
+
+| Giỏ | Tạm tính (đ) | Giảm (đ) | Phải trả (đ) |
+| --- | ---: | ---: | ---: |
+| Xe đang sale | 4.500.000 | 450.000 | 4.110.000 |
+| Xe hết sale | 4.500.000 | 0 | 4.560.000 |
+| Xe + mũ | 4.800.000 | 200.000 | 4.660.000 |
+| Xe + 2 mũ | 5.100.000 | 200.000 | 4.960.000 |
+| Bỏ hết mũ | 4.500.000 | 0 | 4.560.000 |
+
+[Ảnh và video trên Google Drive](https://drive.google.com/drive/folders/1nL1zTDAOC6Ew9g4ueYmcMNu4GiAo-fW4) · Edge 159, mobile giả lập cảm ứng 390 × 844 và desktop 1366 × 900. Chạy bản production local từ `892cb77` với FastAPI và PostgreSQL riêng.
+
+## Lịch sử kiểm thử
+
+
 **[Kiểm tra lại 30/12/2026 · c2c0e1d](../retest-2026-12-30.md)** · Admin, danh mục, chi tiết và năm ca tính tiền đạt trên máy thử. HN-QA-06 và HN-QA-07 cần đối chiếu lại trên API nhóm.
 
 ## HN07 · Kiểm thử lại ngày 27/12/2026 trên main 5bc3b42

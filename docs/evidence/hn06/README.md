@@ -1,5 +1,23 @@
 # HN06 · Kiểm thử nút thêm giỏ MC02
 
+## Kiểm thử lại ngày 31/12/2026
+
+**Thêm giỏ và tải lại đạt trên cả hai màn hình. HN-QA-05 vẫn tái hiện ở bước tăng số lượng.**
+
+| Thao tác | Kết quả giống nhau ở 390 và 1366 px |
+| --- | --- |
+| Mở Trail X1 màu đen, cỡ M, tồn 1. Bấm thêm 3 lần khi giữ yêu cầu đầu 1,4 giây | Chỉ 1 POST thêm giỏ. API trả 1 xe DEMO-X1-M-BLK, biểu tượng giỏ hiện 1. |
+| Thêm DEMO-HELMET rồi tải lại giỏ | Đủ 2 SKU, mỗi loại 1, biểu tượng giỏ hiện 2. Nút tăng, giảm và xóa cao 44 px. |
+| Tăng xe lên 2 | Giỏ ghi còn 1 nhưng vẫn lưu 2. Nút xác nhận đơn vẫn bấm được. |
+| Xác nhận rồi chọn **Giảm còn 1** | API tạo đơn trả 409 khi vượt tồn. Sau điều chỉnh, giỏ còn 1 xe và 1 mũ. [HN12](../hn12/README.md) tiếp tục từ đây. |
+
+Đề nghị chặn tăng hoặc báo vượt tồn ngay tại giỏ. Vẫn cần kiểm tra tồn tại máy chủ khi đặt đơn.
+
+[Ảnh và video trên Google Drive](https://drive.google.com/drive/folders/19Hvt7X0UZDsI1EuQxx-NtNZWyBYRJ_tt) · Edge 159, mobile giả lập cảm ứng 390 × 844 và desktop 1366 × 900. Chạy bản production local từ `892cb77` với FastAPI và PostgreSQL riêng.
+
+## Lịch sử kiểm thử
+
+
 **[Kiểm tra lại 30/12/2026 · c2c0e1d](../retest-2026-12-30.md)** · Đạt TC-KH-21 trên máy thử. HN-QA-05 còn chờ thống nhất cảnh báo sớm tại giỏ.
 
 ## HN06 · Kiểm thử lại ngày 27/12/2026 trên main 5bc3b42

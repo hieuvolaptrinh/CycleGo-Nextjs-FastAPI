@@ -1,6 +1,28 @@
 # HN11 · Tình huống chọn xe
 
-**[Kết quả mới nhất ngày 30/12/2026](product-detail-retest.md)** · Đạt trên bản sửa local kết nối API nhóm ở 390 px và 1366 px. Đã kiểm tra thẻ thật, chọn cỡ M, thêm xe và mũ, tải lại giỏ và thử xe dự phòng. Cần triển khai bản sửa trước khi demo trên tên miền nhóm.
+## Kiểm thử lại ngày 31/12/2026
+
+**Đạt khi tra từng SKU. Câu hỏi gộp theo tên vẫn chưa trả thẻ sản phẩm trên cả hai màn hình.**
+
+Đã kiểm tra [web nhóm](https://cyclego.vndtech.vn/) và API nhóm. Trang quản trị trả 20 tài liệu danh mục, không cần đồng bộ. Không đặt đơn.
+
+1. Khách hỏi xe địa hình cỡ M dưới 15 triệu, nêu tên Velnori Đỉnh Mây 29 và mũ Aeruvo Airflow. Hỏi tiếp về Nimora Bến Bạc nếu xe chính hết hàng. Với cả hai câu, API trả 200 nhưng yêu cầu nhập tên hoặc SKU, không có thẻ. Câu hỏi và phản hồi nằm trong `guest/chat-*.json`. Các trang chi tiết ở video khách được mở bằng liên kết trực tiếp để kiểm tra riêng. Bấm thêm mũ chuyển đến đăng nhập.
+2. Trong phiên đăng nhập, hỏi “Giá và tồn kho” kèm từng mã bên dưới. Mở thẻ thật, kiểm tra biến thể rồi thêm vào giỏ. Giá và tồn khớp dữ liệu công khai tại thời điểm thử.
+
+| SKU cỡ M | Giá (đ) | Tồn | Kết quả ở cả hai kích thước |
+| --- | ---: | ---: | --- |
+| CG-D27-01 · Velnori Đỉnh Mây 29 | 13.990.000 | 12 | Thêm xe trả 201 |
+| CG-D27-17 · Aeruvo Airflow | 890.000 | 24 | Thêm mũ trả 201, tải lại còn đủ xe và mũ, mỗi loại 1 |
+| CG-D27-10 · Nimora Bến Bạc | 7.490.000 | 12 | Thử riêng xe dự phòng, thêm trả 201 |
+
+Các lượt xóa dòng thử trả 204. Đã đối chiếu mã dòng, biến thể và số lượng của món có sẵn sau khi dọn giỏ. Video `HN11-cart-*` ghi phiên đã đăng nhập, che đầu trang và rút ngắn thời gian chờ. Không ép xe thật hết hàng. Đề nghị HI11/HI12 kiểm tra cách nhận tên trong câu hỏi có nhiều điều kiện.
+
+[Ảnh và video trên Google Drive](https://drive.google.com/drive/folders/195sE_KKE_l-ozvkNac4nnmTlsxRPRVrs) · Edge 159, mobile giả lập cảm ứng 390 × 844 và desktop 1366 × 900. Dùng web và API nhóm, chưa xác định mã commit đang triển khai.
+
+## Lịch sử kiểm thử
+
+
+**[Kết quả ngày 30/12/2026](product-detail-retest.md)** · Đạt trên bản sửa local kết nối API nhóm ở 390 px và 1366 px. Đã kiểm tra thẻ thật, chọn cỡ M, thêm xe và mũ, tải lại giỏ và thử xe dự phòng. Cần triển khai bản sửa trước khi demo trên tên miền nhóm.
 
 [Ảnh và video trên Google Drive](https://drive.google.com/drive/folders/14klwGTWo-05UHY3KAAsJ7ZjFYE0K5tkb) · [Kịch bản và kết quả](product-detail-retest.md)
 

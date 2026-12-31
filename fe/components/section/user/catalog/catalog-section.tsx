@@ -6,7 +6,7 @@ import { cn } from "cn";
 import { EmptyState } from "@/components/storefront/empty-state";
 import { storeButtonVariants } from "@/components/storefront/button";
 import { StoreSkeleton } from "@/components/storefront/skeleton";
-import { readCategoryFacets, readListingDetail, readProducts } from "./catalog-data";
+import { readBrands, readCategoryFacets, readListingDetail, readProducts } from "./catalog-data";
 import { ListingSkeleton } from "./catalog-skeleton";
 import { CatalogFilterPanel } from "./catalog-filter-panel";
 import { CatalogHero } from "./catalog-hero";
@@ -22,7 +22,14 @@ export async function CatalogSection({ searchParams }: Pick<PageProps<"/products
     return (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
   };
   const type = read("type");
+  const sorts = [
+    { value: "price_asc", label: "Giá tăng dần" },
+    { value: "price_desc", label: "Giá giảm dần" },
+  ];
+  const selectedSort = sorts.find(({ value }) => value === read("sort"));
   const fields = {
+    brand: read("brand"),
+    sort: selectedSort?.value ?? "",
     q: read("q"),
     type: type === "bike" || type === "part" ? type : "",
     category: read("category"),
@@ -46,11 +53,13 @@ export async function CatalogSection({ searchParams }: Pick<PageProps<"/products
   if (productType) apiQuery.set("product_type", productType);
   if (fields.minPrice) apiQuery.set("min_price", fields.minPrice);
   if (fields.maxPrice) apiQuery.set("max_price", fields.maxPrice);
+  if (fields.brand) apiQuery.set("brand", fields.brand);
+  if (fields.sort) apiQuery.set("sort", fields.sort);
   if (fields.inStock) apiQuery.set("in_stock", "true");
 
   // Not awaited: the count and the results stream in while the rest of the page stays.
   const products = readProducts(apiQuery);
-  const facets = await readCategoryFacets(productType);
+  const [facets, brands] = await Promise.all([readCategoryFacets(productType), readBrands()]);
 
   const typeName = fields.type === "bike" ? "xe đạp" : fields.type === "part" ? "phụ kiện" : "sản phẩm";
   const categoryName = fields.category
@@ -61,6 +70,8 @@ export async function CatalogSection({ searchParams }: Pick<PageProps<"/products
   const clearHref = typeHref;
 
   const chips = [
+    fields.brand && { label: brands.find((brand) => brand.slug === fields.brand)?.name ?? fields.brand, href: link({ brand: "" }) },
+    selectedSort && { label: selectedSort.label, href: link({ sort: "" }) },
     fields.q && { label: `“${fields.q}”`, href: link({ q: "" }) },
     categoryName && { label: categoryName, href: link({ category: "" }) },
     fields.inStock && { label: "Còn hàng", href: link({ inStock: "" }) },
@@ -115,6 +126,24 @@ export async function CatalogSection({ searchParams }: Pick<PageProps<"/products
       <div className="mt-6 grid items-start gap-5 lg:mt-8 lg:grid-cols-[220px_minmax(0,1fr)]">
         <CatalogFilterPanel
           sections={[
+            {
+              title: "Sắp xếp giá",
+              open: true,
+              options: sorts.map(({ label, value }) => ({
+                label,
+                active: fields.sort === value,
+                href: link({ sort: fields.sort === value ? "" : value }),
+              })),
+            },
+            ...(brands.length ? [{
+              title: "Thương hiệu",
+              open: true,
+              options: brands.map(({ name, slug }) => ({
+                label: name,
+                active: fields.brand === slug,
+                href: link({ brand: fields.brand === slug ? "" : slug }),
+              })),
+            }] : []),
             ...(facets.length > 0 ? [{
               title: "Danh mục",
               open: true,

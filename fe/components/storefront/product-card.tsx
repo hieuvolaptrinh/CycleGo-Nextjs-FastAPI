@@ -26,6 +26,7 @@ export type StoreProductCardModel = {
   min_price_minor: number;
   /** Giá thấp nhất sau ưu đãi đang hiệu lực (BE tính); thiếu thì dùng min_price_minor. */
   min_final_price_minor?: number;
+  matched_final_price_minor?: number;
   max_price_minor: number;
   in_stock: boolean;
   matching_in_stock: boolean;

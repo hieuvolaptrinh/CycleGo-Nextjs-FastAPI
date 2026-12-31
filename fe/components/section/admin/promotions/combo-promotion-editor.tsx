@@ -19,6 +19,7 @@ import {
   comboFieldErrors,
   comboProductIds,
   comboUpdatePayload,
+  missingComboSkuProducts,
   parseFixedDiscountMinor,
   pruneVariantIdsForProducts,
   validateComboDraft,
@@ -169,6 +170,21 @@ export function ComboPromotionEditor({
 
     const form = event.currentTarget;
     const nextErrors = validateComboDraft(draft);
+    if (
+      !nextErrors.variant_ids &&
+      draft.variant_ids.length > 0 &&
+      selectedComboProductIds.every((id) => id in variantsByProduct)
+    ) {
+      const missingProducts = missingComboSkuProducts(
+        selectedComboProductIds,
+        draft.variant_ids,
+        variantProductById,
+      );
+      if (missingProducts.length > 0) {
+        const names = missingProducts.map((id) => productById.get(id)?.name ?? `SP #${id}`);
+        nextErrors.variant_ids = `Khi giới hạn theo SKU cho combo, mỗi sản phẩm cần chọn ít nhất 1 SKU (còn thiếu: ${names.join(", ")}), hoặc bấm “Áp dụng mọi SKU”.`;
+      }
+    }
     setMessage("");
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
@@ -217,8 +233,8 @@ export function ComboPromotionEditor({
           </DialogDescription>
         </DialogHeader>
 
-        <form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-col">
-          <div className="min-h-0 space-y-5 overflow-y-auto px-5 py-4">
+        <form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
             <fieldset disabled={saving} className="grid gap-4">
               <div className="grid gap-3 sm:grid-cols-[1fr_210px]">
                 <StoreField
@@ -535,6 +551,7 @@ export function ComboPromotionEditor({
                 onVariantsChange={setVariantsByProduct}
                 disabled={saving}
                 error={errors.variant_ids}
+                hint="Để trống để áp dụng mọi phiên bản. Nếu giới hạn theo SKU, cần chọn ít nhất 1 SKU cho xe đạp chính và cho từng phụ kiện kèm theo để combo có thể kích hoạt khi thanh toán."
               />
 
               <div className="rounded-md border border-border bg-bg-subtle p-4">

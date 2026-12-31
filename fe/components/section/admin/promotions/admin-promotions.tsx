@@ -854,7 +854,7 @@ export function AdminPromotions() {
       ) : null}
 
       {tab === "vip-tiers" ? (
-        <AdminVipTiersManager />
+        <AdminVipTiersManager onChanged={() => setAttempt((value) => value + 1)} />
       ) : tab === "preview" ? (
         <PromotionPreviewPanel products={products} />
       ) : (

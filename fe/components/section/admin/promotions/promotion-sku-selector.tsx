@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Layers3, Loader2, Search, X } from "lucide-react";
 import { StoreButton } from "@/components/storefront/button";
 import { listProductVariants } from "@/lib/api/admin-commerce";
+import { pruneVariantIdsForProducts } from "@/lib/admin-promotion";
 import { formatVnd } from "@/lib/format";
 import type { AdminProduct, AdminVariant } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,7 @@ type PromotionSkuSelectorProps = {
   onVariantsChange?: (variantsByProduct: Record<number, AdminVariant[]>) => void;
   disabled?: boolean;
   error?: string;
+  hint?: string;
 };
 
 function formatVariantSummary(variant: AdminVariant): string {
@@ -37,6 +39,7 @@ export function PromotionSkuSelector({
   onVariantsChange,
   disabled = false,
   error,
+  hint,
 }: PromotionSkuSelectorProps) {
   const [expanded, setExpanded] = useState(() => selectedVariantIds.length > 0);
   const [skuQuery, setSkuQuery] = useState("");
@@ -95,7 +98,6 @@ export function PromotionSkuSelector({
             hadError = true;
           }
         }
-        onVariantsChangeRef.current?.(next);
         return next;
       });
 
@@ -109,6 +111,10 @@ export function PromotionSkuSelector({
     return () => controller.abort();
   }, [shouldFetch, selectedProductIds]);
 
+  useEffect(() => {
+    onVariantsChangeRef.current?.(variantsByProduct);
+  }, [variantsByProduct]);
+
   // Automatically prune selected variant_ids that no longer belong to selectedProductIds
   useEffect(() => {
     const current = selectedVariantIdsRef.current;
@@ -117,7 +123,6 @@ export function PromotionSkuSelector({
       onChangeRef.current([]);
       return;
     }
-    const selectedProductSet = new Set(selectedProductIds);
     const variantOwner = new Map<number, number>();
     for (const [productIdStr, list] of Object.entries(variantsByProduct)) {
       const pid = Number(productIdStr);
@@ -125,10 +130,13 @@ export function PromotionSkuSelector({
         variantOwner.set(variant.id, pid);
       }
     }
-    const pruned = current.filter((variantId) => {
-      const owner = variantOwner.get(variantId);
-      return owner === undefined || selectedProductSet.has(owner);
-    });
+    const allSelectedLoaded = selectedProductIds.every((id) => fetchedRef.current.has(id));
+    const pruned = pruneVariantIdsForProducts(
+      current,
+      selectedProductIds,
+      variantOwner,
+      allSelectedLoaded,
+    );
     if (pruned.length !== current.length) {
       onChangeRef.current(pruned);
     }
@@ -235,8 +243,8 @@ export function PromotionSkuSelector({
       {expanded ? (
         <div className="border-t border-border bg-bg p-3 space-y-3">
           <p className="text-caption text-fg-muted">
-            Để trống nếu muốn áp dụng cho toàn bộ biến thể của các sản phẩm đã chọn. Chọn một hoặc
-            nhiều SKU bên dưới để thu hẹp phạm vi áp dụng.
+            {hint ??
+              "Để trống nếu muốn áp dụng cho toàn bộ biến thể của các sản phẩm đã chọn. Chọn một hoặc nhiều SKU bên dưới để thu hẹp phạm vi áp dụng."}
           </p>
 
           <div className="relative">

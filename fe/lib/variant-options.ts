@@ -47,11 +47,11 @@ const COLOR_SWATCH_MAP: Array<[RegExp, string]> = [
 ];
 
 export function isColorAxisName(axisName: string): boolean {
-  return COLOR_AXIS_ALIASES.has(axisName.trim().toLowerCase());
+  return COLOR_AXIS_ALIASES.has(axisName.trim().normalize("NFC").toLowerCase());
 }
 
 export function isSizeAxisName(axisName: string): boolean {
-  return SIZE_AXIS_ALIASES.has(axisName.trim().toLowerCase());
+  return SIZE_AXIS_ALIASES.has(axisName.trim().normalize("NFC").toLowerCase());
 }
 
 export function normalizeHexColor(value: string | null | undefined): string | null {

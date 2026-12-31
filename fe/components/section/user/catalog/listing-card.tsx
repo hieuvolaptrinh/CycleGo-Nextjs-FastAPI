@@ -58,16 +58,19 @@ export function ListingCard({ product, detail }: { product: StoreProductCardMode
       <div className="flex flex-1 flex-col px-3 pt-3 pb-4 sm:px-4 sm:pt-4">
         <div className="flex min-h-5 items-center justify-between gap-3">
           <div className="relative z-10 flex items-center gap-2">
-            {colors.slice(0, 3).map((name) => (
+            {colors.slice(0, 3).map((name) => {
+              const swatchHex = variants.find((v) => v.color === name && v.color_hex)?.color_hex || getColorSwatchHex(name);
+              return (
               <button key={name} type="button" title={name} aria-label={`Màu ${name}`} aria-pressed={name === color}
                 onClick={() => setPicked(name)}
                 className={cn(
                   "size-5 shrink-0 cursor-pointer rounded-full border p-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600",
                   name === color ? "border-navy-900" : "border-transparent hover:border-neutral-400",
                 )}>
-                <span className="block size-full rounded-full ring-1 ring-black/10" style={{ background: getColorSwatchHex(name) }} />
+                <span className="block size-full rounded-full ring-1 ring-black/10" style={{ background: swatchHex }} />
               </button>
-            ))}
+              );
+            })}
             {colors.length > 3 && <span className="text-xs text-neutral-600">+{colors.length - 3}</span>}
           </div>
           {product.brand && <span className="truncate text-xs text-neutral-600 uppercase">{product.brand.name}</span>}

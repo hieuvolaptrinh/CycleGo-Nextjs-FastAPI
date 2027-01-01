@@ -12,6 +12,10 @@ export function useAuthSuccess(message = "Đăng nhập thành công", signedIn 
   const router = useRouter();
   const [redirecting, setRedirecting] = useState(false);
 
+  // Next.js Cache Components preserves visited routes in hidden Activity trees;
+  // clear the redirect lock on hide/unmount so returning after sign-out stays interactive.
+  useEffect(() => () => setRedirecting(false), []);
+
   const showSuccess = useCallback((destination: string) => {
     const pathname = new URL(destination, window.location.origin).pathname;
     if (pathname === window.location.pathname) {

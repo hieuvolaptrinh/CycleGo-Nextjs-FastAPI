@@ -291,7 +291,7 @@ export function AdminAiHub() {
             className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-bg px-4 text-body-sm font-semibold text-fg transition-colors hover:border-brand-400 hover:text-brand-700"
           >
             <BookOpenText aria-hidden className="size-4 text-brand-600" />
-            Kho tri thức RAG &amp; Reindex
+            Kho tri thức &amp; chỉ mục
           </Link>
         }
       />
@@ -339,7 +339,7 @@ export function AdminAiHub() {
                     aria-label="Chọn mô hình AI cho hội thoại"
                     value={selectedModel}
                     onChange={(e) => setSelectedModel(e.target.value)}
-                    className="h-9 max-w-72 rounded-lg border border-border bg-bg px-2.5 font-mono text-caption text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
+                    className="h-9 max-w-72 truncate rounded-lg border border-border bg-bg px-2.5 font-mono text-caption text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
                   >
                     <option value="">
                       Mặc định ({settings.analysis_model || settings.chat_model || "theo cài đặt"})
@@ -390,7 +390,7 @@ export function AdminAiHub() {
                       Hỏi trợ lý AI về doanh thu, nhập kho hoặc sản phẩm
                     </h3>
                     <p className="mt-1 text-body-sm text-fg-muted">
-                      Trợ lý truy vấn trực tiếp số liệu doanh thu, xếp hạng SKU, gợi ý nhập kho 14 ngày và kho tri thức RAG.
+                      Trợ lý truy vấn trực tiếp số liệu doanh thu, xếp hạng SKU, gợi ý nhập kho 14 ngày và kho tài liệu cửa hàng.
                     </p>
                   </div>
                   <div className="grid gap-2 text-left sm:grid-cols-2">
@@ -585,7 +585,7 @@ export function AdminAiHub() {
                   Cài đặt mô hình &amp; chế độ AI
                 </h2>
                 <p className="text-body-sm text-fg-muted">
-                  Chọn mô hình Workers AI cho chatbot khách hàng, phân tích quản trị và ngân sách truy xuất RAG.
+                  Chọn mô hình AI cho chatbot khách hàng, trợ lý phân tích quản trị và mức độ tra cứu tài liệu.
                 </p>
               </div>
               <StoreButton
@@ -633,7 +633,7 @@ export function AdminAiHub() {
               <>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <StoreField
-                    label="Mô hình trò chuyện (chat_model)"
+                    label="Mô hình trò chuyện"
                     htmlFor="ai-chat-model"
                     hint="Dùng cho chatbot cửa hàng và phản hồi nhanh."
                   >
@@ -645,7 +645,7 @@ export function AdminAiHub() {
                         onChange={(e) =>
                           setSettings((prev) => ({ ...prev, chat_model: e.target.value }))
                         }
-                        className={cn(storeInputClasses, "font-mono text-caption")}
+                        className={cn(storeInputClasses, "truncate font-mono text-caption")}
                       >
                         {!settings.chat_model ? <option value="">Chọn mô hình…</option> : null}
                         {modelChoices.map((model) => (
@@ -663,15 +663,15 @@ export function AdminAiHub() {
                           setSettings((prev) => ({ ...prev, chat_model: e.target.value }))
                         }
                         placeholder="@cf/mistralai/mistral-small-3.1-24b-instruct"
-                        className={cn(storeInputClasses, "font-mono text-caption")}
+                        className={cn(storeInputClasses, "truncate font-mono text-caption")}
                       />
                     )}
                   </StoreField>
 
                   <StoreField
-                    label="Mô hình phân tích (analysis_model)"
+                    label="Mô hình phân tích"
                     htmlFor="ai-analysis-model"
-                    hint="Dùng cho Trợ lý quản trị và Playground."
+                    hint="Dùng cho Trợ lý quản trị và kiểm thử câu hỏi."
                   >
                     {modelChoices.length > 0 ? (
                       <select
@@ -681,7 +681,7 @@ export function AdminAiHub() {
                         onChange={(e) =>
                           setSettings((prev) => ({ ...prev, analysis_model: e.target.value }))
                         }
-                        className={cn(storeInputClasses, "font-mono text-caption")}
+                        className={cn(storeInputClasses, "truncate font-mono text-caption")}
                       >
                         {!settings.analysis_model ? <option value="">Chọn mô hình…</option> : null}
                         {modelChoices.map((model) => (
@@ -699,7 +699,7 @@ export function AdminAiHub() {
                           setSettings((prev) => ({ ...prev, analysis_model: e.target.value }))
                         }
                         placeholder="@cf/meta/llama-3.3-70b-instruct-fp8-fast"
-                        className={cn(storeInputClasses, "font-mono text-caption")}
+                        className={cn(storeInputClasses, "truncate font-mono text-caption")}
                       />
                     )}
                   </StoreField>
@@ -707,7 +707,7 @@ export function AdminAiHub() {
 
                 <fieldset className="space-y-2.5">
                   <legend className="text-body-sm font-semibold text-navy-900">
-                    Chế độ truy xuất (mode)
+                    Chế độ truy xuất
                   </legend>
                   <div className="grid gap-3 sm:grid-cols-3">
                     {(["economy", "balanced", "deep"] as const).map((mode) => {
@@ -763,8 +763,7 @@ export function AdminAiHub() {
             <div>
               <h2 className="text-lg font-bold text-navy-900">Thống kê sử dụng &amp; Nhật ký AI</h2>
               <p className="text-caption text-fg-muted">
-                Tổng hợp trực tiếp từ <code className="font-mono">GET /admin/ai/usage</code> và{" "}
-                <code className="font-mono">GET /admin/rag/history</code>.
+                Tổng hợp số liệu sử dụng trợ lý và nhật ký hoạt động gần đây.
               </p>
             </div>
             <StoreButton
@@ -826,9 +825,27 @@ export function AdminAiHub() {
 
               <div className="grid gap-4 lg:grid-cols-2">
                 <section className="rounded-xl border border-border bg-bg p-4 sm:p-5">
-                  <h3 className="mb-3 text-body font-semibold text-navy-900">
-                    Lượt hội thoại &amp; gọi AI theo ngày
-                  </h3>
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-body font-semibold text-navy-900">
+                      Lượt hội thoại &amp; gọi AI theo ngày
+                    </h3>
+                    <div className="flex items-center gap-3 text-caption text-fg-muted">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          aria-hidden
+                          className="size-2.5 rounded-[3px] bg-brand-600"
+                        />
+                        Hội thoại
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          aria-hidden
+                          className="size-2.5 rounded-[3px] bg-navy-700"
+                        />
+                        Lượt gọi AI
+                      </span>
+                    </div>
+                  </div>
                   {usage.daily.length === 0 ? (
                     <p className="py-14 text-center text-caption text-fg-muted">
                       Chưa có sự kiện hội thoại nào trong lịch sử.
@@ -920,12 +937,12 @@ export function AdminAiHub() {
                     <table className="w-full text-left text-caption">
                       <thead className="sticky top-0 border-b border-border bg-bg-subtle text-fg-muted">
                         <tr className="h-10">
-                          <th className="px-4 py-2 font-semibold">Thời gian</th>
+                          <th className="px-4 py-2 font-semibold">Thời điểm</th>
                           <th className="px-4 py-2 font-semibold">Hành động</th>
-                          <th className="px-4 py-2 font-semibold">Chủ đề / Phiên bản</th>
+                          <th className="px-4 py-2 font-semibold">Chủ đề / Nguồn</th>
                           <th className="px-4 py-2 text-right font-semibold">Đoạn / SKU</th>
                           <th className="px-4 py-2 text-right font-semibold">Gọi AI</th>
-                          <th className="px-4 py-2 text-right font-semibold">Thời gian</th>
+                          <th className="px-4 py-2 text-right font-semibold">Độ trễ</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border">

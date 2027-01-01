@@ -258,3 +258,9 @@ html.admin-autohide-scroll {
 html.admin-autohide-scroll::-webkit-scrollbar {
   display: none;
 }
+
+/* Center single-line native <select> text reliably across Chromium/macOS. */
+select:not([multiple]):not([size]) {
+  line-height: normal;
+  padding-block: 0;
+}

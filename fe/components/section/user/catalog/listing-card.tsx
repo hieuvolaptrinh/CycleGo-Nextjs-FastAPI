@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Bike } from "lucide-react";
 import { cn } from "cn";
 import { formatMoney } from "@/lib/format";
+import { listingPrice } from "@/lib/catalog-page";
 import type { StoreProductCardModel } from "@/components/storefront/product-card";
 import type { ListingDetail } from "./catalog-data";
 import { getColorSwatchHex } from "./types";
@@ -24,7 +25,8 @@ export function ListingCard({ product, detail }: { product: StoreProductCardMode
 
   const selected = target ?? matched;
   const price = selected?.unit_price_minor ?? product.min_price_minor;
-  const lowest = selected?.final_price_minor ?? product.matched_final_price_minor ?? price;
+  const lowest = target?.final_price_minor ?? product.matched_final_price_minor
+    ?? matched?.final_price_minor ?? listingPrice(product);
   const sale = lowest < price ? lowest : undefined;
 
   return (

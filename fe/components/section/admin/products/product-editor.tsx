@@ -793,7 +793,7 @@ export function ProductEditor({
             </div>
             <DialogDescription className="truncate text-caption text-fg-muted">
               {isEditing
-                ? `${product.name} · Lưu nguyên tử thông tin sản phẩm, phân loại đa trục và toàn bộ SKU.`
+                ? `${product.name} · Cập nhật đồng bộ thông tin sản phẩm, phân loại và toàn bộ SKU.`
                 : "Thiết lập sản phẩm, sinh tổ hợp phân loại tùy chỉnh (tối đa 500 SKU) và tải ảnh theo màu hoặc từng SKU."}
             </DialogDescription>
           </DialogHeader>
@@ -2022,7 +2022,7 @@ export function ProductEditor({
 
             {draft.deleted_variant_ids.length > 0 ? (
               <div className="rounded-xl border border-warning-600/30 bg-warning-50 p-3 text-caption text-warning-600">
-                Đánh dấu xóa/ẩn <strong>{draft.deleted_variant_ids.length}</strong> SKU cũ khi lưu nguyên tử.
+                Đánh dấu xóa/ẩn <strong>{draft.deleted_variant_ids.length}</strong> SKU cũ khi lưu thay đổi.
               </div>
             ) : null}
 
@@ -2217,7 +2217,7 @@ export function ProductEditor({
               loading={saving}
               disabled={busy || !options}
             >
-              {isEditing ? "Lưu thay đổi nguyên tử" : "Tạo sản phẩm & biến thể"}
+              {isEditing ? "Lưu thay đổi" : "Tạo sản phẩm & biến thể"}
             </StoreButton>
           </div>
         </div>

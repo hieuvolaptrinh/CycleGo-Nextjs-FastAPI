@@ -16,7 +16,7 @@ export function AdminAccess({ children }: { children: React.ReactNode }) {
           loading="eager"
           className="-z-20 object-cover object-center lg:object-[58%_center]"
         />
-        <div className="absolute inset-0 -z-10 bg-linear-to-b from-navy-900/70 via-transparent to-navy-900/20 lg:to-navy-900/85" />
+        <div className="absolute inset-0 -z-10 bg-navy-900/60" />
         <Link href="/" className="inline-flex min-h-11 w-fit items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-400">
           <AdminBrand />
         </Link>

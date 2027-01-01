@@ -211,7 +211,9 @@ export function ProductDetailView({
                       : "bg-danger-50 text-danger-600",
                   )}
                 >
-                  {available > 0 ? `Còn ${available} sản phẩm` : "Phiên bản này đã hết hàng"}
+                  {available > 0
+                    ? `Còn ${available} ${product.product_type === "bicycle" ? "chiếc" : "sản phẩm"}`
+                    : "Phiên bản này đã hết hàng"}
                 </span>
                 {promotion && (
                   <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-brand-50 px-2.5 py-1 text-brand-700">

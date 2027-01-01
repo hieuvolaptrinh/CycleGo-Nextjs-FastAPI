@@ -215,7 +215,9 @@ function normalizeSearchKey(text: string): string {
     .replace(/[đĐ]/g, "d")
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ");
 }
 
 export function filterAdminCategories(items: AdminCategory[], query: string): AdminCategory[] {
@@ -231,7 +233,7 @@ export function filterAdminCategories(items: AdminCategory[], query: string): Ad
     if (!folded) return false;
     return (
       normalizeSearchKey(item.name).includes(folded) ||
-      item.slug.toLowerCase().includes(folded)
+      normalizeSearchKey(item.slug).includes(folded)
     );
   });
 }
@@ -266,10 +268,17 @@ export function extractCategoryApiError(error: unknown): {
     }
   }
 
-  const message =
+  const KNOWN_CATEGORY_ERRORS: Record<string, string> = {
+    category_name_or_slug_exists: "Tên hoặc đường dẫn (slug) danh mục đã tồn tại.",
+    category_has_products: "Danh mục còn sản phẩm, không thể xóa.",
+    category_not_found: "Không tìm thấy danh mục.",
+  };
+
+  const rawMessage =
     typeof apiError.message === "string" && apiError.message.trim()
-      ? apiError.message
+      ? apiError.message.trim()
       : fallback;
+  const message = KNOWN_CATEGORY_ERRORS[rawMessage] ?? rawMessage;
 
   return { message, fieldErrors };
 }

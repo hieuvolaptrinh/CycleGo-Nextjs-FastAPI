@@ -167,6 +167,7 @@ function FilterCombobox({
   return (
     <Combobox
       items={items}
+      filteredItems={searchable ? undefined : items}
       value={selected}
       itemToStringLabel={(item: FilterOption) => item.label}
       isItemEqualToValue={(a: FilterOption, b: FilterOption) => a.value === b.value}
@@ -333,7 +334,7 @@ function RevenueAreaChart() {
       ) : (
         <div className={cn("h-72 w-full transition-opacity", busy && "opacity-60")}>
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
+            <AreaChart data={chartData} margin={{ top: 18, right: 12, left: 4, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 4" stroke="var(--border)" vertical={false} />
               <XAxis
                 dataKey="shortLabel"
@@ -343,6 +344,7 @@ function RevenueAreaChart() {
                 minTickGap={20}
               />
               <YAxis
+                domain={[0, (dataMax: number) => Math.max(1, Math.ceil(dataMax * 1.15))]}
                 tickFormatter={(val: number) => compactNumberFormat.format(val)}
                 tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
                 axisLine={false}
@@ -703,9 +705,21 @@ function AnalyticsPanels({
 
           {/* Top SKUs: Sold vs Available */}
           <section className={cn(panel, "flex flex-col p-4 sm:p-5")}>
-            <div className="mb-3">
-              <h3 className="text-body font-semibold text-navy-900">Top SKU bán chạy &amp; tồn kho</h3>
-              <p className="text-caption text-fg-muted">So sánh số lượng đã bán với tồn khả dụng</p>
+            <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="text-body font-semibold text-navy-900">Top SKU bán chạy &amp; tồn kho</h3>
+                <p className="text-caption text-fg-muted">So sánh số lượng đã bán với tồn khả dụng</p>
+              </div>
+              <div className="flex items-center gap-3 text-caption text-fg-muted">
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden className="size-2.5 rounded-xs bg-brand-600" />
+                  Đã bán
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden className="size-2.5 rounded-xs bg-navy-700" />
+                  Tồn khả dụng
+                </span>
+              </div>
             </div>
             {state.data.top_skus.length === 0 ? (
               <p className="py-16 text-center text-caption text-fg-muted">
@@ -721,8 +735,9 @@ function AnalyticsPanels({
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                     <XAxis
                       dataKey="sku"
+                      interval={0}
                       tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-                      tickFormatter={(s: string) => (s.length > 10 ? `${s.slice(0, 9)}…` : s)}
+                      tickFormatter={(s: string) => (s.length > 9 ? `${s.slice(0, 8)}…` : s)}
                       axisLine={false}
                       tickLine={false}
                     />

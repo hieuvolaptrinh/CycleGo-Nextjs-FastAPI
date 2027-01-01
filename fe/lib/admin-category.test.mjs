@@ -118,9 +118,13 @@ test("filterAdminCategories matches Vietnamese names with or without diacritics 
     filterAdminCategories(sample, "HELMETS").map((c) => c.id),
     [2],
   );
+  assert.deepEqual(
+    filterAdminCategories(sample, "demo mtb").map((c) => c.id),
+    [1],
+  );
 });
 
-test("extractCategoryApiError preserves verbatim 409 API messages and maps 422 field errors", () => {
+test("extractCategoryApiError localizes known 409 error codes and maps 422 field errors", () => {
   const conflictDelete = extractCategoryApiError({
     status: 409,
     message: "Danh mục còn 2 sản phẩm.",
@@ -134,7 +138,7 @@ test("extractCategoryApiError preserves verbatim 409 API messages and maps 422 f
     message: "category_name_or_slug_exists",
     errors: null,
   });
-  assert.equal(conflictDuplicate.message, "category_name_or_slug_exists");
+  assert.equal(conflictDuplicate.message, "Tên hoặc đường dẫn (slug) danh mục đã tồn tại.");
 
   const validationError = extractCategoryApiError({
     status: 422,

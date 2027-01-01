@@ -205,11 +205,10 @@ export function AdminProducts() {
                   />
                 ) : null}
               </span>
-              <div className="min-w-0 w-36 sm:w-40 xl:w-44 2xl:w-64">
+              <div className="min-w-0 w-36 sm:w-44 xl:w-52 2xl:w-64">
                 <p title={product.name} className="line-clamp-2 font-medium leading-5 text-navy-900">{product.name}</p>
                 <p className="truncate text-caption text-fg-muted">
                   {product.brand?.name || (product.product_type === "bicycle" ? "Xe đạp" : "Phụ kiện")}
-                  <span className="2xl:hidden"> · {product.category.name}</span>
                 </p>
                 <p className="mt-1 text-caption font-medium text-fg sm:hidden">{formatPriceRange(product)}</p>
                 <p className="text-caption text-fg-muted sm:hidden">{product.is_active ? "Đang bán" : "Đã ẩn"} · Còn {countFormat.format(productStockMetrics(product).available)}</p>
@@ -222,7 +221,7 @@ export function AdminProducts() {
         id: "category",
         accessorFn: (row) => row.category.name,
         header: "Danh mục",
-        meta: { headerClassName: "hidden 2xl:table-cell", cellClassName: "hidden 2xl:table-cell text-fg-muted" },
+        meta: { headerClassName: "whitespace-nowrap", cellClassName: "whitespace-nowrap text-fg-muted" },
       },
       {
         id: "price",
@@ -236,8 +235,8 @@ export function AdminProducts() {
         accessorFn: (row) => productStockMetrics(row).variants,
         header: "Biến thể",
         meta: {
-          headerClassName: "hidden 2xl:table-cell text-center",
-          cellClassName: "hidden 2xl:table-cell text-center tabular-nums text-fg-muted",
+          headerClassName: "text-center",
+          cellClassName: "text-center tabular-nums text-fg-muted",
         },
         cell: ({ row }) => countFormat.format(productStockMetrics(row.original).variants),
       },
@@ -246,8 +245,8 @@ export function AdminProducts() {
         accessorFn: (row) => productStockMetrics(row).onHand,
         header: "Tồn kho",
         meta: {
-          headerClassName: "hidden 2xl:table-cell text-center",
-          cellClassName: "hidden 2xl:table-cell text-center tabular-nums text-fg-muted",
+          headerClassName: "text-center",
+          cellClassName: "text-center tabular-nums text-fg-muted",
         },
         cell: ({ row }) => countFormat.format(productStockMetrics(row.original).onHand),
       },
@@ -446,6 +445,7 @@ export function AdminProducts() {
         columns={columns}
         loading={loading}
         showColumnToggle
+        initialColumnVisibility={{ variants: false, on_hand: false }}
         getRowId={(row) => String(row.id)}
         toolbar={
           <div className="flex w-full flex-wrap items-center justify-between gap-2.5">

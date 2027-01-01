@@ -1,7 +1,7 @@
 import { homeCategories, type Category } from "@/lib/home-categories";
-import type { StoreProductCardModel } from "@/components/storefront/product-card";
+import { catalogPage, type ProductPage } from "@/lib/catalog-page";
 
-export type ProductPage = { items: StoreProductCardModel[]; page: number; page_size: number; total: number };
+export type { ProductPage };
 export type ListingVariant = {
   id: number;
   color: string | null;
@@ -38,7 +38,14 @@ export async function readBrands() {
   return (await readOptional<{ name: string; slug: string }[]>("/brands")) ?? [];
 }
 
-export async function readProducts(query: URLSearchParams) {
+export function readProducts(query: URLSearchParams) {
+  return catalogPage(query, fetchProducts, async (item) => {
+    const detail = await readListingDetail(item.slug);
+    return detail?.variants.find(v => v.id === item.matched_variant_id)?.final_price_minor;
+  });
+}
+
+async function fetchProducts(query: URLSearchParams) {
   try {
     const response = await fetch(`${origin}/api/v1/products?${query}`, { cache: "no-store" });
     if (response.ok) return { data: (await response.json()).data as ProductPage, invalid: false };

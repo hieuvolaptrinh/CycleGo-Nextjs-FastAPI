@@ -33,3 +33,20 @@ export function recordView(storage: Pick<Storage, "getItem" | "setItem">, slug: 
     return [];
   }
 }
+
+export type ViewedDetail = {
+  name: string;
+  slug: string;
+  image_urls: string[];
+  variants: { unit_price_minor: number; final_price_minor?: number | null; image_urls: string[] }[];
+};
+export type ViewedProduct = { name: string; slug: string; image: string | null; price: number; from: boolean };
+
+/** What a card shows: the cover photo and the lowest price a customer pays now. */
+export function viewedProduct(detail: ViewedDetail): ViewedProduct | null {
+  const prices = detail.variants.map((variant) => variant.final_price_minor ?? variant.unit_price_minor);
+  if (prices.length === 0) return null;
+  const price = Math.min(...prices);
+  const image = detail.image_urls[0] ?? detail.variants.find((variant) => variant.image_urls[0])?.image_urls[0] ?? null;
+  return { name: detail.name, slug: detail.slug, image, price, from: prices.some((item) => item > price) };
+}

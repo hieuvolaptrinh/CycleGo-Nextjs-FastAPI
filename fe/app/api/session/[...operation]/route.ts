@@ -1,8 +1,11 @@
 import type { NextRequest } from "next/server"
 import { apiUrl } from "@/lib/api/client"
+import {
+  rewriteSessionSetCookie,
+  SESSION_COOKIE_NAME as cookieName,
+  SESSION_COOKIE_PATH as browserPath,
+} from "@/lib/session-cookie"
 
-const browserPath = "/api/session"
-const cookieName = "cyclego_refresh"
 const routes = new Set([
   "sign-in", "verify-email", "oauth/google/exchange", "oauth/facebook/exchange", "refresh", "end-session",
 ])
@@ -45,8 +48,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ op
     const outgoing = new Headers({ "Cache-Control": "no-store", "Content-Type": "application/json" })
     const cookie = upstream.headers.getSetCookie().find((value) => value.startsWith(`${cookieName}=`))
     if (cookie && upstream.ok) {
-      const scoped = cookie.replace(/;\s*Path=\/api(?=;|$)/i, `; Path=${browserPath}`)
-      outgoing.set("Set-Cookie", secure && !/;\s*Secure(?=;|$)/i.test(scoped) ? `${scoped}; Secure` : scoped)
+      outgoing.set("Set-Cookie", rewriteSessionSetCookie(cookie, secure))
     } else if (route === "end-session") {
       outgoing.set("Set-Cookie", expiredCookie(secure))
     }

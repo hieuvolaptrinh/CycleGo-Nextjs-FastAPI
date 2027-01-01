@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ImageOff, Tag } from "lucide-react";
 import { cn } from "cn";
 
@@ -12,7 +12,18 @@ export function DetailGallery({ name, brand, images, current, onSelect }: {
   onSelect: (image: string) => void;
 }) {
   const strip = useRef<HTMLDivElement>(null);
+  const [failedImages, setFailedImages] = useState<ReadonlySet<string>>(() => new Set());
   const index = Math.max(0, images.indexOf(current ?? ""));
+  const currentBroken = !current || failedImages.has(current);
+
+  function markImageFailed(src: string) {
+    setFailedImages((prev) => {
+      if (prev.has(src)) return prev;
+      const next = new Set(prev);
+      next.add(src);
+      return next;
+    });
+  }
 
   function select(next: number) {
     const target = (next + images.length) % images.length;
@@ -31,9 +42,16 @@ export function DetailGallery({ name, brand, images, current, onSelect }: {
         </div>
       )}
       <div className={cn("relative mx-auto aspect-[3/2] max-w-[460px]", brand && "mt-9")}>
-        {current ? (
+        {!currentBroken ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={current} src={current} alt={`${name}, ảnh ${index + 1}`} fetchPriority="high" className="absolute inset-0 size-full rounded-[10px] object-contain" />
+          <img
+            key={current}
+            src={current}
+            alt={`${name}, ảnh ${index + 1}`}
+            fetchPriority="high"
+            onError={() => markImageFailed(current)}
+            className="absolute inset-0 size-full rounded-[10px] object-contain"
+          />
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-[10px] bg-neutral-50 text-neutral-600">
             <ImageOff aria-hidden="true" className="size-10 text-neutral-400" />
@@ -60,8 +78,20 @@ export function DetailGallery({ name, brand, images, current, onSelect }: {
                   "aspect-[3/2] w-[calc((100%-1rem)/3)] shrink-0 cursor-pointer overflow-hidden rounded-[8px] border-2 bg-neutral-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy-900 sm:w-[calc((100%-2rem)/5)]",
                   image === current ? "border-brand-600" : "border-transparent hover:border-brand-200",
                 )}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={image} alt="" loading="lazy" className="size-full object-cover" />
+                {failedImages.has(image) ? (
+                  <span className="grid size-full place-items-center text-neutral-400">
+                    <ImageOff aria-hidden="true" className="size-4" />
+                  </span>
+                ) : (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={image}
+                    alt=""
+                    loading="lazy"
+                    onError={() => markImageFailed(image)}
+                    className="size-full object-cover"
+                  />
+                )}
               </button>
             ))}
           </div>

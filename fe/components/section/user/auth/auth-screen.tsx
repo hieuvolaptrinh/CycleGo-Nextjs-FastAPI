@@ -191,7 +191,6 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
       <form ref={formRef} className={isSignUp ? "grid gap-2 sm:grid-cols-2 sm:gap-3" : "space-y-2 lg:space-y-3"} onSubmit={submit} aria-busy={isSubmitting}>
         {reason === "password-reset" && <p role="status" className="rounded-md bg-navy-50 px-4 py-3 text-sm leading-6 text-navy-700">Đã đặt lại mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới.</p>}
         {reason === "expired" && <p role="status" className="rounded-md border border-brand-200 bg-brand-50 px-4 py-3 text-sm leading-6 text-brand-900">Bạn cần đăng nhập lại để tiếp tục.</p>}
-        {reason === "logout-unconfirmed" && <p role="status" className="rounded-md bg-navy-50 px-4 py-3 text-sm leading-6 text-navy-700">Bạn đã đăng xuất trong trình duyệt này. CycleGo chưa kiểm tra được việc đăng xuất đã hoàn tất hay chưa.</p>}
         {isSignUp && <Field className={authInput} label="Họ và tên" name="full_name" placeholder="Nguyễn Minh Anh" autoComplete="name" maxLength={100} required />}
         {isSignUp && <Field className={authInput} label="Số điện thoại" name="phone_number" type="tel" placeholder="090 123 4567" autoComplete="tel" maxLength={30} required />}
         <div className={isSignUp ? "sm:col-span-2" : undefined}>

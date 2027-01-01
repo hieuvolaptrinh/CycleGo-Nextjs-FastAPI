@@ -65,7 +65,7 @@ export function postSignInPath(role: string | null | undefined, next: string): s
 
 export function adminSignInUrl(next?: string | null, reason?: string | null): string {
   const params = new URLSearchParams({ next: safeAdminReturnPath(next) });
-  if (reason === "expired" || reason === "logout-unconfirmed") params.set("reason", reason);
+  if (reason === "expired") params.set("reason", reason);
   return `/sign-in?${params}`;
 }
 

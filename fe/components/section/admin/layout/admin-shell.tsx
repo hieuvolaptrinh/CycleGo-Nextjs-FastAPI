@@ -98,13 +98,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     setSigningOut(true);
     setSignOutError("");
     try {
-      const { revoked } = await signOut();
+      await signOut();
       setGuard({ status: "unauthenticated", reason: "missing" });
-      const reason = revoked ? undefined : "logout-unconfirmed";
       if (guard.status === "forbidden") {
-        router.replace(adminSignInUrl(pathname + window.location.search + window.location.hash, reason));
+        router.replace(adminSignInUrl(pathname + window.location.search + window.location.hash));
       } else {
-        router.replace(reason ? `/sign-in?reason=${reason}` : "/sign-in");
+        router.replace("/sign-in");
       }
     } catch {
       leaving.current = false;

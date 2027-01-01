@@ -10,6 +10,7 @@ import { AddOns } from "@/components/section/user/product-detail/add-ons";
 import { ProductDetailView, type CatalogDetail } from "@/components/section/user/product-detail/product-detail-view";
 import { readProducts } from "@/components/section/user/catalog/catalog-data";
 import { RefreshStock } from "@/components/section/user/product-detail/refresh-stock";
+import { RecentlyViewed } from "@/components/section/user/product-detail/recently-viewed";
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
@@ -57,7 +58,7 @@ async function ProductDetailLoader({ params, searchParams }: ProductPageProps) {
   return (
     <>
       <RefreshStock />
-      <ProductDetailView key={product.slug} product={product}>
+      <ProductDetailView key={product.slug} product={product} below={<RecentlyViewed slug={product.slug} />}>
         <Suspense fallback={null}><AccessoryAddOns slug={product.slug} /></Suspense>
       </ProductDetailView>
     </>

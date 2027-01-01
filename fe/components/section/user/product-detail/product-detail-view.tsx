@@ -69,9 +69,11 @@ type Variant = CatalogDetail["variants"][number];
 export function ProductDetailView({
   product,
   children,
+  below,
 }: {
   product: CatalogDetail;
   children?: ReactNode;
+  below?: ReactNode;
 }) {
   const params = useSearchParams();
   const { variants, bicycle_specs: specs } = product;
@@ -395,6 +397,7 @@ export function ProductDetailView({
             {children}
           </div>
         </div>
+        {below}
       </div>
     </main>
   );

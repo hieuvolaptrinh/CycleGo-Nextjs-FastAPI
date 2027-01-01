@@ -294,9 +294,9 @@ export function AdminBrands() {
 
       <section
         aria-label="Danh sách thương hiệu"
-        className="min-w-0 overflow-hidden rounded-lg border border-navy-100 bg-bg"
+        className="min-w-0 overflow-hidden rounded-[12px] border border-border bg-bg"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5">
           <form
             role="search"
             onSubmit={handleSearchSubmit}
@@ -317,20 +317,20 @@ export function AdminBrands() {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Tìm theo tên hoặc slug…"
-                className={cn(storeInputClasses, "pl-9 pr-10")}
+                className={cn(storeInputClasses, "h-9 rounded-[8px] pl-9 pr-10 text-body-sm")}
               />
               {query ? (
                 <button
                   type="button"
                   aria-label="Xóa từ khóa tìm kiếm"
                   onClick={clearSearch}
-                  className="absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-sm text-fg-muted hover:bg-bg-subtle hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                  className="absolute top-1/2 right-1 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-sm text-fg-muted hover:bg-bg-subtle hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
                 >
                   <X aria-hidden="true" className="size-4" />
                 </button>
               ) : null}
             </div>
-            <StoreButton type="submit" variant="secondary" size="md">
+            <StoreButton type="submit" variant="secondary" size="sm" className="h-9 rounded-[8px]">
               Tìm
             </StoreButton>
           </form>

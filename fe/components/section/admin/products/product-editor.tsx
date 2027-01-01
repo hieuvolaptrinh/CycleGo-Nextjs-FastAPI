@@ -747,7 +747,7 @@ export function ProductEditor({
       <DialogContent
         showCloseButton={false}
         style={{ width: "min(96vw, 90rem)", height: "min(92dvh, 58rem)" }}
-        className="flex max-w-none flex-col gap-0 overflow-hidden rounded-2xl border border-border bg-bg p-0 text-fg shadow-2xl sm:max-w-none"
+        className="flex max-w-none flex-col gap-0 overflow-hidden rounded-2xl border border-border bg-bg p-0 text-fg shadow-md sm:max-w-none"
       >
         {/* Top Dialog Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-bg px-5 py-3.5">

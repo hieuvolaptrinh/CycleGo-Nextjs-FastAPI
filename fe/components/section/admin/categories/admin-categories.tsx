@@ -354,9 +354,9 @@ export function AdminCategories() {
 
       <section
         aria-label="Danh sách danh mục"
-        className="min-w-0 overflow-hidden rounded-xl border border-border bg-bg shadow-2xs"
+        className="min-w-0 overflow-hidden rounded-[12px] border border-border bg-bg"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5">
           <form
             role="search"
             onSubmit={handleSearchSubmit}
@@ -377,20 +377,20 @@ export function AdminCategories() {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Tìm theo tên hoặc slug…"
-                className={cn(storeInputClasses, "h-10 pl-9 pr-10 text-body-sm")}
+                className={cn(storeInputClasses, "h-9 rounded-[8px] pl-9 pr-10 text-body-sm")}
               />
               {query ? (
                 <button
                   type="button"
                   aria-label="Xóa từ khóa tìm kiếm"
                   onClick={clearSearch}
-                  className="absolute top-1/2 right-1 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-sm text-fg-muted hover:bg-bg-subtle hover:text-fg"
+                  className="absolute top-1/2 right-1 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-sm text-fg-muted hover:bg-bg-subtle hover:text-fg"
                 >
                   <X aria-hidden="true" className="size-4" />
                 </button>
               ) : null}
             </div>
-            <StoreButton type="submit" variant="secondary" size="sm" className="h-10">
+            <StoreButton type="submit" variant="secondary" size="sm" className="h-9 rounded-[8px]">
               Tìm
             </StoreButton>
           </form>

@@ -18,7 +18,6 @@ import {
   RefreshCw,
   Save,
   Search,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -531,7 +530,7 @@ export function AdminInventory() {
         accessorKey: "sku",
         header: "SKU",
         cell: ({ row }) => (
-          <span className="font-mono text-caption font-semibold text-navy-900">
+          <span className="whitespace-nowrap font-mono text-[12.5px] font-medium text-navy-900">
             {row.original.sku}
           </span>
         ),
@@ -548,12 +547,12 @@ export function AdminInventory() {
                 entries.map(([axis, value]) => (
                   <span
                     key={axis}
-                    className="inline-flex items-center gap-1 rounded-md bg-bg-subtle px-2 py-0.5 text-caption font-medium text-fg ring-1 ring-border"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[6px] bg-bg-subtle px-2 py-0.5 text-caption font-medium text-fg ring-1 ring-border"
                   >
                     {isColorAxisName(axis) ? (
                       <span
                         aria-hidden
-                        className="size-2.5 rounded-full ring-1 ring-black/15"
+                        className="size-2.5 shrink-0 rounded-full ring-1 ring-black/15"
                         style={{
                           backgroundColor: resolveColorHex(value, row.original.color_hex),
                         }}
@@ -578,7 +577,7 @@ export function AdminInventory() {
       },
       {
         accessorKey: "on_hand",
-        header: "Tồn kho (on-hand)",
+        header: "Tồn kho",
         cell: ({ row }) => {
           const variant = row.original;
           const draftValue = stockDrafts[variant.id] ?? String(variant.on_hand);
@@ -614,14 +613,15 @@ export function AdminInventory() {
                     });
                   }}
                   className={cn(
-                    "h-9 w-24 rounded-md border bg-bg px-2.5 text-right text-body-sm tabular-nums text-fg focus-visible:outline-2 focus-visible:outline-brand-600 aria-[invalid=true]:border-danger-600",
+                    "h-8 w-16 rounded-[8px] border bg-bg px-2 text-right text-body-sm tabular-nums text-fg focus-visible:outline-2 focus-visible:outline-brand-600 aria-[invalid=true]:border-danger-600",
                     dirty ? "border-brand-600 bg-brand-50/40" : "border-border",
                   )}
                 />
                 <StoreButton
                   type="submit"
-                  variant="secondary"
+                  variant={dirty ? "primary" : "secondary"}
                   size="sm"
+                  className="h-8 rounded-[8px] px-2.5 text-caption"
                   loading={isSaving}
                   disabled={!dirty || isSaving || bulkSaving}
                   aria-label={`Lưu tồn kho ${variant.sku}`}
@@ -738,7 +738,7 @@ export function AdminInventory() {
         accessorKey: "sku",
         header: "Mã SKU",
         cell: ({ row }) => (
-          <span className="font-mono text-caption font-semibold text-navy-900">
+          <span className="whitespace-nowrap font-mono text-[12.5px] font-medium text-navy-900">
             {row.original.sku}
           </span>
         ),
@@ -802,24 +802,29 @@ export function AdminInventory() {
     <div className="space-y-5">
       <AdminHeading
         eyebrow="Sản phẩm & Kho"
-        title="Kho hàng, Cập nhật hàng loạt &amp; Biến động"
-        description="Điều chỉnh tồn kho từng SKU hoặc cập nhật nguyên tử hàng loạt và tra cứu nhật ký biến động tồn kho từ máy chủ."
+        title="Kho hàng"
+        description="Theo dõi tồn kho, cập nhật số lượng và tra cứu lịch sử thay đổi."
         action={
           <>
             <Link
               href="/admin/products"
-              className={storeButtonVariants({ variant: "secondary" })}
+              className={cn(
+                storeButtonVariants({ variant: "secondary", size: "sm" }),
+                "h-9 rounded-[8px] border border-border/80 bg-bg px-3.5 text-[13px] font-medium text-fg hover:bg-bg-subtle",
+              )}
             >
               Trình sửa sản phẩm
             </Link>
             <StoreButton
+              size="sm"
+              className="h-9 rounded-[8px] px-3.5 text-[13px] font-medium"
               disabled={!selectedProduct}
               onClick={() => {
                 setNotice("");
                 setEditor("new");
               }}
             >
-              <Plus aria-hidden /> Thêm biến thể lẻ
+              <Plus aria-hidden className="size-4" /> Thêm biến thể lẻ
             </StoreButton>
           </>
         }
@@ -834,7 +839,7 @@ export function AdminInventory() {
             tone="navy"
           />
           <AdminKpiCard
-            label="Tổng tồn kho (on-hand)"
+            label="Tổng tồn kho"
             value={countFormat.format(totals.onHand)}
             icon={Package}
             tone="brand"
@@ -866,12 +871,12 @@ export function AdminInventory() {
         onValueChange={(val) => setActiveTab(val as "stock" | "movements")}
         className="w-full space-y-4"
       >
-        <TabsList className="h-11 w-full justify-start rounded-xl border border-border bg-bg p-1 sm:w-fit">
-          <TabsTrigger value="stock" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+        <TabsList className="group-data-horizontal/tabs:h-auto w-full flex-wrap justify-start gap-1 rounded-[10px] border border-border bg-bg p-1 sm:w-fit">
+          <TabsTrigger value="stock" className="h-9 gap-2 rounded-[6px] px-3 text-caption font-medium sm:text-body-sm">
             <Boxes aria-hidden className="size-4" />
-            Tồn kho &amp; Cập nhật hàng loạt
+            Tồn kho
           </TabsTrigger>
-          <TabsTrigger value="movements" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+          <TabsTrigger value="movements" className="h-9 gap-2 rounded-[6px] px-3 text-caption font-medium sm:text-body-sm">
             <ArrowDownUp aria-hidden className="size-4" />
             Lịch sử biến động kho
           </TabsTrigger>
@@ -918,136 +923,138 @@ export function AdminInventory() {
             showColumnToggle
             getRowId={(row) => String(row.id)}
             toolbar={
-              <div className="flex w-full flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-64 flex-1 max-w-md">
-                    <Combobox
-                      items={productOptions}
-                      value={selectedProductOption}
-                      itemToStringLabel={(item: ProductOption) => item.label}
-                      isItemEqualToValue={(a: ProductOption, b: ProductOption) =>
-                        a.value === b.value
-                      }
-                      onValueChange={(next: ProductOption | null) => {
-                        if (next) selectProduct(Number(next.value));
-                      }}
+              <div className="flex w-full flex-wrap items-center gap-2.5">
+                <div className="min-w-60 flex-1 max-w-md">
+                  <Combobox
+                    items={productOptions}
+                    value={selectedProductOption}
+                    itemToStringLabel={(item: ProductOption) => item.label}
+                    isItemEqualToValue={(a: ProductOption, b: ProductOption) =>
+                      a.value === b.value
+                    }
+                    onValueChange={(next: ProductOption | null) => {
+                      if (next) selectProduct(Number(next.value));
+                    }}
+                  >
+                    <ComboboxTrigger
+                      aria-label="Chọn sản phẩm quản lý kho"
+                      className="h-9 w-full rounded-[8px] border-border text-body-sm"
                     >
-                      <ComboboxTrigger aria-label="Chọn sản phẩm quản lý kho" className="w-full">
-                        <span className="truncate">
-                          {selectedProductOption?.label ??
-                            (loadingProducts ? "Đang tải sản phẩm…" : "Chọn sản phẩm…")}
-                        </span>
-                      </ComboboxTrigger>
-                      <ComboboxContent className="min-w-72">
-                        <ComboboxSearch placeholder="Tìm nhanh sản phẩm…" />
-                        <ComboboxEmpty>Không tìm thấy sản phẩm</ComboboxEmpty>
-                        <ComboboxList>
-                          {(item: ProductOption) => (
-                            <ComboboxItem key={item.value} value={item}>
-                              {item.label}
-                            </ComboboxItem>
-                          )}
-                        </ComboboxList>
-                      </ComboboxContent>
-                    </Combobox>
-                  </div>
+                      <span className="truncate">
+                        {selectedProductOption?.label ??
+                          (loadingProducts ? "Đang tải sản phẩm…" : "Chọn sản phẩm…")}
+                      </span>
+                    </ComboboxTrigger>
+                    <ComboboxContent className="min-w-72">
+                      <ComboboxSearch placeholder="Tìm nhanh sản phẩm…" />
+                      <ComboboxEmpty>Không tìm thấy sản phẩm</ComboboxEmpty>
+                      <ComboboxList>
+                        {(item: ProductOption) => (
+                          <ComboboxItem key={item.value} value={item}>
+                            {item.label}
+                          </ComboboxItem>
+                        )}
+                      </ComboboxList>
+                    </ComboboxContent>
+                  </Combobox>
+                </div>
 
-                  <label className="relative min-w-52">
-                    <span className="sr-only">Tìm SKU hoặc phân loại</span>
-                    <Search
-                      aria-hidden
-                      className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
-                    />
-                    <input
-                      type="search"
-                      value={skuSearch}
-                      onChange={(e) => {
-                        setSkuSearch(e.target.value);
+                <label className="relative min-w-0 w-full sm:w-64 sm:shrink-0">
+                  <span className="sr-only">Tìm SKU hoặc phân loại</span>
+                  <Search
+                    aria-hidden
+                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted"
+                  />
+                  <input
+                    type="search"
+                    value={skuSearch}
+                    onChange={(e) => {
+                      setSkuSearch(e.target.value);
+                      setVariantPage(1);
+                    }}
+                    placeholder="Tìm SKU, màu hoặc cỡ…"
+                    className="h-9 w-full rounded-[8px] border border-border bg-bg pl-9 pr-3 text-body-sm text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-brand-600"
+                  />
+                </label>
+              </div>
+            }
+            subToolbar={
+              <>
+                <div
+                  role="group"
+                  aria-label="Lọc tình trạng tồn kho"
+                  className="inline-flex flex-wrap items-center gap-1 rounded-[8px] border border-border/70 bg-bg p-1"
+                >
+                  {(
+                    [
+                      { value: "all", label: `Tất cả (${variants.length})` },
+                      { value: "out", label: "Hết hàng" },
+                      { value: "low", label: "Sắp hết (≤ 3)" },
+                      { value: "healthy", label: "Còn nhiều (> 3)" },
+                      { value: "hidden", label: "Đã ẩn" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      aria-pressed={stockFilter === opt.value}
+                      onClick={() => {
+                        setStockFilter(opt.value);
                         setVariantPage(1);
                       }}
-                      placeholder="Lọc SKU, màu, size…"
-                      className="h-10 w-full rounded-lg border border-border bg-bg pl-9 pr-3 text-body-sm text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
+                      className={cn(
+                        "h-7 rounded-[6px] px-2.5 text-[12.5px] font-medium transition-colors",
+                        stockFilter === opt.value
+                          ? "bg-bg text-navy-900 shadow-2xs ring-1 ring-border/75"
+                          : "font-normal text-fg-muted hover:text-fg",
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Bulk Stock Controls (POST /admin/inventory/bulk) */}
+                {variants.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="hidden text-caption text-fg-muted xl:inline">Đặt nhanh:</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputMode="numeric"
+                      aria-label="Số lượng tồn kho điền hàng loạt"
+                      placeholder="Số tồn…"
+                      value={bulkValue}
+                      disabled={bulkSaving}
+                      onChange={(e) => setBulkValue(e.target.value)}
+                      className="h-8 w-24 rounded-[8px] border border-border bg-bg px-2.5 text-right text-caption tabular-nums text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-brand-600"
                     />
-                  </label>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div
-                    role="group"
-                    aria-label="Lọc tình trạng tồn kho"
-                    className="flex flex-wrap gap-1.5"
-                  >
-                    {(
-                      [
-                        { value: "all", label: `Tất cả (${variants.length})` },
-                        { value: "out", label: "Hết hàng" },
-                        { value: "low", label: "Sắp hết (≤ 3)" },
-                        { value: "healthy", label: "Còn nhiều (> 3)" },
-                        { value: "hidden", label: "Đã ẩn" },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        aria-pressed={stockFilter === opt.value}
-                        onClick={() => {
-                          setStockFilter(opt.value);
-                          setVariantPage(1);
-                        }}
-                        className={cn(
-                          "h-8 rounded-lg px-3 text-caption font-medium transition-colors",
-                          stockFilter === opt.value
-                            ? "bg-brand-600 text-white"
-                            : "bg-navy-50 text-navy-700 hover:bg-navy-100",
-                        )}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
+                    <StoreButton
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="h-8 rounded-[8px] border border-border bg-bg px-3 text-caption font-medium text-fg hover:bg-bg-subtle"
+                      disabled={!bulkValue.trim() || bulkSaving || filteredVariants.length === 0}
+                      onClick={applyBulkValueToFiltered}
+                    >
+                      Áp dụng ({filteredVariants.length})
+                    </StoreButton>
+                    <StoreButton
+                      type="button"
+                      variant={dirtyVariants.length > 0 ? "primary" : "secondary"}
+                      size="sm"
+                      className="h-8 rounded-[8px] px-3 text-caption"
+                      loading={bulkSaving}
+                      disabled={dirtyVariants.length === 0 || bulkSaving}
+                      onClick={() => void handleBulkSave()}
+                    >
+                      <Save aria-hidden className="size-3.5" />
+                      Lưu ({dirtyVariants.length})
+                    </StoreButton>
                   </div>
-
-                  {/* Bulk Stock Controls (POST /admin/inventory/bulk) */}
-                  {variants.length > 0 ? (
-                    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-bg-subtle px-2.5 py-1.5">
-                      <input
-                        type="number"
-                        min="0"
-                        step="1"
-                        inputMode="numeric"
-                        aria-label="Số lượng tồn kho điền hàng loạt"
-                        placeholder="Đặt tồn…"
-                        value={bulkValue}
-                        disabled={bulkSaving}
-                        onChange={(e) => setBulkValue(e.target.value)}
-                        className="h-8 w-24 rounded-md border border-border bg-bg px-2 text-right text-caption tabular-nums text-fg"
-                      />
-                      <StoreButton
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        className="h-8"
-                        disabled={!bulkValue.trim() || bulkSaving || filteredVariants.length === 0}
-                        onClick={applyBulkValueToFiltered}
-                      >
-                        <Sparkles aria-hidden className="size-3.5 text-brand-600" />
-                        Điền ({filteredVariants.length})
-                      </StoreButton>
-                      <StoreButton
-                        type="button"
-                        variant="primary"
-                        size="sm"
-                        className="h-8"
-                        loading={bulkSaving}
-                        disabled={dirtyVariants.length === 0 || bulkSaving}
-                        onClick={() => void handleBulkSave()}
-                      >
-                        <Save aria-hidden className="size-3.5" />
-                        Lưu hàng loạt ({dirtyVariants.length})
-                      </StoreButton>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
+                ) : null}
+              </>
             }
             emptyState={
               <div className="grid justify-items-center gap-2 px-4 py-12 text-center">
@@ -1133,7 +1140,7 @@ export function AdminInventory() {
                     setMovementSkuFilter(movementSkuInput.trim());
                   }}
                 >
-                  <label className="relative min-w-56">
+                  <label className="relative min-w-0 w-full sm:w-72">
                     <span className="sr-only">Lọc lịch sử biến động theo mã SKU</span>
                     <Search
                       aria-hidden
@@ -1143,11 +1150,11 @@ export function AdminInventory() {
                       type="search"
                       value={movementSkuInput}
                       onChange={(e) => setMovementSkuInput(e.target.value)}
-                      placeholder="Nhập chính xác mã SKU để lọc…"
-                      className="h-10 w-full rounded-lg border border-border bg-bg pl-9 pr-3 font-mono text-caption text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
+                      placeholder="Nhập mã SKU chính xác…"
+                      className="h-9 w-full rounded-[8px] border border-border bg-bg pl-9 pr-3 font-mono text-caption text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-brand-600"
                     />
                   </label>
-                  <StoreButton type="submit" variant="secondary" size="sm" className="h-10">
+                  <StoreButton type="submit" variant="secondary" size="sm" className="h-9 rounded-[8px]">
                     Lọc SKU
                   </StoreButton>
                   {movementSkuFilter ? (

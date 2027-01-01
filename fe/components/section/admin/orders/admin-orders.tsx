@@ -176,7 +176,7 @@ export function AdminOrders() {
           <div>
             <Link
               href={`/admin/orders/${encodeURIComponent(row.original.order_code)}`}
-              className="inline-flex items-center gap-1 font-mono text-caption font-semibold text-brand-700 hover:underline focus-visible:outline-2 focus-visible:outline-brand-600"
+              className="inline-flex items-center gap-1 whitespace-nowrap font-mono text-caption font-semibold text-brand-700 hover:underline focus-visible:outline-2 focus-visible:outline-brand-600"
             >
               {row.original.order_code}
               <ArrowUpRight aria-hidden className="size-3.5" />
@@ -193,9 +193,9 @@ export function AdminOrders() {
         header: "Khách hàng",
         cell: ({ row }) => (
           <div>
-            <p className="font-medium text-navy-900">{orderCustomerName(row.original)}</p>
+            <p title={orderCustomerName(row.original)} className="max-w-52 truncate font-medium text-navy-900">{orderCustomerName(row.original)}</p>
             {row.original.customer.email ? (
-              <p className="text-caption text-fg-muted">{row.original.customer.email}</p>
+              <p title={row.original.customer.email} className="max-w-52 truncate text-caption text-fg-muted">{row.original.customer.email}</p>
             ) : null}
           </div>
         ),
@@ -307,11 +307,11 @@ export function AdminOrders() {
         getRowId={(row) => row.order_code}
         toolbar={
           <div className="flex w-full flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div
                 role="group"
                 aria-label="Lọc nhanh theo trạng thái đơn"
-                className="flex flex-wrap gap-1.5"
+                className="inline-flex flex-wrap items-center gap-1 rounded-[8px] border border-border/70 bg-bg-subtle p-1"
               >
                 {ORDER_STATUS_OPTIONS.map((option) => {
                   const selected = request.status === option.value;
@@ -328,10 +328,10 @@ export function AdminOrders() {
                         }))
                       }
                       className={cn(
-                        "h-9 rounded-lg px-3 text-caption font-medium transition-colors",
+                        "h-7 rounded-[6px] px-2.5 text-caption font-medium transition-colors",
                         selected
-                          ? "bg-brand-600 text-white"
-                          : "bg-navy-50 text-navy-700 hover:bg-navy-100",
+                          ? "bg-bg text-navy-900 shadow-2xs"
+                          : "text-fg-muted hover:text-fg",
                       )}
                     >
                       {option.value ? option.label : "Tất cả"}
@@ -345,7 +345,7 @@ export function AdminOrders() {
                   aria-label="Lọc trạng thái thanh toán"
                   value={paymentFilter}
                   onChange={(e) => setPaymentFilter(e.target.value as PaymentFilter)}
-                  className="h-10 rounded-lg border border-border bg-bg px-2.5 text-caption text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
+                  className="h-9 rounded-[8px] border border-border bg-bg px-2.5 text-caption text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
                 >
                   <option value="all">Mọi thanh toán</option>
                   <option value="paid">Đã thanh toán</option>
@@ -366,10 +366,10 @@ export function AdminOrders() {
                       placeholder="Mã đơn, email hoặc tên khách…"
                       value={searchInput}
                       onChange={(event) => setSearchInput(event.target.value)}
-                      className="h-10 w-full rounded-lg border border-border bg-bg pl-9 pr-3 text-body-sm text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-brand-600"
+                      className="h-9 w-full rounded-[8px] border border-border bg-bg pl-9 pr-3 text-body-sm text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-brand-600"
                     />
                   </label>
-                  <StoreButton type="submit" variant="secondary" size="sm" className="h-10">
+                  <StoreButton type="submit" variant="secondary" size="sm" className="h-9 rounded-[8px]">
                     Tìm
                   </StoreButton>
                 </form>

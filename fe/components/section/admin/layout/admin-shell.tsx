@@ -28,6 +28,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const leaving = useRef(false);
   const wasAuthorized = useEffectEvent(() => guard.status === "authorized");
 
+  // Reset sign-out guards when Next.js hides or unmounts the admin shell so a
+  // subsequent sign-in re-enters /admin cleanly without needing a full reload.
+  useEffect(() => {
+    return () => {
+      leaving.current = false;
+      setSigningOut(false);
+      setSignOutError("");
+    };
+  }, []);
+
   useEffect(() => {
     if (signingOut) return;
     let active = true;

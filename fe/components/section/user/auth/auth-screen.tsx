@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { getCurrentUser, oauthLoginUrl, requestEmailCode, signInWithApi, signUpWithApi, type OAuthProvider } from "@/lib/api/auth";
 import { ApiRequestError } from "@/lib/api/client";
@@ -66,9 +66,29 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
   const [confirmPasswordError, setConfirmPasswordError] = useState("");
   const [submitting, setIsSubmitting] = useState(false);
   const [failedSessionCheck, setFailedSessionCheck] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const { showSuccess, redirecting } = useAuthSuccess();
   const isSubmitting = submitting || redirecting;
   const checkingSession = !isSignUp && Boolean(sessionId) && failedSessionCheck !== sessionId && !isSubmitting;
+
+  useEffect(() => {
+    const form = formRef.current;
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setIsSubmitting(false);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      form?.reset();
+      setIsSubmitting(false);
+      setError("");
+      setConfirmPasswordError("");
+      setShowPassword(false);
+      setShowConfirmPassword(false);
+      setRememberMe(false);
+      setFailedSessionCheck(null);
+    };
+  }, [checkingSession]);
 
   useEffect(() => {
     const token = getAccessToken();
@@ -168,7 +188,7 @@ function AuthForm({ isSignUp }: { isSignUp: boolean }) {
         </button>
       </div>
       <div className="my-2 flex items-center gap-3 text-xs text-neutral-600 lg:my-3"><span className="h-px flex-1 bg-neutral-200" /><span>hoặc tiếp tục bằng email</span><span className="h-px flex-1 bg-neutral-200" /></div>
-      <form className={isSignUp ? "grid gap-2 sm:grid-cols-2 sm:gap-3" : "space-y-2 lg:space-y-3"} onSubmit={submit} aria-busy={isSubmitting}>
+      <form ref={formRef} className={isSignUp ? "grid gap-2 sm:grid-cols-2 sm:gap-3" : "space-y-2 lg:space-y-3"} onSubmit={submit} aria-busy={isSubmitting}>
         {reason === "password-reset" && <p role="status" className="rounded-md bg-navy-50 px-4 py-3 text-sm leading-6 text-navy-700">Đã đặt lại mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới.</p>}
         {reason === "expired" && <p role="status" className="rounded-md border border-brand-200 bg-brand-50 px-4 py-3 text-sm leading-6 text-brand-900">Bạn cần đăng nhập lại để tiếp tục.</p>}
         {reason === "logout-unconfirmed" && <p role="status" className="rounded-md bg-navy-50 px-4 py-3 text-sm leading-6 text-navy-700">Bạn đã đăng xuất trong trình duyệt này. CycleGo chưa kiểm tra được việc đăng xuất đã hoàn tất hay chưa.</p>}

@@ -41,7 +41,7 @@ class ProductRepository:
         self.session_factory = session_factory
 
     @staticmethod
-    def _sale_quotes(
+    def sale_quotes(
         session: Session, variants: list[ProductVariant]
     ) -> dict[int, tuple[int, str | None]]:
         """Best active sale per variant as {variant_id: (discount_minor, promotion_name)}."""
@@ -229,7 +229,7 @@ class ProductRepository:
                     ProductVariant.is_active.is_(True),
                 )
             )) if page_product_ids else []
-            quotes = self._sale_quotes(session, page_variants)
+            quotes = self.sale_quotes(session, page_variants)
             prices = {v.id: v.unit_price_minor - quotes[v.id][0] for v in page_variants}
             finals: dict[int, int] = {}
             for variant in page_variants:
@@ -285,7 +285,7 @@ class ProductRepository:
             if all(variant.id != selected_variant_id for variant, _ in variants):
                 raise NotFoundError("Variant not found for this product")
 
-            quotes = self._sale_quotes(session, [variant for variant, _ in variants])
+            quotes = self.sale_quotes(session, [variant for variant, _ in variants])
             images: dict[int | None, list[str]] = defaultdict(list)
             for image in session.scalars(
                 select(ProductImage)

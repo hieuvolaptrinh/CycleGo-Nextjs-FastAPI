@@ -28,7 +28,7 @@ thiếu đăng nhập trả 401, tài khoản thường trả 403.
 
 | Phương thức và đường dẫn | Nội dung |
 | --- | --- |
-| POST `/rag/chat` | `{question}` → `{answer,sources,products}`; cho phép khách, JWT tùy chọn được kiểm tra khi có header |
+| POST `/rag/chat` | `{question, history?}` → `{answer,sources,products}`; cho phép khách, JWT tùy chọn được kiểm tra khi có header |
 | POST `/admin/ai/chat` | `{question,model?}` → `{answer,sources,products,metrics}` |
 | GET `/admin/ai/models` | `{models:string[]}` |
 | GET/PATCH `/admin/ai/settings` | `{chat_model,analysis_model,mode}`; PATCH cho phép gửi một phần; mode là `economy`, `balanced`, `deep` |
@@ -90,8 +90,48 @@ Chỉ dùng lại vector có cùng hash và model. Bản cũ thiếu thông tin 
 chia 3 làm tròn lên, cộng 2 token đặc biệt. Việc tính này không gọi Cloudflare.
 
 Khi admin lưu sản phẩm hoặc biến thể, tác vụ nền đồng bộ riêng sản phẩm đang bán.
-Giá và tồn kho được đọc trực tiếp. Nếu tác vụ lỗi hoặc máy chủ khởi động lại giữa
-chừng, dùng nút đồng bộ sản phẩm để thử lại. Kiểm tra sự kiện `sync_failed` nếu có.
+Giá và tồn kho được đọc trực tiếp. Nút đồng bộ sản phẩm vẫn cho phép quét ngay.
+
+### Hội thoại tư vấn mua xe
+
+Cửa hàng gửi tối đa 6 lượt thành công gần nhất trong `history`. Mỗi lượt có
+`question` và `variant_ids` (tối đa 12 ID thẻ sản phẩm). Không cần gửi câu trả lời,
+giá hoặc tồn kho. Nút “Hội thoại mới”, thay đổi phiên đăng nhập và tải lại trang
+sẽ xóa ngữ cảnh lưu trong bộ nhớ giao diện.
+
+Backend nhận diện các câu trả lời ngắn về loại xe, ngân sách theo triệu đồng,
+cỡ và màu. Giá và tồn kho của thẻ đã chọn được truy vấn lại. Nếu có nhiều mẫu,
+khách có thể trả lời bằng SKU. Các lượt hỏi chính sách, đơn hàng, VIP và dữ liệu
+quản trị tách khỏi tư vấn mua xe. Lịch sử thô không được đưa vào prompt Workers AI.
+
+### Đồng bộ tự động
+
+Dịch vụ Compose `rag-scheduler` chạy `python -m app.rag_scheduler` sau khi backend
+sẵn sàng. Mỗi lượt quét toàn bộ danh mục, xóa tài liệu catalog không còn sản phẩm
+hoặc biến thể đang bán và so sánh hash. Chỉ nội dung mới hoặc thay đổi cần cập nhật.
+Tài liệu nhập tay được giữ nguyên. Scheduler chạy ngay khi khởi động rồi chờ
+giữa các lượt. Khóa PostgreSQL ngăn hai scheduler quét cùng lúc.
+
+Cấu hình trong `be/.env` với các giá trị mặc định sau.
+
+```dotenv
+RAG_AUTO_SYNC_ENABLED=true
+RAG_SYNC_INTERVAL_MINUTES=15
+RAG_SYNC_BATCH_SIZE=20
+```
+
+Mỗi lượt thử tối đa 20 sản phẩm cần cập nhật, luân phiên theo ID. Sản phẩm lỗi
+vẫn nằm trong danh sách chờ của lần quét sau. Khi có nhiều thay đổi, có thể cần
+nhiều lượt để xử lý hết. Xem sự kiện `sync_failed` và log của dịch vụ để theo dõi.
+Đặt `RAG_AUTO_SYNC_ENABLED=false` để dịch vụ ở trạng thái chờ. Tác vụ khi admin
+lưu và nút đồng bộ thủ công vẫn hoạt động.
+
+Từ thư mục gốc, áp dụng cấu hình và kiểm tra log bằng các lệnh sau.
+
+```sh
+docker compose --env-file be/.env up -d --build rag-scheduler
+docker compose --env-file be/.env logs --tail=50 rag-scheduler
+```
 
 1. Chạy migration trên môi trường được phép.
 2. Gọi reindex nhiều lần đến `ready=true`. Mỗi tài liệu là một checkpoint độc lập;

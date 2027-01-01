@@ -183,6 +183,7 @@ def test_scopes_and_public_cache(api, monkeypatch):
     search = Mock(return_value=[Source(document_id=1, title="Bảo hành", chunk_index=0, content="Một năm.", similarity=.6)])
     monkeypatch.setattr(repo, "search", search)
     q = {"question": "Bảo hành bao lâu? Tôi tên Nguyễn Minh, email minh@example.net"}
+    q["history"] = [{"question": "Thông tin cũ private-history@example.org", "variant_ids": [42]}]
     for _ in range(2):
         result = client.post(public, json=q).json()["data"]
         assert set(result) == {"answer", "products", "sources"}
@@ -197,6 +198,7 @@ def test_scopes_and_public_cache(api, monkeypatch):
     assert provider.embed.call_count == 4
     assert provider.chat.call_args.args[0] == CHAT_MODELS[1]
     for calls in (provider.chat.call_args_list, provider.embed.call_args_list):
+        assert "private-history" not in str(calls)
         assert "example.net" not in str(calls) and "Nguyễn Minh" not in str(calls)
     assert client.get(BASE+"/admin/ai/usage").json()["data"]["requests"] == 5
 

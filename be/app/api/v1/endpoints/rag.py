@@ -62,14 +62,14 @@ async def optional_user(request: Request, users: Annotated[UserService, Depends(
 @router.post("/rag/chat", response_model=PublicChatResponse)
 @inject
 def chat(request: ChatRequest, service: Service, user: Annotated[User | None, Depends(optional_user)]) -> ChatResponse:
-    return service.chat(request.question, user_id=user.id if user else None)
+    return service.chat(request.question, history=request.history, user_id=user.id if user else None)
 
 
 @router.post("/admin/ai/chat")
 @router.post("/admin/rag/playground")
 @inject
 def admin_chat(request: AdminChatRequest, admin: Admin, service: Service) -> ChatResponse:
-    return service.chat(request.question, user_id=admin.id, admin=True, model=request.model)
+    return service.chat(request.question, history=request.history, user_id=admin.id, admin=True, model=request.model)
 
 
 @router.get("/admin/ai/models")

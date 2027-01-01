@@ -14,6 +14,8 @@ export type ChatProduct = {
   options?: Record<string, string> | null
   color_hex?: string | null
   unit_price_minor: number
+  final_price_minor: number
+  discount_minor: number
   available_quantity: number
   image_url: string | null
 }
@@ -23,8 +25,15 @@ export type ChatAnswer = {
   products: ChatProduct[]
 }
 
-export const askChatbot = (question: string) =>
-  apiRequest<ChatAnswer>("/rag/chat", { method: "POST", body: JSON.stringify({ question }) })
+type ChatTurn = { question: string; result?: ChatAnswer }
+
+export const askChatbot = (question: string, previous: ChatTurn[] = []) => {
+  const history = previous.filter(turn => turn.result).slice(-6).map(turn => ({
+    question: turn.question,
+    variant_ids: turn.result!.products.map(product => product.variant_id),
+  }))
+  return apiRequest<ChatAnswer>("/rag/chat", { method: "POST", body: JSON.stringify({ question, history }) })
+}
 
 export const listRagDocuments = () => adminApi.get<RagDocument[]>("/rag/documents")
 export const getRagDocumentOriginal = (id: number) =>

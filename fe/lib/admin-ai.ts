@@ -1,3 +1,5 @@
+import type { ChatProduct } from "./api/rag";
+
 export type AdminAiMode = "economy" | "balanced" | "deep";
 
 export type AdminAiSettings = {
@@ -20,19 +22,7 @@ export type AdminAiSource = {
   similarity?: number;
 };
 
-export type AdminAiProduct = {
-  variant_id: number;
-  name: string;
-  slug: string;
-  sku: string;
-  size: string | null;
-  color: string | null;
-  options?: Record<string, string> | null;
-  color_hex?: string | null;
-  unit_price_minor: number;
-  available_quantity: number;
-  image_url: string | null;
-};
+export type AdminAiProduct = ChatProduct;
 
 export type AdminAiChatResponse = {
   answer: string;

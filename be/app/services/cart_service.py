@@ -56,14 +56,13 @@ class CartService:
         with self.session_factory() as session, session.begin():
             cart = self.repository.get_or_create_active_cart(session, user_id)
             stock = self._require_sellable_variant(session, variant_id)
-            if stock.available_quantity <= 0:
-                raise VariantOutOfStock("Product variant is out of stock")
 
             if cart.id is None:
                 raise RuntimeError("Cart has not been persisted")
             item = self.repository.find_item_by_variant(
                 session, cart.id, variant_id, lock=True
             )
+            self._check_quantity(stock, quantity + (item.quantity if item else 0))
             if item is None:
                 item = CartItem(cart_id=cart.id, variant_id=variant_id, quantity=quantity)
                 session.add(item)
@@ -82,6 +81,8 @@ class CartService:
             if item is None:
                 # Do not reveal cart lines belonging to another user.
                 raise CartItemNotFound("Cart item not found")
+            stock = self._require_sellable_variant(session, item.variant_id)
+            self._check_quantity(stock, quantity)
             item.quantity = quantity
             session.flush()
             return self.repository.to_info(session, cart)
@@ -95,6 +96,13 @@ class CartService:
             if item is None:
                 raise CartItemNotFound("Cart item not found")
             session.delete(item)
+
+    @staticmethod
+    def _check_quantity(stock: VariantStock, quantity: int) -> None:
+        if stock.available_quantity <= 0:
+            raise VariantOutOfStock("Product variant is out of stock")
+        if quantity > stock.available_quantity:
+            raise VariantOutOfStock(f"Chỉ còn {stock.available_quantity} sản phẩm. Vui lòng giảm số lượng.")
 
     def _require_sellable_variant(self, session, variant_id: int) -> VariantStock:
         stock = self.repository.active_variant_stock(session, variant_id)

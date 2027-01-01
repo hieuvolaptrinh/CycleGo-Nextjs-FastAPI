@@ -1,3 +1,5 @@
+import re
+
 from sqlalchemy import delete, func, literal, or_, select
 
 from app.model.bicycle_specs import BicycleSpecs
@@ -13,6 +15,8 @@ from app.model.ai import AIEvent
 from app.schema.rag_schema import CatalogDocument, ChatProduct
 
 
+from app.repository.product_repository import ProductRepository
+from app.services.rag_topics import normalize
 from app.repository.rag_index_repository import RagIndexRepository, state, digest
 
 
@@ -32,10 +36,25 @@ class RagRepository(RagIndexRepository):
             session.commit()
             return result.rowcount > 0
 
-    def synced_hashes(self) -> dict[str, str]:
+    def synced_hashes(self) -> dict[tuple[int | None, str], str]:
         query = select(Document).where(Document.source_type == "catalog")
         with self.session_factory() as session:
-            return {doc.title: digest(doc) for doc in session.scalars(query)}
+            return {(doc.catalog_product_id, doc.title): digest(doc) for doc in session.scalars(query)}
+
+    def remove_inactive_catalog(self) -> int:
+        # Check current rows, never delete against a stale or partial batch snapshot.
+        active = (
+            select(Product.id)
+            .join(ProductVariant, ProductVariant.product_id == Product.id)
+            .where(Product.id == Document.catalog_product_id,
+                   Product.is_active.is_(True), ProductVariant.is_active.is_(True))
+            .exists()
+        )
+        with self.session_factory() as session:
+            state(session, lock=True)
+            result = session.execute(delete(Document).where(Document.source_type == "catalog", ~active))
+            session.commit()
+            return result.rowcount
 
     def remove_synced_except(self, titles: list[str]) -> int:
         query = delete(Document).where(
@@ -88,9 +107,15 @@ class RagRepository(RagIndexRepository):
                 document.content += f"\nPhiên bản {variant.sku}: " + (", ".join(filter(None, options)) or "tiêu chuẩn")
         return list(documents.values())
 
-    def mentioned_variants(self, text: str, limit: int) -> list[ChatProduct]:
-        """Active variants whose product name or SKU appears in the text, in stock first."""
-        haystack = func.lower(literal(text))
+    def mentioned_variants(self, text: str, limit: int, *, size: str | None = None,
+                           below: int | None = None, color: str | None = None,
+                           variant_ids=(), slugs=(), keywords=(), bike_kind: str | None = None,
+                           similar_to: int | None = None) -> list[ChatProduct]:
+        """Match whole SKUs, full names and accent-free catalogue slugs."""
+        words = " " + " ".join(re.findall(r"\w+", normalize(text))) + " "
+        skus = re.findall(r"[\w-]+", text.lower())
+        sku_match = func.lower(ProductVariant.sku).in_(skus)
+        slug_words = " " + func.replace(func.lower(Product.slug), "-", " ") + " "
         available = func.coalesce(Inventory.on_hand - Inventory.reserved, 0)
         image = (
             select(ProductImage.url)
@@ -102,6 +127,28 @@ class RagRepository(RagIndexRepository):
             .limit(1)
             .scalar_subquery()
         )
+        if variant_ids:
+            match = ProductVariant.id.in_(variant_ids)
+        elif slugs:
+            match = Product.slug.in_(slugs)
+        elif keywords:
+            match = or_(*(func.strpos(slug_words, f" {term} ") > 0 for term in keywords))
+        elif similar_to:
+            category = (select(Product.category_id)
+                        .join(ProductVariant, ProductVariant.product_id == Product.id)
+                        .where(ProductVariant.id == similar_to).correlate(None).scalar_subquery())
+            match = (Product.category_id == category) & (available > 0)
+        elif bike_kind:
+            match = (Product.product_type == "bicycle") & (available > 0)
+            if bike_kind != "any":
+                match &= or_(Product.name.ilike(f"%{bike_kind}%"), Product.category_id.in_(
+                    select(Category.id).where(Category.name.ilike(f"%{bike_kind}%"))))
+        else:
+            match = or_(
+                sku_match,
+                func.strpos(func.lower(literal(text)), func.lower(Product.name)) > 0,
+                func.strpos(literal(words), slug_words) > 0,
+            )
         query = (
             select(
                 ProductVariant, Product.name, Product.slug,
@@ -113,18 +160,32 @@ class RagRepository(RagIndexRepository):
             .where(
                 Product.is_active.is_(True),
                 ProductVariant.is_active.is_(True),
-                or_(
-                    func.strpos(haystack, func.lower(Product.name)) > 0,
-                    func.strpos(haystack, func.lower(ProductVariant.sku)) > 0,
-                ),
+                match,
             )
-            .order_by((available > 0).desc(), ProductVariant.unit_price_minor, ProductVariant.id)
-            .limit(limit)
+            .order_by(sku_match.desc(), (available > 0).desc(), ProductVariant.unit_price_minor, ProductVariant.id)
         )
+        if size:
+            query = query.where(func.lower(ProductVariant.size) == size.lower())
+        if color:
+            query = query.where(ProductVariant.color.ilike(f"%{color}%"))
+        if below is None:
+            query = query.limit(limit)
         with self.session_factory() as session:
-            return [ChatProduct(
-                variant_id=variant.id, sku=variant.sku, size=variant.size, color=variant.color,
-                options=variant_options(variant), color_hex=getattr(variant, "color_hex", None),
-                unit_price_minor=variant.unit_price_minor, name=name, slug=slug,
-                available_quantity=quantity, image_url=url,
-            ) for variant, name, slug, quantity, url in session.execute(query)]
+            rows = session.execute(query).all()
+            quotes = ProductRepository.sale_quotes(session, [row[0] for row in rows])
+            products = []
+            for variant, name, slug, quantity, url in rows:
+                discount = quotes[variant.id][0]
+                price = variant.unit_price_minor - discount
+                if below is not None and price >= below:
+                    continue
+                products.append(ChatProduct(
+                    variant_id=variant.id, sku=variant.sku, size=variant.size, color=variant.color,
+                    options=variant_options(variant), color_hex=getattr(variant, "color_hex", None),
+                    unit_price_minor=variant.unit_price_minor, name=name, slug=slug,
+                    final_price_minor=price, discount_minor=discount,
+                    available_quantity=quantity, image_url=url,
+                ))
+                if len(products) == limit:
+                    break
+            return products

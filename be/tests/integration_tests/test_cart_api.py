@@ -131,16 +131,15 @@ def test_same_sku_merges(client, cart_seed):
     response = client.post(
         "/api/v1/cart/items",
         headers=cart_seed["headers"],
-        json={**payload, "quantity": 2},
+        json=payload,
     )
 
     assert response.status_code == 201
     cart = cart_data(response)
     assert len(cart["items"]) == 1
-    assert cart["items"][0]["quantity"] == 3
-    # The cart is not inventory reservation; checkout makes the final stock check.
+    assert cart["items"][0]["quantity"] == 2
     assert cart["items"][0]["available_quantity"] == 2
-    assert cart["subtotal_minor"] == 36_000_000
+    assert cart["subtotal_minor"] == 24_000_000
 
 
 def test_different_sku_splits(client, cart_seed):
@@ -175,13 +174,13 @@ def test_patch_updates_subtotal(client, cart_seed):
     response = client.patch(
         f"/api/v1/cart/items/{item_id}",
         headers=cart_seed["headers"],
-        json={"quantity": 4},
+        json={"quantity": 2},
     )
 
     assert response.status_code == 200
     cart = cart_data(response)
-    assert cart["items"][0]["quantity"] == 4
-    assert cart["subtotal_minor"] == 48_000_000
+    assert cart["items"][0]["quantity"] == 2
+    assert cart["subtotal_minor"] == 24_000_000
 
 
 def test_delete_removes_row(client, cart_seed):
@@ -201,6 +200,24 @@ def test_delete_removes_row(client, cart_seed):
     assert cart.status_code == 200
     assert cart_data(cart)["items"] == []
     assert cart_data(cart)["subtotal_minor"] == 0
+
+
+def test_over_stock_rejected_without_changing_cart(client, cart_seed):
+    headers = cart_seed["headers"]
+    url = "/api/v1/cart/items"
+    payload = {"variant_id": cart_seed["in_stock_id"], "quantity": 1}
+    assert client.post(url, headers=headers, json={**payload, "quantity": 3}).status_code == 409
+    bike = cart_data(client.post(url, headers=headers, json=payload))
+    item_id = bike["items"][0]["id"]
+    with db.session() as session:
+        stock = session.get(Inventory, cart_seed["in_stock_id"])
+        stock.reserved = 1
+        session.commit()
+    helmet = {"variant_id": cart_seed["accessory_id"], "quantity": 1}
+    original = cart_data(client.post(url, headers=headers, json=helmet))
+    assert client.post(url, headers=headers, json=payload).status_code == 409
+    assert client.patch(f"{url}/{item_id}", headers=headers, json={"quantity": 2}).status_code == 409
+    assert cart_data(client.get("/api/v1/cart", headers=headers)) == original
 
 
 def test_out_of_stock_rejected(client, cart_seed):

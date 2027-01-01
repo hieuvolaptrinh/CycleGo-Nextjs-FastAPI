@@ -65,7 +65,7 @@ import {
   type RagDocument,
   type RagSourceType,
 } from "@/lib/api/rag";
-import { formatVnd } from "@/lib/format";
+import { Price } from "@/components/storefront/price";
 import { cn } from "@/lib/utils";
 import { formatVariantOptionsLabel } from "@/lib/variant-options";
 import { AdminHeading, AdminKpiCard } from "../layout/admin-heading";
@@ -849,9 +849,11 @@ export function AdminRag() {
                                 {prod.sku} · {formatVariantOptionsLabel(prod, "Mặc định")}
                               </p>
                             </div>
-                            <span className="shrink-0 font-semibold text-brand-600 tabular-nums">
-                              {formatVnd(prod.unit_price_minor)}
-                            </span>
+                            <Price
+                              size="sm"
+                              amount={prod.final_price_minor ?? prod.unit_price_minor}
+                              originalAmount={prod.unit_price_minor}
+                            />
                           </li>
                         ))}
                       </ul>

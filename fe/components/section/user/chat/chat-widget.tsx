@@ -9,7 +9,8 @@ import { cn } from "cn"
 import { StoreButton, storeInputClasses } from "@/components/storefront"
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 import { askChatbot, type ChatAnswer, type ChatProduct } from "@/lib/api/rag"
-import { formatVnd } from "@/lib/format"
+import { getSessionId, subscribeToAuthChanges } from "@/lib/auth-session"
+import { Price } from "@/components/storefront/price"
 import { formatVariantOptionsLabel } from "@/lib/variant-options"
 
 import { ProductThumbnail } from "../cart/product-thumbnail"
@@ -23,6 +24,11 @@ const suggestions = [
 ]
 
 export function ChatWidget() {
+  const sessionId = React.useSyncExternalStore(subscribeToAuthChanges, getSessionId, () => null)
+  return <ChatSession key={sessionId} />
+}
+
+function ChatSession() {
   const pathname = usePathname()
   const checkout = pathname === "/checkout" || pathname.startsWith("/checkout/")
   const authForm = pathname === "/sign-in" || pathname === "/sign-up"
@@ -49,7 +55,7 @@ export function ChatWidget() {
     setQuestion("")
     setTurns([...previous, { question: value }])
     try {
-      const result = await askChatbot(value)
+      const result = await askChatbot(value, previous)
       setTurns([...previous, { question: value, result }])
     } catch (error) {
       setTurns([...previous, {
@@ -91,7 +97,19 @@ export function ChatWidget() {
         className="h-[min(34rem,calc(var(--available-height)-0.5rem))] w-[min(23rem,calc(100vw-2rem))] gap-0 overflow-hidden rounded-xl bg-white p-0 shadow-xl"
       >
         <PopoverHeader className="border-b border-navy-100 px-4 py-3">
-          <PopoverTitle className="text-body font-semibold text-navy-900">Trợ lý CycleGo</PopoverTitle>
+          <div className="flex items-center justify-between gap-2">
+            <PopoverTitle className="text-body font-semibold text-navy-900">Trợ lý CycleGo</PopoverTitle>
+            {turns.length > 0 && (
+              <button
+                type="button"
+                disabled={asking}
+                onClick={() => { setTurns([]); setQuestion("") }}
+                className="cursor-pointer text-caption font-medium text-brand-700 hover:underline disabled:opacity-50"
+              >
+                Hội thoại mới
+              </button>
+            )}
+          </div>
           <PopoverDescription className="text-caption text-fg-muted">
             Hỏi để tìm xe, phụ kiện, size, giá và tồn kho.
           </PopoverDescription>
@@ -182,16 +200,16 @@ function ProductLink({ product, onNavigate }: { product: ChatProduct; onNavigate
       className="flex items-center gap-3 rounded-lg border border-navy-100 p-2.5 hover:border-brand-400 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600"
     >
       <ProductThumbnail src={product.image_url ?? undefined} alt="" className="size-16" />
-      <span className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1">
         <span className="block text-body-sm font-semibold wrap-anywhere text-navy-900">{product.name}</span>
         <span className="block text-caption text-fg-muted">
           {[formatVariantOptionsLabel(product, ""), product.sku].filter(Boolean).join(" · ")}
         </span>
-        <span className="mt-1 flex items-center justify-between gap-2">
-          <span className="text-body-sm font-semibold text-brand-700 tabular-nums">{formatVnd(product.unit_price_minor)}</span>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+          <Price size="sm" amount={product.final_price_minor ?? product.unit_price_minor} originalAmount={product.unit_price_minor} />
           <span className={cn("text-caption font-medium", inStock ? "text-success-600" : "text-danger-600")}>{inStock ? "Còn hàng" : "Hết hàng"}</span>
-        </span>
-      </span>
+        </div>
+      </div>
     </Link>
   )
 }

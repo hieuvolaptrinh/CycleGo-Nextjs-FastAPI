@@ -66,6 +66,10 @@ class Configs(BaseSettings):
     # Sẽ được tính trong model_validator sau khi load đủ các field
     DATABASE_URI: str = ""
 
+    RAG_AUTO_SYNC_ENABLED: bool = True
+    RAG_SYNC_INTERVAL_MINUTES: int = Field(default=15, gt=0)
+    RAG_SYNC_BATCH_SIZE: int = Field(default=20, gt=0)
+
     # MinIO / S3-compatible storage
     MINIO_ENDPOINT: str = os.getenv("MINIO_ENDPOINT", "localhost:9100")
     MINIO_ACCESS_KEY: str = os.getenv("MINIO_ACCESS_KEY", "minioadmin")

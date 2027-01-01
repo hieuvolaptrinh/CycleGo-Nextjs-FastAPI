@@ -63,7 +63,15 @@ class SettingsPatch(BaseModel):
     model_config = {"extra": "forbid"}
 
 
+class ChatTurn(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    variant_ids: list[Annotated[int, Field(strict=True, gt=0, le=2147483647)]] = Field(default_factory=list, max_length=12)
+
+    model_config = {"str_strip_whitespace": True, "extra": "forbid"}
+
+
 class ChatRequest(BaseModel):
+    history: list[ChatTurn] = Field(default_factory=list, max_length=6)
     question: str = Field(min_length=1, max_length=2000)
 
     model_config = {"str_strip_whitespace": True}
@@ -83,6 +91,8 @@ class ChatProduct(BaseModel):
     options: dict[str, str] = Field(default_factory=dict)
     color_hex: str | None = None
     unit_price_minor: int
+    final_price_minor: int
+    discount_minor: int
     available_quantity: int
     image_url: str | None
 

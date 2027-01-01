@@ -30,6 +30,7 @@ from app.services.cart_service import (
 
 
 router = APIRouter(prefix="/cart", tags=["cart"])
+STOCK_CONFLICT = {409: {"description": "Requested quantity exceeds available stock"}}
 CartItemId = Annotated[int, Path(gt=0, le=MAX_IDENTIFIER)]
 
 
@@ -69,7 +70,7 @@ def quote_cart(
         raise conflict
 
 
-@router.post("/items", response_model=CartInfo, status_code=status.HTTP_201_CREATED)
+@router.post("/items", response_model=CartInfo, status_code=status.HTTP_201_CREATED, responses=STOCK_CONFLICT)
 @inject
 def add_item(
     payload: CartItemCreate,
@@ -82,7 +83,7 @@ def add_item(
         _raise_cart_error(error)
 
 
-@router.patch("/items/{item_id}", response_model=CartInfo)
+@router.patch("/items/{item_id}", response_model=CartInfo, responses=STOCK_CONFLICT)
 @inject
 def update_item(
     item_id: CartItemId,
@@ -92,7 +93,7 @@ def update_item(
 ) -> CartInfo:
     try:
         return service.update_item(current_user.id, item_id, payload.quantity)
-    except CartItemNotFound as error:
+    except (CartItemNotFound, VariantNotFound, VariantOutOfStock) as error:
         _raise_cart_error(error)
 
 

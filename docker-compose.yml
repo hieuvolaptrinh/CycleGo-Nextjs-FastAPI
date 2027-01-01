@@ -66,6 +66,24 @@ services:
       start_period: 30s
       retries: 5
 
+  rag-scheduler:
+    build:
+      context: ./be
+    env_file:
+      - ./be/.env
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "1543"
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in be/.env}
+      RAG_AUTO_SYNC_ENABLED: ${RAG_AUTO_SYNC_ENABLED:-true}
+      RAG_SYNC_INTERVAL_MINUTES: ${RAG_SYNC_INTERVAL_MINUTES:-15}
+      RAG_SYNC_BATCH_SIZE: ${RAG_SYNC_BATCH_SIZE:-20}
+    command: ["python", "-m", "app.rag_scheduler"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
   inventory-expiry:
     build:
       context: ./be

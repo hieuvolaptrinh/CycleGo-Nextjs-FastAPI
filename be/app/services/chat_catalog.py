@@ -1,0 +1,165 @@
+"""Resolve shopping follow-ups locally. Never forward raw conversation history to AI."""
+
+import re
+
+from app.schema.rag_schema import ChatProduct, ChatResponse
+from app.services.rag_topics import normalize, topic_for
+
+
+def product_line(product: ChatProduct) -> str:
+    def money(amount: int) -> str:
+        return f"{amount:,} ₫".replace(",", ".")
+
+    size = f", cỡ {product.size}" if product.size else ""
+    color = f", {product.color}" if product.color else ""
+    original = f" (giá gốc {money(product.unit_price_minor)})" if product.discount_minor else ""
+    return (f"{product.name} ({product.sku}{size}{color}): giá bán {money(product.final_price_minor)}"
+            f"{original}, còn {product.available_quantity}.")
+
+
+KINDS = {
+    "địa hình": ("dia hinh", "leo nui", "mtb"),
+    "thành phố": ("thanh pho", "di pho", "trong pho", "di lam", "di hoc"),
+    "đường trường": ("duong truong", "xe dua"),
+    "gravel": ("gravel",),
+}
+COLORS = ("đen", "đỏ", "xanh", "trắng", "vàng", "xám", "hồng", "cam", "bạc", "tím")
+START = re.compile(r"\b(?:mua|tim|chon|goi y|tu van)(?: mot| chiec| cho minh)* xe\b")
+REFERENCE = re.compile(r"\b(?:(?:xe|mau|loai|chiec|san pham) (?:do|nay|kia)|no|con khong|re hon)\b")
+
+
+def preferences(question):
+    """Only use recognized shopping filters from previous questions."""
+    raw = question.lower().strip(" .?!")
+    text = normalize(raw)
+    result = {}
+    for kind, terms in KINDS.items():
+        if any(re.search(rf"\b{term}\b", text) for term in terms):
+            result["bike_kind"] = kind
+            break
+    sizes = set(re.findall(r"(?:^|\b(?:co|size)\s+)(xs|s|m|l|xl|xxl)\b", text))
+    if len(sizes) == 1:
+        result["size"] = sizes.pop()
+    price = re.search(r"\b(\d{1,4})(?:[,.](\d{1,3}))?\s*(?:trieu|tr)\b", text)
+    if price:
+        amount = int(price[1]) * 1_000_000 + int((price[2] or "").ljust(6, "0"))
+        result["below"] = amount if "duoi" in text else amount + 1
+    for color in COLORS:
+        # "mẫu đó" and "màu đỏ" are identical after accent removal.
+        unaccented = color != "đỏ" and re.search(rf"\bmau {normalize(color)}\b", text)
+        if raw == color or re.search(rf"\bmàu {color}\b", raw) or unaccented:
+            result["color"] = color
+            break
+    return result
+
+
+def reply(answer, products=()):
+    return ChatResponse(answer=answer, products=list(products), sources=[])
+
+
+def describe(products, city=False):
+    if not products:
+        return reply("Chưa tìm thấy sản phẩm phù hợp. Bạn muốn đổi cỡ, màu hoặc khoảng giá không?")
+    lines = [product_line(p) for p in products]
+    if city:
+        option = next((p for p in products if p.available_quantity > 0
+                       and "xe dap thanh pho" in normalize(p.name)), None)
+        if option:
+            lines.insert(0, f"Để đi trong phố, mình gợi ý {option.name} vì đây là dòng xe đạp thành phố.")
+    if len(products) > 1 and len({p.slug for p in products}) == 1:
+        lines.append("Bạn muốn chọn phiên bản nào? Bạn có thể gửi cỡ, màu hoặc mã SKU.")
+    return reply("\n".join(lines), products)
+
+
+def catalog_reply(repo, question, history, topic, limit):
+    text = normalize(question).strip(" .?!")
+    current = preferences(question)
+    lookup = topic in ("price", "stock")
+    start = START.search(text)
+    follow = REFERENCE.search(text)
+    if not (lookup or start or follow or current or history or re.search(r"\bcg-[\w-]+", text)):
+        return None
+
+    filters = {}
+    ids = []
+    shopping = pending = False
+    for turn in reversed(history):
+        previous = normalize(turn.question).strip(" .?!")
+        intent = topic_for(turn.question)
+        if intent not in ("general", "catalog", "price", "stock"):
+            break
+        values = preferences(turn.question)
+        if not (turn.variant_ids or values or START.search(previous) or REFERENCE.search(previous)
+                or intent in ("price", "stock")):
+            break
+        filters = {**values, **filters}
+        if not ids and turn.variant_ids:
+            ids = turn.variant_ids
+        if START.search(previous) or (values.get("bike_kind") and "xe" in previous and not turn.variant_ids):
+            shopping = True
+            break
+        if intent in ("price", "stock") and not turn.variant_ids:
+            pending = True
+            break
+
+    if start:
+        filters, ids = {}, []
+    filters.update(current)
+    kind = filters.pop("bike_kind", None)
+    named = repo.mentioned_variants(question, limit)
+    if named:
+        # Explicit model names take precedence over references to earlier cards.
+        constraints = filters if pending else {k: v for k, v in current.items() if k != "bike_kind"}
+        if constraints:
+            named = repo.mentioned_variants(question, limit, **constraints)
+        return describe(named, current.get("bike_kind") == "thành phố")
+
+    if re.search(r"\bcg-[\w-]+", text):
+        return reply("Mình chưa tìm thấy mã này. Bạn kiểm tra lại SKU hoặc gửi tên sản phẩm nhé.")
+    if (lookup or pending) and not follow:
+        # Only suggest possible matches. A partial model name is not an exact selection.
+        terms = [w for w in re.findall(r"[a-z]{4,}", text) if w not in {
+            "hang", "minh", "tien", "nhieu", "giup", "muon", "trong", "khong", "trieu",
+            "duoi", "size", "phien", "thanh", "pham", "chiec", "hinh", "cong", "duong",
+        }]
+        if terms and not current:
+            options = repo.mentioned_variants("", limit, keywords=terms[:5])
+            if options:
+                names = ", ".join(dict.fromkeys(p.name for p in options))
+                return reply(f"Bạn đang hỏi {names} phải không? Hãy chọn tên hoặc SKU.", options)
+    short_lookup = re.fullmatch(r"(?:gia|ton kho|con hang)(?: bao nhieu| sao| khong| thi sao| the nao| vay)*", text)
+    confirmed = text in {"dung", "dung roi", "vang", "phai", "phai roi", "ok"}
+    if ids and (follow or current or short_lookup or confirmed) and not start:
+        previous_cards = repo.mentioned_variants("", 12, variant_ids=ids)
+        if not previous_cards:
+            return reply("Mẫu trước không còn được bán. Bạn muốn tìm xe nào khác?")
+        if "re hon" in text:
+            if len(previous_cards) != 1:
+                return reply("Bạn muốn tìm xe rẻ hơn mẫu nào? Hãy chọn mã SKU.", previous_cards)
+            anchor = previous_cards[0]
+            filters["below"] = min(filters.get("below", anchor.final_price_minor), anchor.final_price_minor)
+            if anchor.size and "size" not in current:
+                filters["size"] = anchor.size
+            return describe(repo.mentioned_variants("", limit, similar_to=anchor.variant_id, **filters))
+        if "bike_kind" not in current:
+            if "size" in current or "color" in current or ("below" in current and not shopping):
+                slugs = [p.slug for p in previous_cards]
+                return describe(repo.mentioned_variants("", limit, slugs=slugs, **filters))
+            if len(previous_cards) > 1 and (follow or confirmed):
+                return reply("Bạn đang hỏi mẫu nào trong các lựa chọn này? Hãy gửi mã SKU.", previous_cards)
+            if "below" not in current:
+                return describe(previous_cards)
+
+    if start or (shopping and current) or (kind and (lookup or "xe" in text or ids) and current):
+        if not kind:
+            return reply("Bạn muốn đi trong phố, đi địa hình hay đạp xe đường trường?")
+        if "below" not in filters:
+            return reply("Ngân sách mua xe của bạn khoảng bao nhiêu triệu đồng?")
+        if "size" not in filters:
+            return reply("Bạn muốn tìm xe cỡ nào, ví dụ S, M hay L?")
+        return describe(repo.mentioned_variants("", limit, bike_kind=kind, **filters))
+    if shopping and not ids and not current and not lookup and len(text.split()) < 5:
+        return reply("Mình chưa hiểu rõ. Bạn có thể nói rõ loại xe, ngân sách hoặc cỡ xe bạn muốn không?")
+    if lookup or pending or follow:
+        return reply("Bạn muốn xem giá hoặc tồn kho của sản phẩm nào? Hãy gửi tên hoặc SKU.")
+    return None

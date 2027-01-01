@@ -39,6 +39,7 @@ export function CartSection() {
     updateQuantity,
   } = useCart()
   const count = cart.items.reduce((sum, item) => sum + item.quantity, 0)
+  const exceedsStock = cart.items.some(item => item.quantity > item.available_quantity)
   const promo = useCartQuote(cart)
 
   return (
@@ -163,9 +164,9 @@ export function CartSection() {
                                         type="button"
                                         variant="ghost"
                                         size="icon" className="size-11"
-                                        disabled={isMutating || item.quantity <= 1}
+                                        disabled={isMutating || item.quantity <= 1 || item.available_quantity <= 0}
                                         aria-label={`Giảm số lượng ${item.product_name}`}
-                                        onClick={() => void updateQuantity(item.id, item.quantity - 1).catch(() => undefined)}
+                                        onClick={() => void updateQuantity(item.id, Math.min(item.quantity - 1, item.available_quantity)).catch(() => undefined)}
                                       >
                                         <Minus className="size-3.5" aria-hidden="true" />
                                       </Button>
@@ -176,7 +177,7 @@ export function CartSection() {
                                         type="button"
                                         variant="ghost"
                                         size="icon" className="size-11"
-                                        disabled={isMutating}
+                                        disabled={isMutating || item.quantity >= item.available_quantity}
                                         aria-label={`Tăng số lượng ${item.product_name}`}
                                         onClick={() => void updateQuantity(item.id, item.quantity + 1).catch(() => undefined)}
                                       >
@@ -217,15 +218,21 @@ export function CartSection() {
                         <span className="text-body font-semibold text-navy-900">Tổng tạm tính</span>
                         <span className="text-price tabular-nums text-brand-700">{formatPrice(promo.quote?.total_minor ?? cart.subtotal_minor)}</span>
                       </div>
-                      <Link
-                        href="/checkout"
-                        className={cn(
-                          buttonVariants({ size: "lg" }),
-                          "h-12 w-full rounded-lg bg-brand-600 text-sm font-semibold text-white hover:bg-brand-700",
-                        )}
-                      >
-                        Tiếp tục xác nhận đơn <ArrowRight className="size-4" aria-hidden="true" />
-                      </Link>
+                      {exceedsStock ? (
+                        <p role="alert" className="text-body-sm text-danger-600">
+                          Số lượng vượt tồn kho. Vui lòng giảm số lượng hoặc xóa sản phẩm hết hàng trước khi đặt đơn.
+                        </p>
+                      ) : (
+                        <Link
+                          href="/checkout"
+                          className={cn(
+                            buttonVariants({ size: "lg" }),
+                            "h-12 w-full rounded-lg bg-brand-600 text-sm font-semibold text-white hover:bg-brand-700",
+                          )}
+                        >
+                          Tiếp tục xác nhận đơn <ArrowRight className="size-4" aria-hidden="true" />
+                        </Link>
+                      )}
                       <p className="text-center text-caption text-fg-muted">Giá và tồn kho sẽ được kiểm tra lại khi đặt đơn.</p>
                     </CardContent>
                   </Card>

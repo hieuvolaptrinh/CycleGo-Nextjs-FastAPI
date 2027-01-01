@@ -143,7 +143,7 @@ def test_targeted_promotion_preview_matches_checkout(local_store):
     assert (result.subtotal_minor, result.discount_minor, result.total_minor) == (600, 100, 500)
     with local_store() as session:
         sources = PromotionRepository.preview_sources(session, [v.id for v in product.variants])
-        quotes = ProductRepository._sale_quotes(session, [source.variant for source in sources.values()])
+        quotes = ProductRepository.sale_quotes(session, [source.variant for source in sources.values()])
         assert quotes[target][0] == 50
         assert quotes[product.variants[1].id][0] == 0
         actual = price_checkout(session, 2, sources, {v.id: 2 for v in product.variants})

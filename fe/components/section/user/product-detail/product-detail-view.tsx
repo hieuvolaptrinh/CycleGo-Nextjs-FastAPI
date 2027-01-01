@@ -69,9 +69,11 @@ type Variant = CatalogDetail["variants"][number];
 export function ProductDetailView({
   product,
   children,
+  below,
 }: {
   product: CatalogDetail;
   children?: ReactNode;
+  below?: ReactNode;
 }) {
   const params = useSearchParams();
   const { variants, bicycle_specs: specs } = product;
@@ -211,7 +213,9 @@ export function ProductDetailView({
                       : "bg-danger-50 text-danger-600",
                   )}
                 >
-                  {available > 0 ? `Còn ${available} sản phẩm` : "Phiên bản này đã hết hàng"}
+                  {available > 0
+                    ? `Còn ${available} ${product.product_type === "bicycle" ? "chiếc" : "sản phẩm"}`
+                    : "Phiên bản này đã hết hàng"}
                 </span>
                 {promotion && (
                   <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-brand-50 px-2.5 py-1 text-brand-700">
@@ -393,6 +397,7 @@ export function ProductDetailView({
             {children}
           </div>
         </div>
+        {below}
       </div>
     </main>
   );

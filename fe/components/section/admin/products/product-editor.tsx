@@ -155,6 +155,8 @@ export function ProductEditor({
   } | null>(null);
 
   const productFileInputRef = useRef<HTMLInputElement | null>(null);
+  const formScrollRef = useRef<HTMLFormElement | null>(null);
+  const workspaceScrollRef = useRef<HTMLDivElement | null>(null);
   const basicRef = useRef<HTMLElement | null>(null);
   const axesRef = useRef<HTMLElement | null>(null);
   const variantsRef = useRef<HTMLElement | null>(null);
@@ -286,8 +288,10 @@ export function ProductEditor({
       return sum + (Number.isFinite(n) && n > 0 ? n : 0);
     }, 0);
     const prices = draft.variants
-      .map((v) => Number(v.unit_price_minor))
-      .filter((n) => Number.isFinite(n) && n >= 0);
+      .map((v) => v.unit_price_minor.trim())
+      .filter((s) => /^\d+$/.test(s))
+      .map(Number)
+      .filter((n) => Number.isSafeInteger(n) && n >= 0);
     const minPrice = prices.length ? Math.min(...prices) : null;
     const maxPrice = prices.length ? Math.max(...prices) : null;
     const previewImage =
@@ -454,7 +458,7 @@ export function ProductEditor({
       options: optionsMap,
       color_hex: colorVal ? draft.colorMeta[colorVal]?.hex ?? resolveColorHex(colorVal) : null,
       image_urls: colorVal ? [...(draft.colorMeta[colorVal]?.image_urls ?? [])] : [],
-      unit_price_minor: draft.default_price_minor.trim() || "0",
+      unit_price_minor: draft.default_price_minor.trim(),
       on_hand: draft.default_on_hand.trim() || "0",
       is_active: true,
     };
@@ -653,15 +657,30 @@ export function ProductEditor({
     });
   }
 
+  function scrollToSection(target: HTMLElement | null) {
+    if (!target) return;
+    const workspace = workspaceScrollRef.current;
+    const form = formScrollRef.current;
+    const container =
+      workspace && workspace.scrollHeight > workspace.clientHeight + 1 ? workspace : form;
+    if (!container) return;
+    const nextTop =
+      container.scrollTop +
+      target.getBoundingClientRect().top -
+      container.getBoundingClientRect().top -
+      16;
+    container.scrollTo({ top: Math.max(0, nextTop), behavior: "smooth" });
+  }
+
   function revealValidation(result: AtomicProductValidation) {
     const firstInvalidIndex = draft.variants.findIndex((row) => result.variantErrors[row.localKey]);
     if (firstInvalidIndex >= 0) {
       setVariantSearch("");
       setVariantColorFilter("");
       setVariantPage(Math.floor(firstInvalidIndex / ROWS_PER_PAGE) + 1);
-      variantsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      scrollToSection(variantsRef.current);
     } else {
-      basicRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      scrollToSection(basicRef.current);
     }
   }
 
@@ -747,7 +766,7 @@ export function ProductEditor({
       <DialogContent
         showCloseButton={false}
         style={{ width: "min(96vw, 90rem)", height: "min(92dvh, 58rem)" }}
-        className="flex max-w-none flex-col gap-0 overflow-hidden rounded-2xl border border-border bg-bg p-0 text-fg shadow-md sm:max-w-none"
+        className="flex max-w-none flex-col gap-0 overflow-clip rounded-2xl border border-border bg-bg p-0 text-fg shadow-md sm:max-w-none"
       >
         {/* Top Dialog Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-bg px-5 py-3.5">
@@ -779,26 +798,26 @@ export function ProductEditor({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {/* Quick Section Jump Pills */}
             <div className="hidden items-center gap-1 rounded-lg border border-border bg-bg-subtle p-1 xl:flex">
               <button
                 type="button"
-                onClick={() => basicRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                onClick={() => scrollToSection(basicRef.current)}
                 className="rounded-md px-2.5 py-1 text-caption font-medium text-fg-muted hover:bg-bg hover:text-fg"
               >
                 1. Thông tin
               </button>
               <button
                 type="button"
-                onClick={() => axesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                onClick={() => scrollToSection(axesRef.current)}
                 className="rounded-md px-2.5 py-1 text-caption font-medium text-fg-muted hover:bg-bg hover:text-fg"
               >
                 2. Phân loại ({draft.axes.length})
               </button>
               <button
                 type="button"
-                onClick={() => variantsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                onClick={() => scrollToSection(variantsRef.current)}
                 className="rounded-md px-2.5 py-1 text-caption font-medium text-fg-muted hover:bg-bg hover:text-fg"
               >
                 3. Biến thể ({draft.variants.length})
@@ -819,13 +838,14 @@ export function ProductEditor({
 
         {/* Main Split Body: Left Editor + Right ALWAYS-VISIBLE Side Panel */}
         <form
+          ref={formScrollRef}
           id="atomic-product-editor-form"
           noValidate
           onSubmit={handleSubmit}
           className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_336px] lg:overflow-hidden"
         >
           {/* Left Workspace */}
-          <div className="min-h-0 shrink-0 space-y-6 px-5 py-5 lg:overflow-y-auto">
+          <div ref={workspaceScrollRef} className="min-h-0 shrink-0 space-y-6 px-5 py-5 lg:overflow-y-auto">
             {loadError ? (
               <div
                 role="alert"
@@ -1791,6 +1811,7 @@ export function ProductEditor({
                                       inputMode="numeric"
                                       aria-label={`Giá bán cho ${row.sku}`}
                                       aria-invalid={Boolean(rowErr?.unit_price_minor)}
+                                      placeholder="Nhập giá…"
                                       value={row.unit_price_minor}
                                       onChange={(e) =>
                                         updateVariantRow(row.localKey, {

@@ -436,3 +436,39 @@ test("validateAtomicProductDraft rejects category mismatched with product_type",
   assert.equal(customCategory.fields.category_id, undefined);
   assert.equal(customCategory.summaryErrors.length, 0);
 });
+
+test("BUG-007: empty default price stays blank and active SKUs require price > 0", () => {
+  const generated = generateVariantCombinations({
+    axes: [{ id: "c", name: "Màu sắc", values: ["Đỏ"] }],
+    existingVariants: [],
+    existingDeletedIds: [],
+    productSlug: "xe-moi",
+    defaultPriceMinor: "",
+    defaultOnHand: "3",
+    colorMeta: {},
+  });
+  assert.equal(generated.ok, true);
+  if (!generated.ok) return;
+  assert.equal(generated.variants[0].unit_price_minor, "");
+
+  const blankPrice = validateAtomicProductDraft(validDraft([variant({ unit_price_minor: "" })]));
+  assert.match(blankPrice.variantErrors["id-1"].unit_price_minor ?? "", /Nhập giá bán/);
+  assert.ok(blankPrice.summaryErrors.length > 0);
+
+  const activeZero = validateAtomicProductDraft(validDraft([variant({ unit_price_minor: "0", is_active: true })]));
+  assert.match(activeZero.variantErrors["id-1"].unit_price_minor ?? "", /lớn hơn 0/);
+  assert.ok(activeZero.summaryErrors.length > 0);
+
+  const hiddenDraftZero = validateAtomicProductDraft({
+    ...validDraft([variant({ unit_price_minor: "0", is_active: true })]),
+    is_active: false,
+  });
+  assert.equal(hiddenDraftZero.variantErrors["id-1"], undefined);
+  assert.equal(hiddenDraftZero.summaryErrors.length, 0);
+
+  const inactiveVariantZero = validateAtomicProductDraft(
+    validDraft([variant({ unit_price_minor: "0", is_active: false })]),
+  );
+  assert.equal(inactiveVariantZero.variantErrors["id-1"], undefined);
+  assert.equal(inactiveVariantZero.summaryErrors.length, 0);
+});

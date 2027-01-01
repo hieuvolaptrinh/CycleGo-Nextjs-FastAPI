@@ -268,10 +268,10 @@ export function AdminCustomers() {
           const customer = row.original;
           return (
             <div>
-              <Link className={detailLink} href={`/admin/customers/${customer.id}`}>
+              <Link title={customerDisplayName(customer)} className={cn(detailLink, "block max-w-52 truncate")} href={`/admin/customers/${customer.id}`}>
                 {customerDisplayName(customer)}
               </Link>
-              <p className="mt-0.5 text-caption text-fg-muted break-all md:hidden">
+              <p title={customer.email || undefined} className="mt-0.5 max-w-44 truncate text-caption text-fg-muted md:hidden">
                 {customer.email || "—"}
               </p>
             </div>
@@ -283,9 +283,9 @@ export function AdminCustomers() {
         header: "Email",
         meta: {
           headerClassName: "hidden md:table-cell",
-          cellClassName: "hidden md:table-cell text-fg-muted break-all",
+          cellClassName: "hidden md:table-cell text-fg-muted",
         },
-        cell: ({ row }) => row.original.email || "—",
+        cell: ({ row }) => <span title={row.original.email || undefined} className="block max-w-52 truncate">{row.original.email || "—"}</span>,
       },
       {
         accessorKey: "phone_number",
@@ -353,7 +353,7 @@ export function AdminCustomers() {
       <AdminHeading
         eyebrow="Bán hàng & Khách"
         title="Khách hàng, Nhóm &amp; Hạng VIP"
-        description="Quản lý hồ sơ khách hàng, gán nhóm khách hàng, cấu hình ngưỡng hạng VIP và ghi chú chăm sóc trên máy chủ."
+        description="Tra cứu khách hàng, quản lý nhóm và hạng VIP."
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -385,16 +385,16 @@ export function AdminCustomers() {
       </div>
 
       <Tabs defaultValue="customers" className="w-full space-y-5">
-        <TabsList className="h-11 w-full justify-start rounded-xl border border-border bg-bg p-1 sm:w-fit">
-          <TabsTrigger value="customers" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+        <TabsList className="group-data-horizontal/tabs:h-auto w-full flex-wrap justify-start gap-1 rounded-[10px] border border-border bg-bg p-1 sm:w-fit">
+          <TabsTrigger value="customers" className="h-9 gap-2 rounded-[6px] px-3 text-caption font-medium sm:text-body-sm">
             <Users aria-hidden className="size-4" />
             Danh sách khách
           </TabsTrigger>
-          <TabsTrigger value="groups" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+          <TabsTrigger value="groups" className="h-9 gap-2 rounded-[6px] px-3 text-caption font-medium sm:text-body-sm">
             <UsersRound aria-hidden className="size-4" />
             Nhóm khách hàng ({groups.length})
           </TabsTrigger>
-          <TabsTrigger value="vip-tiers" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+          <TabsTrigger value="vip-tiers" className="h-9 gap-2 rounded-[6px] px-3 text-caption font-medium sm:text-body-sm">
             <Award aria-hidden className="size-4" />
             Hạng VIP
           </TabsTrigger>
@@ -413,9 +413,13 @@ export function AdminCustomers() {
             showColumnToggle
             getRowId={(row) => String(row.id)}
             toolbar={
-              <div className="flex w-full flex-wrap items-center justify-between gap-3">
+              <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <div role="group" aria-label="Phân khúc khách hàng" className="flex flex-wrap gap-1.5">
+                  <div
+                    role="group"
+                    aria-label="Phân khúc khách hàng"
+                    className="inline-flex flex-wrap items-center gap-1 rounded-[8px] border border-border/70 bg-bg-subtle p-1"
+                  >
                     {SEGMENT_FILTERS.map((opt) => (
                       <button
                         key={opt.value}
@@ -423,10 +427,10 @@ export function AdminCustomers() {
                         aria-pressed={segmentFilter === opt.value}
                         onClick={() => setSegmentFilter(opt.value)}
                         className={cn(
-                          "h-9 rounded-lg px-3 text-caption font-medium transition-colors",
+                          "h-7 rounded-[6px] px-2.5 text-caption font-medium transition-colors",
                           segmentFilter === opt.value
-                            ? "bg-brand-600 text-white"
-                            : "bg-navy-50 text-navy-700 hover:bg-navy-100",
+                            ? "bg-bg text-navy-900 shadow-2xs"
+                            : "text-fg-muted hover:text-fg",
                         )}
                       >
                         {opt.label}
@@ -439,7 +443,7 @@ export function AdminCustomers() {
                       aria-label="Lọc theo nhóm khách hàng"
                       value={groupFilter}
                       onChange={(e) => setGroupFilter(e.target.value)}
-                      className="h-9 rounded-lg border border-border bg-bg px-2.5 text-caption text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
+                      className="h-9 rounded-[8px] border border-border bg-bg px-2.5 text-caption text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
                     >
                       <option value="all">Tất cả nhóm</option>
                       <option value="none">Chưa gán nhóm</option>
@@ -472,20 +476,20 @@ export function AdminCustomers() {
                       maxLength={254}
                       placeholder="Tìm theo tên hoặc email…"
                       onChange={(event) => setInput(event.target.value)}
-                      className={cn(storeInputClasses, "h-10 pl-9 pr-9 text-body-sm")}
+                      className={cn(storeInputClasses, "h-9 rounded-[8px] pl-9 pr-9 text-body-sm")}
                     />
                     {input ? (
                       <button
                         type="button"
                         aria-label="Xóa từ khóa tìm kiếm"
                         onClick={clearSearch}
-                        className="absolute top-1/2 right-1 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-sm text-fg-muted hover:bg-bg-subtle hover:text-fg"
+                        className="absolute top-1/2 right-1 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-sm text-fg-muted hover:bg-bg-subtle hover:text-fg"
                       >
                         <X aria-hidden="true" className="size-4" />
                       </button>
                     ) : null}
                   </div>
-                  <StoreButton type="submit" variant="secondary" size="sm" className="h-10">
+                  <StoreButton type="submit" variant="secondary" size="sm" className="h-9 rounded-[8px]">
                     Tìm
                   </StoreButton>
                 </form>

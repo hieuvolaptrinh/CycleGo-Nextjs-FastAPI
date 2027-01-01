@@ -75,9 +75,9 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   },
   {
     id: "ai",
-    title: "Trí tuệ nhân tạo",
+    title: "Hỗ trợ",
     items: [
-      { label: "Trợ lý AI", href: "/admin/ai", icon: Sparkles, badge: "Mới" },
+      { label: "Trợ lý AI", href: "/admin/ai", icon: Sparkles },
       { label: "Kho tri thức RAG", href: "/admin/rag", icon: BookOpenText },
     ],
   },
@@ -136,9 +136,9 @@ function ThemeToggleButton({ compact = false }: { compact?: boolean }) {
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-navy-200/30 px-2.5 text-caption font-medium transition-colors lg:border-border lg:bg-bg-subtle lg:text-fg lg:hover:border-brand-400 lg:hover:text-brand-700",
+        "inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] border border-navy-200/30 px-2.5 text-caption font-normal transition-colors lg:border-border/80 lg:bg-bg lg:text-fg lg:hover:border-navy-200 lg:hover:bg-bg-subtle",
         "text-neutral-0 hover:bg-navy-700",
-        compact ? "size-10 px-0" : "px-3",
+        compact ? "size-8 px-0" : "px-2.5",
         focus,
       )}
     >
@@ -162,17 +162,17 @@ function SidebarNavContent({
   onNavigate?: () => void;
 }) {
   return (
-    <nav aria-label="Điều hướng quản trị" className="flex flex-1 flex-col gap-5 px-3 pb-4">
+    <nav aria-label="Điều hướng quản trị" className="flex flex-1 flex-col gap-5 px-2.5 pb-4">
       {ADMIN_NAV_GROUPS.map((group) => (
-        <div key={group.id} className="space-y-1">
+        <div key={group.id} className="space-y-0.5">
           {!collapsed ? (
-            <p className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-navy-200/75 uppercase">
+            <p className="px-2.5 pb-1 text-[11px] font-normal tracking-wide text-navy-200/60">
               {group.title}
             </p>
           ) : (
             <div aria-hidden className="mx-2 my-2 border-t border-white/10" />
           )}
-          <ul className="space-y-1">
+          <ul className="space-y-0.5">
             {group.items.map(({ href, label, icon: Icon, badge }) => {
               const selected = isNavSelected(pathname, href);
               return (
@@ -183,26 +183,26 @@ function SidebarNavContent({
                     aria-current={selected ? "page" : undefined}
                     title={collapsed ? label : undefined}
                     className={cn(
-                      "group relative flex min-h-10 items-center gap-3 rounded-lg px-3 text-body-sm font-medium transition-all",
+                      "group relative flex h-9 items-center gap-2.5 rounded-[8px] px-2.5 text-[13.5px] transition-colors",
                       collapsed ? "justify-center px-0" : "justify-start",
                       selected
-                        ? "bg-brand-600 text-white shadow-sm shadow-brand-900/25"
-                        : "text-navy-100/85 hover:bg-white/10 hover:text-white",
+                        ? "bg-white/[0.11] font-medium text-white before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-brand-400"
+                        : "font-normal text-navy-100/75 hover:bg-white/[0.06] hover:text-white",
                       focus,
                     )}
                   >
                     <Icon
                       aria-hidden
                       className={cn(
-                        "size-[18px] shrink-0 transition-transform",
-                        selected ? "text-white" : "text-navy-200 group-hover:text-brand-400",
+                        "size-4 shrink-0 transition-colors",
+                        selected ? "text-brand-400" : "text-navy-200/80 group-hover:text-brand-400",
                       )}
                     />
                     <span className={cn("truncate", collapsed && "sr-only")}>{label}</span>
                     {badge && !collapsed ? (
                       <span
                         className={cn(
-                          "ml-auto rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
+                          "ml-auto rounded-full px-1.5 py-0.5 text-caption font-semibold",
                           selected
                             ? "bg-white/20 text-white"
                             : "bg-brand-600/25 text-brand-400",
@@ -235,63 +235,77 @@ function DesktopSidebar({
     <aside className="hidden bg-sidebar text-sidebar-foreground lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:border-r lg:border-sidebar-border">
       <div
         className={cn(
-          "flex h-16 shrink-0 items-center border-b border-white/10",
-          collapsed ? "justify-center px-2" : "justify-between px-4",
+          "flex h-14 shrink-0 items-center border-b border-white/[0.08]",
+          collapsed ? "justify-center px-2" : "justify-between px-3.5",
         )}
       >
         <Link
           href="/admin"
           aria-label="CycleGo Quản trị"
           title="CycleGo Quản trị"
-          className={cn("flex min-h-10 items-center rounded-md", focus)}
+          className={cn("flex min-h-9 items-center rounded-md", focus)}
         >
           <AdminBrand compact={collapsed} />
         </Link>
-        {!collapsed && (
-          <span className="rounded-md bg-brand-600/20 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-brand-400 uppercase">
-            Admin
-          </span>
-        )}
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto pt-4">
-        <SidebarNavContent pathname={pathname} collapsed={collapsed} />
-      </div>
-
-      <div className="shrink-0 border-t border-white/10 p-3">
-        {!collapsed && (
-          <Link
-            href="/"
-            className={cn(
-              "mb-2 flex min-h-10 items-center justify-between rounded-lg bg-white/5 px-3 text-caption font-medium text-navy-100 transition-colors hover:bg-white/10 hover:text-white",
-              focus,
-            )}
-          >
-            <span>Mở cửa hàng CycleGo</span>
-            <ArrowUpRight aria-hidden className="size-3.5 text-brand-400" />
-          </Link>
-        )}
-        <div className={cn("flex items-center", collapsed ? "justify-center" : "justify-between")}>
-          {!collapsed && (
-            <span className="px-2 text-[11px] text-navy-200/70">CycleGo Admin v2</span>
-          )}
+        {!collapsed ? (
           <button
             type="button"
             onClick={onToggle}
             aria-expanded={!collapsed}
-            aria-label={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
-            title={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
+            aria-label="Thu gọn thanh điều hướng"
+            title="Thu gọn thanh điều hướng"
             className={cn(
-              "grid size-10 place-items-center rounded-lg text-navy-200 transition-colors hover:bg-white/10 hover:text-white",
+              "grid size-8 place-items-center rounded-[8px] text-navy-200/75 transition-colors hover:bg-white/[0.08] hover:text-white",
               focus,
             )}
           >
-            {collapsed ? (
-              <PanelLeftOpen aria-hidden className="size-4" />
-            ) : (
-              <PanelLeftClose aria-hidden className="size-4" />
-            )}
+            <PanelLeftClose aria-hidden className="size-4" />
           </button>
+        ) : null}
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto pt-3.5">
+        <SidebarNavContent pathname={pathname} collapsed={collapsed} />
+        <div className="mx-2.5 mt-2 border-t border-white/[0.08] pt-3 pb-14">
+          {collapsed ? (
+            <div className="flex flex-col items-center gap-1">
+              <Link
+                href="/"
+                aria-label="Mở cửa hàng CycleGo"
+                title="Mở cửa hàng CycleGo"
+                className={cn(
+                  "grid size-8 place-items-center rounded-[8px] text-navy-200/80 transition-colors hover:bg-white/[0.08] hover:text-white",
+                  focus,
+                )}
+              >
+                <ArrowUpRight aria-hidden className="size-4 text-brand-400" />
+              </Link>
+              <button
+                type="button"
+                onClick={onToggle}
+                aria-expanded={!collapsed}
+                aria-label="Mở rộng thanh điều hướng"
+                title="Mở rộng thanh điều hướng"
+                className={cn(
+                  "grid size-8 place-items-center rounded-[8px] text-navy-200/75 transition-colors hover:bg-white/[0.08] hover:text-white",
+                  focus,
+                )}
+              >
+                <PanelLeftOpen aria-hidden className="size-4" />
+              </button>
+            </div>
+          ) : (
+            <Link
+              href="/"
+              className={cn(
+                "flex h-9 items-center justify-between rounded-[8px] px-2.5 text-[13px] font-normal text-navy-100/80 transition-colors hover:bg-white/[0.07] hover:text-white",
+                focus,
+              )}
+            >
+              <span>Mở cửa hàng</span>
+              <ArrowUpRight aria-hidden className="size-3.5 text-brand-400" />
+            </Link>
+          )}
         </div>
       </div>
     </aside>
@@ -403,17 +417,17 @@ export function AdminFrame({
     <div
       lang="vi"
       className={cn(
-        "min-h-dvh bg-bg-subtle text-fg transition-colors lg:grid",
+        "min-h-dvh bg-bg-subtle text-fg transition-colors lg:grid [&_svg]:stroke-[1.6]",
         collapsed
-          ? "lg:grid-cols-[72px_minmax(0,1fr)]"
-          : "lg:grid-cols-[256px_minmax(0,1fr)]",
+          ? "lg:grid-cols-[68px_minmax(0,1fr)]"
+          : "lg:grid-cols-[228px_minmax(0,1fr)]",
       )}
     >
       <DesktopSidebar pathname={pathname} collapsed={collapsed} onToggle={toggleCollapsed} />
       <AdminScrollbar />
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-sidebar px-4 text-sidebar-foreground lg:bg-bg/95 lg:px-6 lg:text-fg lg:backdrop-blur-md">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border/75 bg-sidebar px-4 text-sidebar-foreground lg:bg-bg lg:px-6 lg:text-fg">
           {/* Mobile menu trigger */}
           <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
             <SheetTrigger
@@ -508,7 +522,7 @@ export function AdminFrame({
             <Link
               href="/admin/ai"
               className={cn(
-                "hidden min-h-10 items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-3 text-caption font-semibold text-brand-900 transition-colors hover:bg-brand-100 md:inline-flex",
+                "hidden h-8 items-center gap-1.5 rounded-[8px] border border-border/80 bg-bg px-2.5 text-caption font-normal text-fg transition-colors hover:border-navy-200 hover:bg-bg-subtle md:inline-flex",
                 focus,
               )}
             >
@@ -521,13 +535,13 @@ export function AdminFrame({
             <details className="relative min-w-0 [&_summary::-webkit-details-marker]:hidden">
               <summary
                 className={cn(
-                  "flex min-h-10 cursor-pointer list-none items-center gap-2.5 rounded-lg px-2 py-1 transition-colors hover:bg-white/10 lg:hover:bg-bg-subtle",
+                  "flex h-8 cursor-pointer list-none items-center gap-2 rounded-[8px] px-1.5 transition-colors hover:bg-white/10 lg:hover:bg-bg-subtle",
                   focus,
                 )}
               >
                 <span
                   aria-hidden
-                  className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-600 text-caption font-bold text-white shadow-2xs"
+                  className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-600 text-[11px] font-semibold text-white"
                 >
                   {initials}
                 </span>
@@ -538,16 +552,16 @@ export function AdminFrame({
                   >
                     {name}
                   </span>
-                  <span className="block text-[11px] text-navy-200 lg:text-fg-muted">
+                  <span className="block text-caption text-navy-200 lg:text-fg-muted">
                     Quản trị viên
                   </span>
                 </span>
               </summary>
-              <div className="absolute top-full right-0 z-40 mt-2 w-56 rounded-xl border border-border bg-bg p-1.5 text-fg shadow-xl">
+              <div className="absolute top-full right-0 z-40 mt-2 w-56 rounded-xl border border-border bg-bg p-1.5 text-fg shadow-md">
                 <div className="border-b border-border px-3 py-2">
                   <p className="truncate text-caption font-semibold text-navy-900">{name}</p>
                   {user.email ? (
-                    <p className="truncate text-[11px] text-fg-muted">{user.email}</p>
+                    <p className="truncate text-caption text-fg-muted">{user.email}</p>
                   ) : null}
                 </div>
                 <Link
@@ -577,7 +591,7 @@ export function AdminFrame({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:pb-10">
+        <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-6 lg:pb-10">
           {signOutError ? (
             <p role="alert" className="mb-4 rounded-lg bg-danger-50 px-4 py-3 text-body-sm text-danger-600">
               {signOutError}
@@ -589,7 +603,7 @@ export function AdminFrame({
         {/* Mobile bottom quick navigation */}
         <nav
           aria-label="Điều hướng nhanh trên di động"
-          className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-border bg-bg/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-border bg-bg px-2 pb-[env(safe-area-inset-bottom)] lg:hidden"
         >
           {MOBILE_BAR_ITEMS.map(({ href, label, icon: Icon }) => {
             const selected = isNavSelected(pathname, href);
@@ -599,22 +613,22 @@ export function AdminFrame({
                 href={href}
                 aria-current={selected ? "page" : undefined}
                 className={cn(
-                  "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors",
+                  "flex min-h-14 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap text-caption font-medium transition-colors",
                   selected ? "text-brand-600" : "text-fg-muted hover:text-fg",
                 )}
               >
                 <Icon aria-hidden className="size-5" />
-                <span>{label}</span>
+                <span className="max-w-full truncate px-1 text-caption">{label}</span>
               </Link>
             );
           })}
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-fg-muted hover:text-fg"
+            className="flex min-h-14 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 whitespace-nowrap text-caption font-medium text-fg-muted hover:text-fg"
           >
             <Menu aria-hidden className="size-5" />
-            <span>Thêm</span>
+            <span className="text-caption">Thêm</span>
           </button>
         </nav>
       </div>

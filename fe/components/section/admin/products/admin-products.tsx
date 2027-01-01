@@ -189,7 +189,7 @@ export function AdminProducts() {
           const Icon = product.product_type === "bicycle" ? Bike : Package;
           return (
             <div className="flex items-center gap-3">
-              <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-navy-50 text-navy-700">
+              <span className="relative hidden size-10 sm:grid shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-navy-50 text-navy-700">
                 <Icon aria-hidden className="size-4" />
                 {product.image_urls[0] && !product.image_urls[0].startsWith("//") ? (
                   <Image
@@ -205,12 +205,14 @@ export function AdminProducts() {
                   />
                 ) : null}
               </span>
-              <div className="min-w-0 max-w-72">
-                <p className="truncate font-semibold text-navy-900">{product.name}</p>
+              <div className="min-w-0 w-36 sm:w-40 xl:w-44 2xl:w-64">
+                <p title={product.name} className="line-clamp-2 font-medium leading-5 text-navy-900">{product.name}</p>
                 <p className="truncate text-caption text-fg-muted">
                   {product.brand?.name || (product.product_type === "bicycle" ? "Xe đạp" : "Phụ kiện")}
-                  <span className="xl:hidden"> · {product.category.name}</span>
+                  <span className="2xl:hidden"> · {product.category.name}</span>
                 </p>
+                <p className="mt-1 text-caption font-medium text-fg sm:hidden">{formatPriceRange(product)}</p>
+                <p className="text-caption text-fg-muted sm:hidden">{product.is_active ? "Đang bán" : "Đã ẩn"} · Còn {countFormat.format(productStockMetrics(product).available)}</p>
               </div>
             </div>
           );
@@ -220,13 +222,13 @@ export function AdminProducts() {
         id: "category",
         accessorFn: (row) => row.category.name,
         header: "Danh mục",
-        meta: { headerClassName: "hidden xl:table-cell", cellClassName: "hidden xl:table-cell text-fg-muted" },
+        meta: { headerClassName: "hidden 2xl:table-cell", cellClassName: "hidden 2xl:table-cell text-fg-muted" },
       },
       {
         id: "price",
         accessorFn: (row) => row.min_price_minor ?? -1,
         header: "Giá bán",
-        meta: { headerClassName: "text-right", cellClassName: "text-right font-medium tabular-nums" },
+        meta: { headerClassName: "hidden sm:table-cell text-right", cellClassName: "hidden sm:table-cell text-right font-medium tabular-nums whitespace-nowrap" },
         cell: ({ row }) => formatPriceRange(row.original),
       },
       {
@@ -234,8 +236,8 @@ export function AdminProducts() {
         accessorFn: (row) => productStockMetrics(row).variants,
         header: "Biến thể",
         meta: {
-          headerClassName: "hidden md:table-cell text-center",
-          cellClassName: "hidden md:table-cell text-center tabular-nums text-fg-muted",
+          headerClassName: "hidden 2xl:table-cell text-center",
+          cellClassName: "hidden 2xl:table-cell text-center tabular-nums text-fg-muted",
         },
         cell: ({ row }) => countFormat.format(productStockMetrics(row.original).variants),
       },
@@ -244,8 +246,8 @@ export function AdminProducts() {
         accessorFn: (row) => productStockMetrics(row).onHand,
         header: "Tồn kho",
         meta: {
-          headerClassName: "hidden lg:table-cell text-center",
-          cellClassName: "hidden lg:table-cell text-center tabular-nums text-fg-muted",
+          headerClassName: "hidden 2xl:table-cell text-center",
+          cellClassName: "hidden 2xl:table-cell text-center tabular-nums text-fg-muted",
         },
         cell: ({ row }) => countFormat.format(productStockMetrics(row.original).onHand),
       },
@@ -271,6 +273,7 @@ export function AdminProducts() {
       {
         accessorKey: "is_active",
         header: "Trạng thái",
+        meta: { headerClassName: "hidden sm:table-cell", cellClassName: "hidden sm:table-cell" },
         cell: ({ row }) => {
           const active = row.original.is_active;
           return (
@@ -291,25 +294,29 @@ export function AdminProducts() {
         header: "Thao tác",
         enableSorting: false,
         enableHiding: false,
-        meta: { headerClassName: "text-right", cellClassName: "text-right" },
+        meta: {
+          headerClassName: "sticky right-0 z-20 border-l border-border bg-bg-subtle text-right",
+          cellClassName: "sticky right-0 border-l border-border bg-bg text-right group-hover:bg-bg-subtle",
+        },
         cell: ({ row }) => {
           const product = row.original;
           const action = productAction(product);
           const canRestore = canRestoreProduct(product);
           const label = action === "hide" ? "Ẩn bán " : "Xóa ";
           return (
-            <div className="flex items-center justify-end gap-1">
+            <div className="grid grid-cols-2 justify-items-end gap-1 sm:flex sm:items-center sm:justify-end">
               {canRestore ? (
                 <StoreButton
                   variant="secondary"
                   size="sm"
                   loading={restoringId === product.id}
                   disabled={restoringId !== null && restoringId !== product.id}
+                  title="Bán lại"
                   aria-label={`Bán lại ${product.name}`}
                   onClick={() => void restoreProduct(product)}
                 >
                   <RotateCcw aria-hidden className="size-3.5" />
-                  Bán lại
+                  <span className="hidden 2xl:inline">Bán lại</span>
                 </StoreButton>
               ) : null}
               <Link
@@ -360,17 +367,24 @@ export function AdminProducts() {
       <AdminHeading
         eyebrow="Sản phẩm & Kho"
         title="Sản phẩm"
-        description="Quản lý xe đạp, phụ kiện và biến thể đa trục nguyên tử trong một hộp thoại duy nhất."
+        description="Quản lý sản phẩm, giá bán và tình trạng còn hàng."
         action={
           <>
             <Link
               href="/admin/categories"
-              className={storeButtonVariants({ variant: "secondary" })}
+              className={cn(
+                storeButtonVariants({ variant: "secondary", size: "sm" }),
+                "h-9 rounded-[8px] border border-border/80 bg-bg px-3.5 text-[13px] font-medium text-fg hover:bg-bg-subtle",
+              )}
             >
               Danh mục
             </Link>
-            <StoreButton onClick={() => setEditor("new")}>
-              <Plus aria-hidden /> Thêm sản phẩm
+            <StoreButton
+              size="sm"
+              className="h-9 rounded-[8px] px-3.5 text-[13px] font-medium"
+              onClick={() => setEditor("new")}
+            >
+              <Plus aria-hidden className="size-4" /> Thêm sản phẩm
             </StoreButton>
           </>
         }
@@ -434,36 +448,42 @@ export function AdminProducts() {
         showColumnToggle
         getRowId={(row) => String(row.id)}
         toolbar={
-          <div className="flex w-full flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { value: "all", label: "Tất cả" },
-                  { value: "bicycle", label: "Xe đạp" },
-                  { value: "accessory", label: "Phụ kiện" },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={typeFilter === opt.value}
-                  onClick={() => setTypeFilter(opt.value)}
-                  className={cn(
-                    "h-9 rounded-lg px-3 text-caption font-medium transition-colors",
-                    typeFilter === opt.value
-                      ? "bg-brand-600 text-white"
-                      : "bg-navy-50 text-navy-700 hover:bg-navy-100",
-                  )}
-                >
-                  {opt.label}
-                </button>
-              ))}
+          <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                role="group"
+                aria-label="Lọc loại sản phẩm"
+                className="inline-flex items-center gap-1 rounded-[8px] border border-border/70 bg-bg-subtle p-1"
+              >
+                {(
+                  [
+                    { value: "all", label: "Tất cả" },
+                    { value: "bicycle", label: "Xe đạp" },
+                    { value: "accessory", label: "Phụ kiện" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={typeFilter === opt.value}
+                    onClick={() => setTypeFilter(opt.value)}
+                    className={cn(
+                      "h-7 rounded-[6px] px-2.5 text-caption font-medium transition-colors",
+                      typeFilter === opt.value
+                        ? "bg-bg text-navy-900 shadow-2xs"
+                        : "text-fg-muted hover:text-fg",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
 
               <select
                 aria-label="Lọc trạng thái sản phẩm"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-                className="h-9 rounded-lg border border-border bg-bg px-2.5 text-caption text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
+                className="h-9 rounded-[8px] border border-border bg-bg px-2.5 py-0 text-caption leading-normal text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
               >
                 <option value="all">Mọi trạng thái</option>
                 <option value="active">Đang mở bán</option>
@@ -491,12 +511,12 @@ export function AdminProducts() {
                   type="search"
                   maxLength={100}
                   placeholder="Tìm tên sản phẩm…"
-                  className="h-10 w-full rounded-lg border border-border bg-bg pl-9 pr-3 text-body-sm text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
+                  className="h-9 w-full rounded-[8px] border border-border bg-bg pl-9 pr-3 text-body-sm text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-brand-600"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />
               </label>
-              <StoreButton type="submit" variant="secondary" size="sm" className="h-10">
+              <StoreButton type="submit" variant="secondary" size="sm" className="h-9 rounded-[8px]">
                 Tìm
               </StoreButton>
             </form>

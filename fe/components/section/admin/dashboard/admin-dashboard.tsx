@@ -66,7 +66,7 @@ import { cn } from "@/lib/utils";
 import { AdminDataTable } from "../layout/admin-data-table";
 import { AdminHeading } from "../layout/admin-heading";
 
-const panel = "min-w-0 rounded-xl border border-border bg-bg shadow-2xs";
+const panel = "min-w-0 rounded-[10px] border border-border/75 bg-bg shadow-[0_1px_2px_rgba(15,23,42,0.03)]";
 const focus =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
 
@@ -82,6 +82,15 @@ const dateTimeFormat = new Intl.DateTimeFormat("vi-VN", {
   hour: "2-digit",
   minute: "2-digit",
 });
+
+const STATUS_CHART_COLOR: Record<string, string> = {
+  PENDING_PAYMENT: "var(--color-warning-600)",
+  PAID: "var(--color-success-600)",
+  PROCESSING: "var(--color-navy-700)",
+  SHIPPING: "var(--color-info-600)",
+  COMPLETED: "var(--color-navy-900)",
+  CANCELLED: "var(--color-fg-muted)",
+};
 
 const STATUS_BADGE_CLASS: Record<OrderStatusTone, string> = {
   warning: "bg-warning-50 text-warning-600",
@@ -276,7 +285,7 @@ function RevenueAreaChart() {
           <h2 className="text-body font-semibold text-navy-900">{periodMeta.title}</h2>
           <p className="mt-0.5 text-caption text-fg-muted">
             Tổng:{" "}
-            <strong className="font-semibold text-navy-900 tabular-nums">
+            <strong className="shrink-0 whitespace-nowrap font-semibold text-navy-900 tabular-nums">
               {formatVnd(totalRevenue)}
             </strong>{" "}
             · {numberFormat.format(totalOrders)} đơn đã thanh toán
@@ -325,23 +334,17 @@ function RevenueAreaChart() {
         <div className={cn("h-72 w-full transition-opacity", busy && "opacity-60")}>
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={chartData} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
-              <defs>
-                <linearGradient id="cyclegoRevenueFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#f97316" stopOpacity={0.32} />
-                  <stop offset="95%" stopColor="#f97316" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
               <CartesianGrid strokeDasharray="3 4" stroke="var(--border)" vertical={false} />
               <XAxis
                 dataKey="shortLabel"
-                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
                 axisLine={false}
                 tickLine={false}
                 minTickGap={20}
               />
               <YAxis
                 tickFormatter={(val: number) => compactNumberFormat.format(val)}
-                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
                 axisLine={false}
                 tickLine={false}
                 width={54}
@@ -351,7 +354,7 @@ function RevenueAreaChart() {
                   if (!active || !payload?.length) return null;
                   const pt = payload[0].payload as (typeof chartData)[number];
                   return (
-                    <div className="rounded-lg border border-border bg-bg px-3 py-2 text-caption shadow-lg">
+                    <div className="rounded-lg border border-border bg-bg px-3 py-2 text-caption shadow-sm">
                       <p className="font-medium text-fg-muted">
                         {pt.longLabel} · {numberFormat.format(pt.paid_orders)} đơn
                       </p>
@@ -363,13 +366,14 @@ function RevenueAreaChart() {
                 }}
               />
               <Area
+                isAnimationActive={false}
                 type="monotone"
                 dataKey="revenue_minor"
                 name="Doanh thu"
-                stroke="#f97316"
+                stroke="var(--color-brand-600)"
                 strokeWidth={2.5}
-                fill="url(#cyclegoRevenueFill)"
-                activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--background)", fill: "#f97316" }}
+                fill="var(--color-brand-50)"
+                activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--background)", fill: "var(--color-brand-600)" }}
               />
             </AreaChart>
           </ResponsiveContainer>
@@ -407,6 +411,7 @@ function StockHealthCard({
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
+                  isAnimationActive={false}
                   data={pieData}
                   dataKey="count"
                   nameKey="name"
@@ -416,7 +421,7 @@ function StockHealthCard({
                   strokeWidth={0}
                 >
                   {pieData.map((entry) => (
-                    <Cell key={entry.name} fill={entry.fill} />
+                    <Cell key={entry.name} fill={`var(--color-${entry.color.slice(5)})`} />
                   ))}
                 </Pie>
                 <Tooltip
@@ -445,17 +450,17 @@ function StockHealthCard({
         </div>
 
         <dl className="min-w-36 flex-1 space-y-2 text-caption">
-          {groups.map(({ name, count, fill }) => (
+          {groups.map(({ name, count, color }) => (
             <div key={name} className="flex items-center justify-between gap-2">
               <dt className="flex items-center gap-2 text-fg-muted">
                 <span
                   aria-hidden
                   className="size-2.5 rounded-full"
-                  style={{ backgroundColor: fill }}
+                  style={{ backgroundColor: `var(--color-${color.slice(5)})` }}
                 />
                 {name}
               </dt>
-              <dd className="font-semibold text-navy-900 tabular-nums">
+              <dd className="shrink-0 whitespace-nowrap font-semibold text-navy-900 tabular-nums">
                 {numberFormat.format(count)}
               </dd>
             </div>
@@ -528,10 +533,10 @@ function AnalyticsPanels({
             Phân tích hiệu suất bán hàng
           </h2>
           <p className="text-caption text-fg-muted">
-            Dữ liệu từ API phân tích <code className="font-mono">/admin/dashboard/analytics</code> trong {days} ngày gần nhất.
+            Hoạt động bán hàng trong {days} ngày gần nhất.
           </p>
         </div>
-        <div role="group" aria-label="Khoảng thời gian phân tích" className="flex gap-1 rounded-lg border border-border bg-bg p-1">
+        <div role="group" aria-label="Khoảng thời gian phân tích" className="inline-flex items-center gap-1 rounded-[8px] border border-border/80 bg-bg-subtle p-1">
           {ANALYTICS_WINDOWS.map((win) => (
             <button
               key={win.days}
@@ -539,10 +544,10 @@ function AnalyticsPanels({
               aria-pressed={days === win.days}
               onClick={() => onDaysChange(win.days)}
               className={cn(
-                "h-8 rounded-md px-3 text-caption font-medium transition-colors",
+                "h-7 rounded-[6px] px-3 text-caption font-medium transition-colors",
                 days === win.days
-                  ? "bg-brand-600 text-white"
-                  : "text-fg-muted hover:bg-bg-subtle hover:text-fg",
+                  ? "bg-bg text-navy-900 shadow-2xs"
+                  : "text-fg-muted hover:text-fg",
               )}
             >
               {win.label}
@@ -564,7 +569,7 @@ function AnalyticsPanels({
             {state.message}
           </span>
           <span className="rounded-full bg-warning-50 px-2.5 py-0.5 text-caption font-medium text-warning-600">
-            Chờ backend analytics
+            Chưa có dữ liệu phân tích
           </span>
         </div>
       ) : (
@@ -597,7 +602,7 @@ function AnalyticsPanels({
                     <XAxis
                       type="number"
                       allowDecimals={false}
-                      tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                      tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
                       axisLine={false}
                       tickLine={false}
                     />
@@ -605,7 +610,7 @@ function AnalyticsPanels({
                       type="category"
                       dataKey="name"
                       width={118}
-                      tick={{ fontSize: 11, fill: "var(--foreground)" }}
+                      tick={{ fontSize: 12, fill: "var(--foreground)" }}
                       tickFormatter={(v: string) => (v.length > 18 ? `${v.slice(0, 17)}…` : v)}
                       axisLine={false}
                       tickLine={false}
@@ -622,7 +627,7 @@ function AnalyticsPanels({
                         fontSize: 12,
                       }}
                     />
-                    <Bar dataKey="quantity" fill="#f97316" radius={[0, 6, 6, 0]} barSize={20} />
+                    <Bar isAnimationActive={false} dataKey="quantity" fill="var(--color-brand-600)" radius={[0, 6, 6, 0]} barSize={20} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -642,11 +647,12 @@ function AnalyticsPanels({
                 Chưa có đơn hàng trong khoảng thời gian này.
               </p>
             ) : (
-              <div className="flex flex-1 flex-col items-center justify-between gap-3 sm:flex-row">
-                <div className="h-52 w-52 shrink-0">
+              <div className="flex min-w-0 flex-1 flex-col items-center gap-4">
+                <div className="h-44 w-44 shrink-0">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
+                  isAnimationActive={false}
                         data={statusSlices}
                         dataKey="count"
                         nameKey="label"
@@ -656,7 +662,7 @@ function AnalyticsPanels({
                         strokeWidth={0}
                       >
                         {statusSlices.map((slice) => (
-                          <Cell key={slice.status} fill={slice.fill} />
+                          <Cell key={slice.status} fill={STATUS_CHART_COLOR[slice.status] ?? "var(--color-navy-400)"} />
                         ))}
                       </Pie>
                       <Tooltip
@@ -674,18 +680,18 @@ function AnalyticsPanels({
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
-                <dl className="w-full space-y-2 text-caption">
+                <dl className="w-full min-w-0 space-y-2.5 text-caption">
                   {statusSlices.map((slice) => (
                     <div key={slice.status} className="flex items-center justify-between gap-2">
                       <dt className="flex items-center gap-2 text-fg-muted">
                         <span
                           aria-hidden
                           className="size-2.5 rounded-full"
-                          style={{ backgroundColor: slice.fill }}
+                          style={{ backgroundColor: STATUS_CHART_COLOR[slice.status] ?? "var(--color-navy-400)" }}
                         />
                         {slice.label}
                       </dt>
-                      <dd className="font-semibold text-navy-900 tabular-nums">
+                      <dd className="shrink-0 whitespace-nowrap font-semibold text-navy-900 tabular-nums">
                         {numberFormat.format(slice.count)}
                       </dd>
                     </div>
@@ -722,7 +728,7 @@ function AnalyticsPanels({
                     />
                     <YAxis
                       allowDecimals={false}
-                      tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                      tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
                       axisLine={false}
                       tickLine={false}
                     />
@@ -734,11 +740,12 @@ function AnalyticsPanels({
                         fontSize: 12,
                       }}
                     />
-                    <Bar dataKey="quantity" name="Đã bán" fill="#f97316" radius={[4, 4, 0, 0]} />
+                    <Bar isAnimationActive={false} dataKey="quantity" name="Đã bán" fill="var(--color-brand-600)" radius={[4, 4, 0, 0]} />
                     <Bar
+                      isAnimationActive={false}
                       dataKey="available_quantity"
                       name="Tồn khả dụng"
-                      fill="#1e3a5f"
+                      fill="var(--color-navy-700)"
                       radius={[4, 4, 0, 0]}
                     />
                   </BarChart>
@@ -881,7 +888,7 @@ export function AdminDashboard() {
           sub: `${numberFormat.format(data.inventory_summary.total_skus)} SKU hoạt động`,
           href: "/admin/products",
           icon: Package,
-          tint: "text-brand-700 bg-brand-50 dark:text-brand-400",
+          tint: "text-brand-600 dark:text-brand-400",
         },
         {
           label: "Còn bán trong kho",
@@ -889,7 +896,7 @@ export function AdminDashboard() {
           sub: `${numberFormat.format(data.inventory_summary.low_stock_skus + data.inventory_summary.out_of_stock_skus)} SKU cần bổ sung`,
           href: "/admin/inventory",
           icon: Boxes,
-          tint: "text-info-600 bg-navy-50",
+          tint: "text-info-600",
         },
         {
           label: "Tổng đơn hàng",
@@ -897,7 +904,7 @@ export function AdminDashboard() {
           sub: `${numberFormat.format(data.paid_orders)} đơn đã thanh toán`,
           href: "/admin/orders",
           icon: ShoppingBag,
-          tint: "text-navy-700 bg-navy-50",
+          tint: "text-navy-400",
         },
         {
           label: "Doanh thu đã thu",
@@ -905,7 +912,7 @@ export function AdminDashboard() {
           sub: "Chỉ tính đơn đã thanh toán",
           href: "/admin/orders",
           icon: Wallet,
-          tint: "text-success-600 bg-success-50",
+          tint: "text-success-600",
         },
       ]
     : [];
@@ -915,23 +922,24 @@ export function AdminDashboard() {
       <AdminHeading
         eyebrow="Bảng điều khiển CycleGo"
         title="Tổng quan cửa hàng"
-        description="Theo dõi doanh thu, tình trạng tồn kho, sản phẩm bán chạy và đơn hàng mới theo thời gian thực."
+        description="Doanh thu, đơn hàng và tồn kho của cửa hàng."
         action={
           <>
             <Link
               href="/admin/ai"
-              className="inline-flex h-11 items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-4 text-body-sm font-semibold text-brand-900 transition-colors hover:bg-brand-100"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-border/80 bg-bg px-3.5 text-[13px] font-medium text-fg transition-colors hover:border-navy-200 hover:bg-bg-subtle"
             >
-              <Sparkles aria-hidden className="size-4 text-brand-600" />
+              <Sparkles aria-hidden className="size-3.5 text-brand-600" />
               Hỏi trợ lý AI
             </Link>
             <StoreButton
               variant="secondary"
-              size="md"
+              size="sm"
+              className="h-9 rounded-[8px] border border-border/80 bg-bg px-3.5 text-[13px] font-medium text-fg hover:bg-bg-subtle"
               disabled={loadState.status === "loading"}
               onClick={() => setReloadTick((value) => value + 1)}
             >
-              <RefreshCw aria-hidden className="size-4" />
+              <RefreshCw aria-hidden className="size-3.5" />
               Làm mới
             </StoreButton>
           </>
@@ -981,21 +989,19 @@ export function AdminDashboard() {
                 href={href}
                 className={cn(
                   panel,
-                  "group flex flex-col justify-between p-4 transition-all hover:border-brand-400 hover:shadow-sm sm:p-5",
+                  "group flex flex-col justify-between px-4 py-3.5 transition-colors hover:border-navy-200 sm:px-5 sm:py-4",
                   focus,
                 )}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-caption font-medium text-fg-muted">{label}</span>
-                  <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", tint)}>
-                    <Icon aria-hidden className="size-4" />
-                  </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12.5px] font-normal text-fg-muted">{label}</span>
+                  <Icon aria-hidden className={cn("size-4 shrink-0", tint)} />
                 </div>
-                <div className="mt-3">
-                  <p className="truncate text-2xl font-bold tracking-tight text-navy-900 tabular-nums">
+                <div className="mt-2">
+                  <p className="overflow-x-auto whitespace-nowrap text-[22px] leading-7 font-semibold tracking-[-0.02em] text-navy-900 tabular-nums">
                     {value}
                   </p>
-                  <p className="mt-1 truncate text-caption text-fg-muted">{sub}</p>
+                  <p className="mt-1 text-[12px] font-normal text-fg-muted">{sub}</p>
                 </div>
               </Link>
             ))}

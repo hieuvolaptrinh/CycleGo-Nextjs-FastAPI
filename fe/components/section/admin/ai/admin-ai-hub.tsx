@@ -59,6 +59,7 @@ import {
 import { formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatVariantOptionsLabel } from "@/lib/variant-options";
+import { AdminAnswer } from "../layout/admin-answer";
 import { AdminHeading, AdminKpiCard } from "../layout/admin-heading";
 
 type ChatTurn = {
@@ -82,6 +83,18 @@ function friendlyAiError(error: unknown, endpointLabel: string): string {
     return `Endpoint ${endpointLabel} chưa sẵn sàng trên máy chủ backend hiện tại.`;
   }
   return error instanceof Error ? error.message : "Không thể kết nối dịch vụ AI.";
+}
+
+function eventLabel(action: string): string {
+  const labels: Record<string, string> = {
+    create: "Thêm tài liệu",
+    update: "Cập nhật tài liệu",
+    delete: "Xóa tài liệu",
+    search: "Tìm kiếm tài liệu",
+    playground: "Thử câu hỏi",
+  };
+  const label = labels[action] ?? aiActionLabel(action);
+  return label === action ? "Hoạt động khác" : label;
 }
 
 export function AdminAiHub() {
@@ -270,8 +283,8 @@ export function AdminAiHub() {
     <div className="space-y-6">
       <AdminHeading
         eyebrow="Trí tuệ nhân tạo"
-        title="Trung tâm Trợ lý AI"
-        description="Hỏi đáp số liệu bán hàng, tồn kho và tài liệu RAG, chọn mô hình AI, kiểm tra kết nối và theo dõi nhật ký sử dụng."
+        title="Trợ lý quản trị"
+        description="Tra cứu bán hàng, tồn kho và chính sách cửa hàng."
         action={
           <Link
             href="/admin/rag"
@@ -284,24 +297,24 @@ export function AdminAiHub() {
       />
 
       <Tabs defaultValue="chat" className="w-full space-y-5">
-        <TabsList className="h-11 w-full justify-start rounded-xl border border-border bg-bg p-1 sm:w-fit">
-          <TabsTrigger value="chat" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+        <TabsList className="group-data-horizontal/tabs:h-auto w-full flex-wrap justify-start gap-1 rounded-lg border border-border bg-bg p-1 sm:w-fit">
+          <TabsTrigger value="chat" className="h-10 gap-2 rounded-md px-3 text-caption font-medium sm:text-body-sm">
             <MessageSquare aria-hidden className="size-4" />
             Trợ lý quản trị
           </TabsTrigger>
-          <TabsTrigger value="settings" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+          <TabsTrigger value="settings" className="h-10 gap-2 rounded-md px-3 text-caption font-medium sm:text-body-sm">
             <Settings2 aria-hidden className="size-4" />
             Cài đặt mô hình
           </TabsTrigger>
-          <TabsTrigger value="usage" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+          <TabsTrigger value="usage" className="h-10 gap-2 rounded-md px-3 text-caption font-medium sm:text-body-sm">
             <Activity aria-hidden className="size-4" />
-            Thống kê &amp; Nhật ký
+            Thống kê &amp; nhật ký
           </TabsTrigger>
         </TabsList>
 
         {/* TAB 1: ADMIN ASSISTANT CHAT */}
         <TabsContent value="chat" className="space-y-4">
-          <section className="flex flex-col overflow-hidden rounded-xl border border-border bg-bg shadow-2xs">
+          <section className="flex flex-col overflow-hidden rounded-xl border border-border bg-bg ">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-bg-subtle/70 px-4 py-3">
               <div className="flex items-center gap-2.5">
                 <span className="grid size-9 place-items-center rounded-lg bg-brand-600 text-white">
@@ -403,7 +416,7 @@ export function AdminAiHub() {
                           {turn.question}
                         </div>
                         {turn.modelUsed ? (
-                          <p className="font-mono text-[11px] text-fg-muted">
+                          <p className="font-mono text-caption text-fg-muted">
                             Mô hình: {turn.modelUsed}
                           </p>
                         ) : null}
@@ -411,9 +424,7 @@ export function AdminAiHub() {
 
                       {turn.response ? (
                         <div className="max-w-4xl space-y-3 rounded-2xl rounded-tl-sm border border-border bg-bg-subtle/60 p-4">
-                          <p className="whitespace-pre-line text-body-sm leading-relaxed text-fg">
-                            {turn.response.answer}
-                          </p>
+                          <AdminAnswer text={turn.response.answer} />
 
                           {metricEntries.length > 0 ? (
                             <dl className="flex flex-wrap gap-2 border-t border-border pt-3">
@@ -422,7 +433,7 @@ export function AdminAiHub() {
                                   key={m.key}
                                   className="rounded-lg border border-border bg-bg px-2.5 py-1.5 text-caption"
                                 >
-                                  <dt className="text-[11px] text-fg-muted">{m.label}</dt>
+                                  <dt className="text-caption text-fg-muted">{m.label}</dt>
                                   <dd className="font-semibold text-navy-900 tabular-nums">
                                     {m.value}
                                   </dd>
@@ -449,7 +460,7 @@ export function AdminAiHub() {
                                       >
                                         {item.name}
                                       </Link>
-                                      <p className="truncate text-[11px] text-fg-muted">
+                                      <p className="truncate text-caption text-fg-muted">
                                         {item.sku} · {formatVariantOptionsLabel(item, "Mặc định")}
                                       </p>
                                     </div>
@@ -459,7 +470,7 @@ export function AdminAiHub() {
                                       </p>
                                       <p
                                         className={cn(
-                                          "text-[11px]",
+                                          "text-caption",
                                           item.available_quantity > 0
                                             ? "text-success-600"
                                             : "text-danger-600",
@@ -492,7 +503,7 @@ export function AdminAiHub() {
                                         [{i + 1}] {src.title}
                                       </span>
                                       {typeof src.similarity === "number" ? (
-                                        <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[11px] text-brand-700 tabular-nums">
+                                        <span className="rounded bg-brand-50 px-1.5 py-0.5 text-caption text-brand-700 tabular-nums">
                                           {Math.round(src.similarity * 100)}% tương đồng
                                         </span>
                                       ) : null}
@@ -566,7 +577,7 @@ export function AdminAiHub() {
         <TabsContent value="settings">
           <form
             onSubmit={handleSaveSettings}
-            className="max-w-3xl space-y-5 rounded-xl border border-border bg-bg p-5 shadow-2xs"
+            className="max-w-3xl space-y-5 rounded-xl border border-border bg-bg p-5 "
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -724,7 +735,7 @@ export function AdminAiHub() {
                               className="mt-1 size-4 accent-brand-600"
                             />
                           </div>
-                          <span className="inline-block w-fit rounded-full bg-bg px-2 py-0.5 text-[11px] font-medium text-brand-700 ring-1 ring-border">
+                          <span className="inline-block w-fit rounded-full bg-bg px-2 py-0.5 text-caption font-medium text-brand-700 ring-1 ring-border">
                             {meta.badge}
                           </span>
                           <p className="text-caption leading-relaxed text-fg-muted">
@@ -854,11 +865,11 @@ export function AdminAiHub() {
                               fontSize: 12,
                             }}
                           />
-                          <Bar dataKey="requests" name="Hội thoại" fill="#f97316" radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="requests" name="Hội thoại" fill="var(--color-brand-600)" radius={[4, 4, 0, 0]} />
                           <Bar
                             dataKey="provider_calls"
                             name="Lượt gọi AI"
-                            fill="#1e3a5f"
+                            fill="var(--color-navy-700)"
                             radius={[4, 4, 0, 0]}
                           />
                         </BarChart>
@@ -926,7 +937,7 @@ export function AdminAiHub() {
                                 : "—"}
                             </td>
                             <td className="px-4 py-2 font-semibold text-navy-900">
-                              {aiActionLabel(ev.action)}
+                              {eventLabel(ev.action)}
                             </td>
                             <td className="px-4 py-2 text-fg-muted">{aiTopicLabel(ev.topic)}</td>
                             <td className="px-4 py-2 text-right tabular-nums text-fg-muted">
@@ -935,8 +946,8 @@ export function AdminAiHub() {
                             <td className="px-4 py-2 text-right tabular-nums">
                               {ev.provider_calls}
                               {ev.cache_hit ? (
-                                <span className="ml-1.5 rounded bg-success-50 px-1.5 py-0.5 text-[10px] font-semibold text-success-600">
-                                  cache
+                                <span className="ml-1.5 rounded bg-success-50 px-1.5 py-0.5 text-caption font-semibold text-success-600">
+                                  Đã lưu đệm
                                 </span>
                               ) : null}
                             </td>

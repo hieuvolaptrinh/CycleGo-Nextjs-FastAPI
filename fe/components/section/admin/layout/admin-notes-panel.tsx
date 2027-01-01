@@ -105,12 +105,12 @@ export function AdminNotesPanel({
         className,
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-body font-semibold text-navy-900">
-          <StickyNote aria-hidden className="size-4 text-brand-600" />
-          {title}
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex min-w-0 items-center gap-2 text-body font-semibold text-navy-900">
+          <StickyNote aria-hidden className="size-4 shrink-0 text-brand-600" />
+          <span className="truncate">{title}</span>
           {!loading && !loadError ? (
-            <span className="rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-navy-700">
+            <span className="shrink-0 rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-navy-700">
               {notes.length}
             </span>
           ) : null}
@@ -120,7 +120,7 @@ export function AdminNotesPanel({
           aria-label="Tải lại ghi chú"
           disabled={loading}
           onClick={() => setAttempt((n) => n + 1)}
-          className="inline-flex size-8 items-center justify-center rounded-md text-fg-muted hover:bg-bg-subtle hover:text-fg disabled:opacity-50"
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-bg-subtle hover:text-fg disabled:opacity-50"
         >
           <RefreshCw aria-hidden className={cn("size-3.5", loading && "animate-spin")} />
         </button>

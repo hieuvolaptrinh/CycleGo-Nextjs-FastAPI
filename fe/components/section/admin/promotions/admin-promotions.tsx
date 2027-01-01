@@ -896,7 +896,7 @@ export function AdminPromotions() {
                 })}
               </div>
 
-              <label className="relative min-w-0 sm:w-64">
+              <label className="relative min-w-0 sm:w-72">
                 <span className="sr-only">
                   {tab === "sale"
                     ? "Tìm đợt sale hoặc sản phẩm"
@@ -913,14 +913,14 @@ export function AdminPromotions() {
                   maxLength={100}
                   placeholder={
                     tab === "sale"
-                      ? "Tìm tên đợt hoặc sản phẩm…"
+                      ? "Tìm đợt sale, sản phẩm…"
                       : tab === "combo"
-                        ? "Tìm tên combo, xe hoặc phụ kiện…"
-                        : "Tìm tên ưu đãi, mã hạng VIP…"
+                        ? "Tìm combo, xe, phụ kiện…"
+                        : "Tìm ưu đãi, hạng VIP…"
                   }
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  className="h-10 w-full rounded-lg border border-border bg-bg pl-9 pr-3 text-body-sm text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-brand-600"
+                  className="h-9 w-full rounded-[8px] border border-border bg-bg pl-9 pr-3 text-body-sm text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-brand-600"
                 />
               </label>
             </div>

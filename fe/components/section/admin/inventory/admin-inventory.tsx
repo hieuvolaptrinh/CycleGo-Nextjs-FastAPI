@@ -745,7 +745,7 @@ export function AdminInventory() {
       },
       {
         id: "on_hand_delta",
-        header: "Biến động tồn (on-hand)",
+        header: "Biến động tồn kho",
         accessorFn: (row) => row.on_hand_after - row.on_hand_before,
         cell: ({ row }) => {
           const delta = row.original.on_hand_after - row.original.on_hand_before;
@@ -773,7 +773,7 @@ export function AdminInventory() {
       },
       {
         id: "reserved_delta",
-        header: "Giữ hàng (reserved)",
+        header: "Đang giữ hàng",
         accessorFn: (row) => row.reserved_after - row.reserved_before,
         cell: ({ row }) => {
           const delta = row.original.reserved_after - row.original.reserved_before;
@@ -1028,7 +1028,7 @@ export function AdminInventory() {
                       value={bulkValue}
                       disabled={bulkSaving}
                       onChange={(e) => setBulkValue(e.target.value)}
-                      className="h-8 w-24 rounded-[8px] border border-border bg-bg px-2.5 text-right text-caption tabular-nums text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-brand-600"
+                      className="h-8 w-24 rounded-[8px] border border-border bg-bg px-2.5 text-right text-caption tabular-nums text-fg placeholder:text-fg-muted [appearance:textfield] focus-visible:outline-2 focus-visible:outline-brand-600 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
                     <StoreButton
                       type="button"

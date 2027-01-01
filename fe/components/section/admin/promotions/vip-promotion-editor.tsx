@@ -176,10 +176,14 @@ export function VipPromotionEditor({
     >
       <DialogContent
         showCloseButton={!saving}
-        style={{ width: "min(46rem, calc(100vw - 2rem))" }}
-        className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden bg-bg p-0 text-fg sm:max-w-none"
+        style={{
+          width: "min(46rem, calc(100vw - 2rem))",
+          maxHeight: "min(88dvh, 44rem)",
+          display: "flex",
+        }}
+        className="flex flex-col gap-0 overflow-clip bg-bg p-0 text-fg sm:max-w-none"
       >
-        <DialogHeader className="shrink-0 border-b border-border px-5 py-4">
+        <DialogHeader className="shrink-0 border-b border-border px-5 py-3">
           <DialogTitle className="flex items-center gap-2 pr-6 text-h3">
             <Award aria-hidden className="size-5 text-brand-600" />
             <span>{isEditing ? "Sửa ưu đãi VIP" : "Tạo ưu đãi VIP"}</span>
@@ -322,10 +326,10 @@ export function VipPromotionEditor({
                   hint={
                     parsedDiscountValue !== null
                       ? draft.discount_type === "percent"
-                        ? `${parsedDiscountValue.toLocaleString("vi-VN")} bps`
+                        ? `Giảm ${formatDiscountPercent(parsedDiscountValue)}`
                         : `Giảm ${formatVnd(parsedDiscountValue)}`
                       : draft.discount_type === "percent"
-                        ? "0,01% – 100%"
+                        ? "Nhập từ 0,01% đến 100%"
                         : "Số nguyên VND ≥ 1"
                   }
                 >
@@ -619,11 +623,11 @@ export function VipPromotionEditor({
             ) : null}
           </div>
 
-          <div className="flex shrink-0 justify-end gap-2 border-t border-border bg-bg-subtle px-5 py-3">
-            <StoreButton type="button" variant="secondary" disabled={saving} onClick={onClose}>
+          <div className="flex shrink-0 justify-end gap-2 border-t border-border bg-bg-subtle px-5 py-2.5">
+            <StoreButton type="button" variant="secondary" size="sm" disabled={saving} onClick={onClose}>
               Hủy
             </StoreButton>
-            <StoreButton type="submit" loading={saving}>
+            <StoreButton type="submit" size="sm" loading={saving}>
               {isEditing ? "Lưu thay đổi" : "Tạo ưu đãi VIP"}
             </StoreButton>
           </div>

@@ -414,7 +414,7 @@ export function generateVariantCombinations(params: {
       options: combo,
       color_hex: resolvedHex,
       image_urls: colorInfo?.image_urls ? [...colorInfo.image_urls] : [],
-      unit_price_minor: params.defaultPriceMinor.trim() || "0",
+      unit_price_minor: params.defaultPriceMinor.trim(),
       on_hand: params.defaultOnHand.trim() || "0",
       is_active: true,
     };
@@ -817,8 +817,12 @@ export function validateAtomicProductDraft(
     }
 
     const priceStr = row.unit_price_minor.trim();
-    if (!/^\d+$/.test(priceStr) || !Number.isSafeInteger(Number(priceStr))) {
+    if (!priceStr) {
+      rowErr.unit_price_minor = "Nhập giá bán (VND).";
+    } else if (!/^\d+$/.test(priceStr) || !Number.isSafeInteger(Number(priceStr))) {
       rowErr.unit_price_minor = "Giá VND không hợp lệ.";
+    } else if (draft.is_active && row.is_active && Number(priceStr) <= 0) {
+      rowErr.unit_price_minor = "Giá mở bán phải lớn hơn 0 ₫.";
     }
 
     const stockStr = row.on_hand.trim();

@@ -10,6 +10,7 @@ import { StorefrontAccountMenu } from "./storefront-account-menu";
 import { StorefrontSearch } from "./storefront-search";
 import { CopyrightYear } from "./copyright-year";
 import { ChatWidget } from "@/components/section/user/chat/chat-widget";
+import { policyLinks } from "@/components/section/user/policy/policy-page";
 
 const shopLinks = [
   { label: "Xe đạp", href: "/products?type=bike" },
@@ -147,6 +148,17 @@ function StorefrontFooter() {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-white/15 py-4 pr-12 text-xs text-[#c7d0c8] sm:pr-0">
           <p>© <CopyrightYear /> CycleGo</p>
+          <nav aria-label="Chính sách">
+            <ul className="flex flex-wrap gap-x-5">
+              {policyLinks.map(({ label, href }) => (
+                <li key={href}>
+                  <Link href={href} className="inline-flex min-h-11 items-center rounded-sm hover:text-[#ffb298] hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff936c]">
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
           <a href="#storefront-top" className="inline-flex min-h-11 items-center gap-2 rounded-sm hover:text-[#ffb298] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff936c]">
             Về đầu trang <ArrowUp aria-hidden="true" className="size-4" />
           </a>

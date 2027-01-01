@@ -57,6 +57,7 @@ class ProductCard(ProductInfo):
 
 
 class ProductPage(BaseModel):
+    price_filter_basis: Literal["final"] = "final"
     items: list[ProductCard]
     page: int
     page_size: int

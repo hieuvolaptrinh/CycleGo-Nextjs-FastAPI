@@ -22,10 +22,10 @@ const linePhotos: Record<string, string> = {
 };
 
 // Decorative data: the listing still works when one of these reads fails.
-async function readOptional<T>(path: string): Promise<T | undefined> {
+async function readOptional<T>(path: string, fresh = false): Promise<T | undefined> {
   try {
     const response = await fetch(`${origin}/api/v1${path}`, {
-      next: { revalidate: 60 },
+      ...(fresh ? { cache: "no-store" as const } : { next: { revalidate: 60 } }),
       signal: AbortSignal.timeout(5000),
     });
     return response.ok ? (await response.json()).data : undefined;
@@ -40,8 +40,8 @@ export async function readBrands() {
 
 export function readProducts(query: URLSearchParams) {
   return catalogPage(query, fetchProducts, async (item) => {
-    const detail = await readListingDetail(item.slug);
-    return detail?.variants.find(v => v.id === item.matched_variant_id)?.final_price_minor;
+    const detail = await readOptional<ListingDetail>(`/products/${encodeURIComponent(item.slug)}`, true);
+    return detail?.variants;
   });
 }
 

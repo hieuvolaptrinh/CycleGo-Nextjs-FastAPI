@@ -40,9 +40,41 @@ test("a more expensive available SKU uses its own price without changing the ori
   const first = { ...items[0], max_price_minor: 45 };
   const page = { items: [first, items[1]], total: 2, page: 1, page_size: 12 };
   const { data } = await catalogPage(new URLSearchParams("sort=price_desc"),
-    async () => ({ data: page, invalid: false }), async () => 45);
+    async () => ({ data: page, invalid: false }), async () => [
+      { id: 1, unit_price_minor: 10, final_price_minor: 10, available_quantity: 0, image_urls: [] },
+      { id: 2, unit_price_minor: 45, final_price_minor: 45, available_quantity: 1, image_urls: [] },
+    ]);
   assert.equal(data.items[0].matched_final_price_minor, 45);
   assert.equal(first.matched_final_price_minor, undefined);
+});
+
+test("recover a discounted SKU omitted by legacy bounds and check stock on that same SKU", async () => {
+  const params = new URLSearchParams("min_price=75&max_price=75&brand=b&sort=price_desc");
+  const card = { ...items[0], min_price_minor: 100, max_price_minor: 100, min_final_price_minor: 75 };
+  const load = async q => {
+    const rows = q.has("min_price") || q.has("max_price") ? [] : [card];
+    return { data: { items: rows, page: 1, page_size: 12, total: rows.length }, invalid: false };
+  };
+  const variants = async () => [
+    { id: 1, unit_price_minor: 100, final_price_minor: 100, available_quantity: 3, image_urls: [] },
+    { id: 2, unit_price_minor: 100, final_price_minor: 75, available_quantity: 0, image_urls: ["red"] },
+  ];
+  const { data } = await catalogPage(params, load, variants);
+  assert.equal(data.items[0].matched_variant_id, 2);
+  assert.equal(data.items[0].image_url, "red");
+  assert.equal(data.items[0].matched_final_price_minor, 75);
+  params.set("in_stock", "true");
+  assert.equal((await catalogPage(params, load, variants)).data.total, 0);
+});
+
+test("an empty range from an updated API needs no extra requests", async () => {
+  let calls = 0;
+  const result = { data: { items: [], total: 0, price_filter_basis: "final" }, invalid: false };
+  assert.equal(await catalogPage(new URLSearchParams("max_price=0"), async () => {
+    calls++;
+    return result;
+  }), result);
+  assert.equal(calls, 1);
 });
 
 test("use API ordering when it supports matched final prices", async () => {

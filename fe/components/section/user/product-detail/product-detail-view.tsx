@@ -249,7 +249,7 @@ export function ProductDetailView({
                                   aria-pressed={selected}
                                   onClick={() => handleSelectAxisValue(axis.name, value)}
                                   className={cn(
-                                    "inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border-2 px-2.5 py-1 text-xs font-medium text-navy-900 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600",
+                                    "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full border-2 px-2.5 py-1 text-xs font-medium text-navy-900 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600",
                                     selected
                                       ? "border-navy-900 bg-navy-50 font-semibold"
                                       : "border-neutral-200 hover:border-neutral-400",
@@ -303,7 +303,7 @@ export function ProductDetailView({
                                 aria-label={`${axis.name} ${value}${inStock ? "" : ", hết hàng"}`}
                                 onClick={() => handleSelectAxisValue(axis.name, value)}
                                 className={cn(
-                                  "h-9 min-w-14 cursor-pointer rounded-[8px] border px-3 text-[13px] text-navy-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600",
+                                  "min-h-11 min-w-14 cursor-pointer rounded-[8px] border px-3 text-[13px] text-navy-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600",
                                   selected
                                     ? "border-brand-600 bg-brand-100 font-semibold"
                                     : "border-brand-200 hover:border-brand-600",

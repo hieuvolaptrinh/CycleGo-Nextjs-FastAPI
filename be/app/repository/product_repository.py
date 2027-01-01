@@ -83,7 +83,7 @@ class ProductRepository:
             return [BrandInfo.model_validate(brand) for brand in session.scalars(query)]
 
     @staticmethod
-    def _display_price(matches):
+    def _display_price(source, product_id, variant_id, price):
         # Apply the same basis-point rounding and SKU targeting as pick_best_sale.
         now = datetime.now(timezone.utc)
         targeted = select(PromotionVariant.variant_id).where(
@@ -93,17 +93,16 @@ class ProductRepository:
             select(func.max(Promotion.discount_value))
             .join(PromotionProduct, PromotionProduct.promotion_id == Promotion.id)
             .where(
-                PromotionProduct.product_id == matches.c.product_id,
+                PromotionProduct.product_id == product_id,
                 Promotion.kind == "sale",
                 Promotion.is_active.is_(True),
                 Promotion.starts_at <= now,
                 Promotion.ends_at >= now,
-                or_(~targeted.exists(), matches.c.variant_id.in_(targeted)),
+                or_(~targeted.exists(), variant_id.in_(targeted)),
             )
-            .correlate(matches)
+            .correlate(source)
             .scalar_subquery()
         )
-        price = matches.c.variant_price
         return price - func.floor(cast(price, Numeric) * func.coalesce(discount, 0) / BASIS_POINTS_DIVISOR)
 
     def list_products(self, filters: CatalogFilters) -> ProductPage:
@@ -141,10 +140,13 @@ class ProductRepository:
             ranked_matches = ranked_matches.where(Category.slug == filters.category)
         if filters.product_type is not None:
             ranked_matches = ranked_matches.where(Product.product_type == filters.product_type)
-        if filters.min_price is not None:
-            ranked_matches = ranked_matches.where(price >= filters.min_price)
-        if filters.max_price is not None:
-            ranked_matches = ranked_matches.where(price <= filters.max_price)
+        # Apply both bounds to the same SKU before ranking, counting and paging.
+        if filters.min_price is not None or filters.max_price is not None:
+            final = self._display_price(ProductVariant, product_ids, ProductVariant.id, price)
+            if filters.min_price is not None:
+                ranked_matches = ranked_matches.where(final >= filters.min_price)
+            if filters.max_price is not None:
+                ranked_matches = ranked_matches.where(final <= filters.max_price)
         if filters.in_stock:
             ranked_matches = ranked_matches.where(available > 0)
 
@@ -170,7 +172,8 @@ class ProductRepository:
 
         candidates = select(matches, product_in_stock)
         if filters.sort:
-            candidates = candidates.add_columns(self._display_price(matches).label("display_price"))
+            display = self._display_price(matches, matches.c.product_id, matches.c.variant_id, matches.c.variant_price)
+            candidates = candidates.add_columns(display.label("display_price"))
         candidates = candidates.subquery()
         page = (
             select(candidates)

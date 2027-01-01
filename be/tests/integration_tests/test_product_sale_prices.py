@@ -26,6 +26,25 @@ def add_sale(slug, *, value=1000, days=(-1, 1)):
         session.commit()
 
 
+def test_price_range_matches_discounted_sku_before_pagination(catalog):
+    add_sale("demo-trail-x1")
+
+    def search(**params):
+        response = catalog.get("/api/v1/products", params={"q": "Trail X1", **params})
+        assert response.status_code == 200
+        return response.json()["data"]
+
+    page = search(min_price=4050000, max_price=4050000, sort="price_desc", brand="demo-trail")
+    assert page["price_filter_basis"] == "final"
+    assert page["total"] == 1
+    assert page["items"][0]["matched_final_price_minor"] == 4050000
+    assert search(max_price=4049999)["total"] == 0
+    assert search(min_price=4300000)["total"] == 0
+    assert search(min_price=4100000)["items"][0]["matched_final_price_minor"] == 4140000
+    assert search(min_price=4100000, in_stock=True)["total"] == 0
+    assert search(max_price=4100000, page_size=1, page=2)["items"] == []
+
+
 def test_detail_shows_final_price_and_promotion(catalog):
     add_sale("demo-trail-x1")
     detail = catalog.get("/api/v1/products/demo-trail-x1").json()["data"]

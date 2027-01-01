@@ -214,7 +214,7 @@ export function AdminCustomerGroupsManager({
               Tên nhóm sẽ xuất hiện trong bộ lọc và ô gán nhóm cho từng khách hàng.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSave} className="space-y-4">
+          <form noValidate onSubmit={handleSave} className="space-y-4">
             {formError ? (
               <p role="alert" className="rounded-lg bg-danger-50 p-3 text-body-sm text-danger-600">
                 {formError}
@@ -227,7 +227,10 @@ export function AdminCustomerGroupsManager({
                 maxLength={120}
                 disabled={saving}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (formError) setFormError("");
+                }}
                 placeholder="VD: Câu lạc bộ Gravel TP.HCM"
                 className={storeInputClasses}
               />

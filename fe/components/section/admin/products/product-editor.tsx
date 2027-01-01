@@ -1560,7 +1560,7 @@ export function ProductEditor({
                           placeholder="Giữ nguyên"
                           value={bulkStock}
                           onChange={(e) => setBulkStock(e.target.value)}
-                          className={cn(storeInputClasses, "h-9 w-24 text-caption tabular-nums")}
+                          className={cn(storeInputClasses, "h-9 w-28 px-2.5 text-caption tabular-nums")}
                         />
                       </label>
                       <label className="space-y-1">

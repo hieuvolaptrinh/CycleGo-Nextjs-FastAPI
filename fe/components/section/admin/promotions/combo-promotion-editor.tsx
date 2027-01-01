@@ -221,8 +221,12 @@ export function ComboPromotionEditor({
     <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
       <DialogContent
         showCloseButton={!saving}
-        style={{ width: "min(48rem, calc(100vw - 2rem))" }}
-        className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden bg-bg p-0 text-fg sm:max-w-none"
+        style={{
+          width: "min(48rem, calc(100vw - 2rem))",
+          maxHeight: "min(88dvh, 44rem)",
+          display: "flex",
+        }}
+        className="flex flex-col gap-0 overflow-clip bg-bg p-0 text-fg sm:max-w-none"
       >
         <DialogHeader className="shrink-0 border-b border-border px-5 py-4">
           <DialogTitle className="pr-6 text-h3">

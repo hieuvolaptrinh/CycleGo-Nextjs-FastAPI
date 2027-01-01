@@ -354,7 +354,7 @@ export function AdminOrders() {
                 </select>
 
                 <form role="search" className="flex gap-2" onSubmit={handleSearch}>
-                  <label className="relative min-w-0 sm:w-64">
+                  <label className="relative min-w-0 sm:w-72">
                     <span className="sr-only">Tìm theo mã đơn, email hoặc tên khách</span>
                     <Search
                       aria-hidden
@@ -363,7 +363,7 @@ export function AdminOrders() {
                     <input
                       type="search"
                       maxLength={100}
-                      placeholder="Mã đơn, email hoặc tên khách…"
+                      placeholder="Mã đơn, email, tên khách…"
                       value={searchInput}
                       onChange={(event) => setSearchInput(event.target.value)}
                       className="h-9 w-full rounded-[8px] border border-border bg-bg pl-9 pr-3 text-body-sm text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-brand-600"

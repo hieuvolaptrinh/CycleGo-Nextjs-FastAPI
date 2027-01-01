@@ -275,8 +275,7 @@ export function PromotionPreviewPanel({ products }: PromotionPreviewPanelProps) 
               <span>Cấu hình giỏ hàng mô phỏng</span>
             </h2>
             <p className="mt-1 text-caption text-fg-muted">
-              Gọi trực tiếp engine định giá checkout của hệ thống (POST /admin/promotions/preview)
-              để kiểm tra ưu đãi tốt nhất giữa Sale, Combo và VIP theo SKU &amp; khách hàng thực tế.
+              Kiểm tra nhanh ưu đãi tốt nhất giữa Sale, Combo và VIP theo SKU &amp; khách hàng thực tế.
             </p>
           </div>
         </div>
@@ -359,8 +358,8 @@ export function PromotionPreviewPanel({ products }: PromotionPreviewPanelProps) 
           </span>
 
           <div className="grid gap-2.5 sm:grid-cols-2">
-            <label className="space-y-1">
-              <span className="text-caption font-medium text-fg-muted">Sản phẩm đang bán</span>
+            <label className="block min-w-0 space-y-1">
+              <span className="block text-caption font-medium text-fg-muted">Sản phẩm đang bán</span>
               <select
                 value={effectiveProductId ?? ""}
                 onChange={(event) => {
@@ -372,7 +371,7 @@ export function PromotionPreviewPanel({ products }: PromotionPreviewPanelProps) 
                     setVariantsError("");
                   }
                 }}
-                className="h-10 w-full rounded-lg border border-border bg-bg px-3 text-body-sm text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
+                className="h-9 w-full min-w-0 truncate rounded-[8px] border border-border bg-bg px-2.5 text-body-sm text-fg focus-visible:outline-2 focus-visible:outline-brand-600"
               >
                 <option value="">-- Chọn sản phẩm --</option>
                 {activeProducts.map((product) => (
@@ -383,15 +382,15 @@ export function PromotionPreviewPanel({ products }: PromotionPreviewPanelProps) 
               </select>
             </label>
 
-            <label className="space-y-1">
-              <span className="text-caption font-medium text-fg-muted">Biến thể / SKU</span>
+            <label className="block min-w-0 space-y-1">
+              <span className="block text-caption font-medium text-fg-muted">Biến thể / SKU</span>
               <select
                 disabled={loadingVariants || variants.length === 0}
                 value={selectedVariantId ?? ""}
                 onChange={(event) =>
                   setSelectedVariantId(event.target.value ? Number(event.target.value) : null)
                 }
-                className="h-10 w-full rounded-lg border border-border bg-bg px-3 text-body-sm text-fg disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-brand-600"
+                className="h-9 w-full min-w-0 truncate rounded-[8px] border border-border bg-bg px-2.5 text-body-sm text-fg disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-brand-600"
               >
                 {loadingVariants ? (
                   <option value="">Đang tải SKU…</option>

@@ -268,7 +268,7 @@ export function AdminCustomers() {
           const customer = row.original;
           return (
             <div>
-              <Link title={customerDisplayName(customer)} className={cn(detailLink, "block max-w-52 truncate")} href={`/admin/customers/${customer.id}`}>
+              <Link title={customerDisplayName(customer)} className={cn(detailLink, "block max-w-44 truncate")} href={`/admin/customers/${customer.id}`}>
                 {customerDisplayName(customer)}
               </Link>
               <p title={customer.email || undefined} className="mt-0.5 max-w-44 truncate text-caption text-fg-muted md:hidden">
@@ -285,14 +285,14 @@ export function AdminCustomers() {
           headerClassName: "hidden md:table-cell",
           cellClassName: "hidden md:table-cell text-fg-muted",
         },
-        cell: ({ row }) => <span title={row.original.email || undefined} className="block max-w-52 truncate">{row.original.email || "—"}</span>,
+        cell: ({ row }) => <span title={row.original.email || undefined} className="block max-w-44 truncate">{row.original.email || "—"}</span>,
       },
       {
         accessorKey: "phone_number",
         header: "Số điện thoại",
         meta: {
-          headerClassName: "hidden xl:table-cell",
-          cellClassName: "hidden xl:table-cell tabular-nums text-fg-muted",
+          headerClassName: "whitespace-nowrap",
+          cellClassName: "whitespace-nowrap tabular-nums text-fg-muted",
         },
         cell: ({ row }) => row.original.phone_number || "—",
       },
@@ -308,7 +308,7 @@ export function AdminCustomers() {
               value={customer.group_id ? String(customer.group_id) : ""}
               disabled={assigningId === customer.id || loadingGroups || Boolean(groupsError)}
               onChange={(e) => void handleAssignGroup(customer.id, e.target.value)}
-              className="h-8 max-w-44 rounded-md border border-border bg-bg px-2 text-caption text-fg focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-60"
+              className="h-8 max-w-36 rounded-[8px] border border-border bg-bg px-2 text-caption text-fg focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-60"
             >
               <option value="">Chưa gán nhóm</option>
               {groups.map((g) => (
@@ -411,6 +411,7 @@ export function AdminCustomers() {
             columns={columns}
             loading={!current}
             showColumnToggle
+            initialColumnVisibility={{ phone_number: false }}
             getRowId={(row) => String(row.id)}
             toolbar={
               <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
@@ -511,12 +512,16 @@ export function AdminCustomers() {
               </div>
             }
             footer={
-              pageData ? (
+              pageData && filteredItems.length > 0 ? (
                 <AdminPagination
                   ariaLabel="Phân trang khách hàng"
                   page={page}
                   pageSize={pageSize}
-                  total={pageData.total}
+                  total={
+                    segmentFilter !== "all" || groupFilter !== "all"
+                      ? filteredItems.length
+                      : pageData.total
+                  }
                   loading={!current}
                   sizeOptions={[20, 50, 100]}
                   onPageChange={setPage}
@@ -625,9 +630,9 @@ function CustomerOrders({ customerId }: { customerId: number }) {
                         key={order.order_code}
                         className="min-h-11 transition-colors hover:bg-bg-subtle/60"
                       >
-                        <td className="h-11 px-4 py-2.5 font-mono">
+                        <td className="h-11 px-4 py-2.5 font-mono whitespace-nowrap">
                           <Link
-                            className={detailLink}
+                            className={cn(detailLink, "whitespace-nowrap")}
                             href={`/admin/orders/${encodeURIComponent(order.order_code)}`}
                           >
                             {order.order_code}
@@ -733,8 +738,12 @@ export function AdminCustomerDetails({ customerId }: { customerId: number }) {
             description={`Mã khách hàng #${customerId} · Hạng VIP tính tự động từ tổng chi tiêu đơn đã hoàn tất.`}
             action={<VipTierBadge tier={current.data.vip_tier} />}
           />
-          <dl className={cn(card, "grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-6")}>
-            <CustomerFact label="Email">{current.data.email || "—"}</CustomerFact>
+          <dl className={cn(card, "grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3")}>
+            <CustomerFact label="Email">
+              <span title={current.data.email || undefined} className="block truncate">
+                {current.data.email || "—"}
+              </span>
+            </CustomerFact>
             <CustomerFact label="Số điện thoại">
               <span className="tabular-nums">{current.data.phone_number || "—"}</span>
             </CustomerFact>

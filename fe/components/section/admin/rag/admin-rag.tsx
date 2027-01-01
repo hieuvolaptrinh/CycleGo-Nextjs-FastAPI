@@ -365,8 +365,8 @@ export function AdminRag() {
   return (
     <div className="min-w-0 space-y-6">
       <AdminHeading
-        eyebrow="Trí tuệ nhân tạo · RAG"
-        title="Kho tri thức RAG, Reindex &amp; Playground"
+        eyebrow="Trí tuệ nhân tạo"
+        title="Kho tri thức &amp; tìm kiếm"
         description="Quản lý tài liệu để trợ lý trả lời đúng thông tin của cửa hàng."
         action={
           <>
@@ -663,9 +663,9 @@ export function AdminRag() {
               className="space-y-4 rounded-xl border border-border bg-bg p-5 "
             >
               <div>
-                <h2 className="text-lg font-bold text-navy-900">Kiểm thử truy xuất &amp; Playground</h2>
+                <h2 className="text-lg font-bold text-navy-900">Kiểm thử câu hỏi &amp; truy xuất</h2>
                 <p className="text-caption text-fg-muted">
-                  So sánh kết quả giữa Admin Playground, tìm kiếm vector thuần và chatbot cửa hàng.
+                  So sánh kết quả giữa Trợ lý quản trị, tìm tài liệu liên quan và chatbot cửa hàng.
                 </p>
               </div>
 
@@ -689,7 +689,7 @@ export function AdminRag() {
                     value={playgroundModel}
                     disabled={playgroundChannel !== "playground"}
                     onChange={(e) => setPlaygroundModel(e.target.value)}
-                    className={cn(storeInputClasses, "h-10 font-mono text-caption")}
+                    className={cn(storeInputClasses, "h-10 truncate font-mono text-caption")}
                   >
                     <option value="">Mặc định theo cài đặt</option>
                     {models.map((m) => (
@@ -950,7 +950,7 @@ export function AdminRag() {
                   onClick={() => void runReindex(false)}
                 >
                   <Play aria-hidden className="size-4" />
-                  Chạy 1 lô (Reindex)
+                  Cập nhật 1 lô tài liệu
                 </StoreButton>
                 <StoreButton
                   variant="primary"
@@ -976,7 +976,7 @@ export function AdminRag() {
                   onClick={() => void handleSwitchOrRollback(true)}
                 >
                   <RotateCcw aria-hidden className="size-4" />
-                  Khôi phục bản trước (Rollback)
+                  Khôi phục phiên bản trước
                 </StoreButton>
                 <StoreButton
                   variant="primary"
@@ -985,7 +985,7 @@ export function AdminRag() {
                   onClick={() => void handleSwitchOrRollback(false)}
                 >
                   <ArrowLeftRight aria-hidden className="size-4" />
-                  Kích hoạt bản mới (Switch)
+                  Kích hoạt chỉ mục mới
                 </StoreButton>
               </div>
             </div>

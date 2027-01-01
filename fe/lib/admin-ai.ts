@@ -128,6 +128,7 @@ const TOPIC_LABELS: Record<string, string> = {
   stock: "Tồn kho",
   order: "Đơn hàng",
   vip: "Hạng VIP",
+  scheduler: "Tự động (lịch định kỳ)",
 };
 
 export function aiActionLabel(action: string): string {

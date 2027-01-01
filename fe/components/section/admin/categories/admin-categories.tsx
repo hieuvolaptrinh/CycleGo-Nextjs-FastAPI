@@ -42,6 +42,7 @@ import {
   buildCategoryCreatePayload,
   buildCategoryUpdatePayload,
   extractCategoryApiError,
+  filterAdminCategories,
   formatProductCount,
   getCategoryDeleteState,
   slugifyCategoryName,
@@ -141,6 +142,21 @@ export function AdminCategories() {
       try {
         const result = await listAdminCategories(page, PAGE_SIZE, submittedQuery, controller.signal);
         if (controller.signal.aborted) return;
+        // Fallback for unaccented Vietnamese queries (e.g. "xe dap") when backend ILIKE returns 0 rows.
+        if (submittedQuery && result.total === 0) {
+          const fullPage = await listAdminCategories(1, 100, "", controller.signal);
+          if (controller.signal.aborted) return;
+          const matched = filterAdminCategories(fullPage.items, submittedQuery);
+          const start = (page - 1) * PAGE_SIZE;
+          setLoadState({
+            status: "ready",
+            items: matched.slice(start, start + PAGE_SIZE),
+            total: matched.length,
+            page,
+            pageSize: PAGE_SIZE,
+          });
+          return;
+        }
         if (result.items.length === 0 && result.total > 0 && page > 1) {
           const lastPage = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
           setPage(lastPage);

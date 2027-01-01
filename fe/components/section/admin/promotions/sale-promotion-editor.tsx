@@ -171,8 +171,12 @@ export function SalePromotionEditor({
     <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
       <DialogContent
         showCloseButton={!saving}
-        style={{ width: "min(44rem, calc(100vw - 2rem))" }}
-        className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden bg-bg p-0 text-fg sm:max-w-none"
+        style={{
+          width: "min(44rem, calc(100vw - 2rem))",
+          maxHeight: "min(88dvh, 44rem)",
+          display: "flex",
+        }}
+        className="flex flex-col gap-0 overflow-clip bg-bg p-0 text-fg sm:max-w-none"
       >
         <DialogHeader className="shrink-0 border-b border-border px-5 py-4">
           <DialogTitle className="pr-6 text-h3">
@@ -217,7 +221,7 @@ export function SalePromotionEditor({
                   required
                   error={errors.discount_percent}
                   errorId="sale-error-discount_percent"
-                  hint={discountBps !== null ? `${discountBps.toLocaleString("vi-VN")} bps` : "0,01% – 100%"}
+                  hint="Nhập từ 0,01% đến 100%"
                 >
                   <input
                     id="sale-discount_percent"

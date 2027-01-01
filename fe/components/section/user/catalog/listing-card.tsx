@@ -16,9 +16,11 @@ export function ListingCard({ product, detail }: { product: StoreProductCardMode
   const colors = [...new Set(variants.flatMap(({ color }) => color ?? []))];
   const matched = variants.find(({ id }) => id === product.matched_variant_id);
   const [picked, setPicked] = useState<string | null>(null);
+  const [failedImages, setFailedImages] = useState<ReadonlySet<string>>(() => new Set());
   const color = picked ?? matched?.color ?? colors[0] ?? null;
   const inColor = variants.filter((variant) => variant.color === color);
   const image = (picked && inColor.find(({ image_urls }) => image_urls.length)?.image_urls[0]) || product.image_url;
+  const imageBroken = !image || failedImages.has(image);
   // Open the picked color, in stock when possible.
   const target = picked ? inColor.find(({ available_quantity }) => available_quantity > 0) ?? inColor[0] : undefined;
   const href = `/products/${product.slug}?variant_id=${target?.id ?? product.matched_variant_id}`;
@@ -33,10 +35,22 @@ export function ListingCard({ product, detail }: { product: StoreProductCardMode
     <article className="group relative flex flex-col overflow-hidden rounded-[8px] border border-neutral-200 bg-white transition-colors focus-within:border-navy-900 hover:border-navy-900">
       {/* Photos always fill the width and sit in the middle. Only tall photos lose their top and bottom. */}
       <div className="relative aspect-square overflow-hidden bg-[#fbf8f5]">
-        {image ? (
+        {!imageBroken ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={image} alt="" loading="lazy"
-            className={cn("absolute inset-x-0 top-1/2 h-auto w-full -translate-y-1/2", !product.in_stock && "opacity-35")} />
+          <img
+            src={image}
+            alt=""
+            loading="lazy"
+            onError={() =>
+              setFailedImages((prev) => {
+                if (prev.has(image)) return prev;
+                const next = new Set(prev);
+                next.add(image);
+                return next;
+              })
+            }
+            className={cn("absolute inset-x-0 top-1/2 h-auto w-full -translate-y-1/2", !product.in_stock && "opacity-35")}
+          />
         ) : (
           <Bike aria-hidden="true" className="absolute inset-0 m-auto size-14 text-neutral-400" />
         )}

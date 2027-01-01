@@ -646,7 +646,93 @@ export function hydrateDraftFromLegacy(
   });
 }
 
-export function validateAtomicProductDraft(draft: AtomicProductDraft): AtomicProductValidation {
+export type CategoryTypeRef = {
+  id: number;
+  name: string;
+  slug?: string;
+};
+
+const ACCESSORY_CATEGORY_PATTERNS = [
+  /\bphu\s*kien\b/,
+  /\blinh\s*kien\b/,
+  /\baccessor(?:y|ies)\b/,
+  /\bparts?\b/,
+  /\bmu\s*bao\s*hiem\b/,
+  /\bhelmet\b/,
+  /\bkhoa\s*xe\b/,
+  /\bden\s*xe\b/,
+  /\bbinh\s*nuoc\b/,
+  /\bbom\s*xe\b/,
+  /\byen\s*xe\b/,
+];
+
+const BICYCLE_CATEGORY_PATTERNS = [
+  /\bxe\s*dap\b/,
+  /\bxe\s*dia\s*hinh\b/,
+  /\bbicycles?\b/,
+  /\bbikes?\b/,
+  /\bgravel\b/,
+  /\bmtb\b/,
+  /\broad\s*bike\b/,
+  /\btouring\b/,
+  /\bcity\s*bike\b/,
+];
+
+function normalizeCategoryText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function inferCategoryProductType(
+  category: Pick<CategoryTypeRef, "name" | "slug">,
+): "bicycle" | "accessory" | null {
+  const haystack = normalizeCategoryText(`${category.slug ?? ""} ${category.name}`);
+  if (!haystack) return null;
+  if (ACCESSORY_CATEGORY_PATTERNS.some((pattern) => pattern.test(haystack))) {
+    return "accessory";
+  }
+  if (BICYCLE_CATEGORY_PATTERNS.some((pattern) => pattern.test(haystack))) {
+    return "bicycle";
+  }
+  return null;
+}
+
+export function isCategoryCompatibleWithProductType(
+  category: Pick<CategoryTypeRef, "name" | "slug">,
+  productType: "bicycle" | "accessory",
+): boolean {
+  const inferred = inferCategoryProductType(category);
+  return inferred === null || inferred === productType;
+}
+
+export function filterCategoriesForProductType<T extends CategoryTypeRef>(
+  categories: readonly T[],
+  productType: "bicycle" | "accessory",
+  currentCategoryId?: string,
+): Array<T & { mismatched: boolean }> {
+  const currentId = currentCategoryId?.trim() ?? "";
+  const result: Array<T & { mismatched: boolean }> = [];
+  for (const category of categories) {
+    const compatible = isCategoryCompatibleWithProductType(category, productType);
+    if (compatible) {
+      result.push({ ...category, mismatched: false });
+    } else if (currentId && String(category.id) === currentId) {
+      result.push({ ...category, mismatched: true });
+    }
+  }
+  return result;
+}
+
+export function validateAtomicProductDraft(
+  draft: AtomicProductDraft,
+  categories?: ReadonlyArray<CategoryTypeRef>,
+): AtomicProductValidation {
   const fields: AtomicProductValidation["fields"] = {};
   const variantErrors: AtomicProductValidation["variantErrors"] = {};
   const summaryErrors: string[] = [];
@@ -662,6 +748,13 @@ export function validateAtomicProductDraft(draft: AtomicProductDraft): AtomicPro
   if (!Number.isSafeInteger(Number(draft.category_id)) || Number(draft.category_id) <= 0) {
     fields.category_id = "Chọn danh mục sản phẩm.";
     summaryErrors.push(fields.category_id);
+  } else if (categories) {
+    const selected = categories.find((c) => String(c.id) === draft.category_id.trim());
+    if (selected && !isCategoryCompatibleWithProductType(selected, draft.product_type)) {
+      const expectedLabel = draft.product_type === "bicycle" ? "Xe đạp" : "Phụ kiện";
+      fields.category_id = `Danh mục “${selected.name}” không khớp với loại sản phẩm ${expectedLabel}. Hãy chọn danh mục phù hợp.`;
+      summaryErrors.push(fields.category_id);
+    }
   }
   if (draft.product_type === "bicycle") {
     if (

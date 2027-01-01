@@ -56,11 +56,13 @@ import {
   buildAtomicProductPayload,
   createEmptyProductDraft,
   estimateCombinationCount,
+  filterCategoriesForProductType,
   generateSkuForOptions,
   generateVariantCombinations,
   getColorFromOptions,
   hydrateDraftFromEditorData,
   hydrateDraftFromLegacy,
+  isCategoryCompatibleWithProductType,
   mergeCategoryAttributesIntoDraft,
   pickNextUnusedOptions,
   validateAtomicProductDraft,
@@ -218,8 +220,23 @@ export function ProductEditor({
     };
   }, [isEditing, product, loadAttempt]);
 
-  const localValidation = useMemo(() => validateAtomicProductDraft(draft), [draft]);
+  const localValidation = useMemo(
+    () => validateAtomicProductDraft(draft, options?.categories),
+    [draft, options],
+  );
   const validation = saveValidation?.draft === draft ? saveValidation.result : localValidation;
+  const categoryChoices = useMemo(
+    () =>
+      filterCategoriesForProductType(
+        options?.categories ?? (product ? [product.category] : []),
+        draft.product_type,
+        draft.category_id,
+      ),
+    [options, product, draft.product_type, draft.category_id],
+  );
+  const hasCategoryMismatch = categoryChoices.some(
+    (c) => String(c.id) === draft.category_id && c.mismatched,
+  );
   const estimatedCombos = useMemo(() => estimateCombinationCount(draft.axes), [draft.axes]);
 
   // Distinct color values discovered from the color axis or current variants
@@ -287,6 +304,16 @@ export function ProductEditor({
       const next = { ...prev, [key]: value };
       if (key === "name" && !customSlug && typeof value === "string") {
         next.slug = slugifyCategoryName(value);
+      }
+      if (
+        key === "product_type" &&
+        (value === "bicycle" || value === "accessory") &&
+        prev.category_id
+      ) {
+        const currentCategory = options?.categories.find((c) => String(c.id) === prev.category_id);
+        if (currentCategory && !isCategoryCompatibleWithProductType(currentCategory, value)) {
+          next.category_id = "";
+        }
       }
       return next;
     });
@@ -930,7 +957,11 @@ export function ProductEditor({
                       label="Danh mục"
                       htmlFor="ape-category"
                       required
-                      error={showValidation ? validation.fields.category_id : undefined}
+                      error={
+                        showValidation || hasCategoryMismatch
+                          ? validation.fields.category_id
+                          : undefined
+                      }
                       errorId="ape-cat-err"
                     >
                       <select
@@ -941,9 +972,9 @@ export function ProductEditor({
                         className={storeInputClasses}
                       >
                         <option value="">Chọn danh mục…</option>
-                        {(options?.categories ?? (product ? [product.category] : [])).map((c) => (
+                        {categoryChoices.map((c) => (
                           <option key={c.id} value={c.id}>
-                            {c.name}
+                            {c.mismatched ? `${c.name} (lệch loại — hãy chọn lại)` : c.name}
                           </option>
                         ))}
                       </select>

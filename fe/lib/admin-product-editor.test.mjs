@@ -6,8 +6,10 @@ import {
   buildAtomicProductPayload,
   createEmptyProductDraft,
   estimateCombinationCount,
+  filterCategoriesForProductType,
   generateVariantCombinations,
   hydrateDraftFromEditorData,
+  inferCategoryProductType,
   MAX_VARIANT_COMBINATIONS,
   mergeCategoryAttributesIntoDraft,
   validateAtomicProductDraft,
@@ -360,4 +362,77 @@ test("pickNextUnusedOptions selects first unused combination and flags exhausted
   const exhausted = pickNextUnusedOptions(axes, all);
   assert.equal(exhausted.exhausted, true);
   assert.deepEqual(exhausted.options, { "Màu sắc": "Đỏ", Size: "M" });
+});
+
+test("inferCategoryProductType classifies CycleGo bicycle, accessory, and custom categories", () => {
+  assert.equal(inferCategoryProductType({ name: "Xe địa hình", slug: "xe-dia-hinh" }), "bicycle");
+  assert.equal(inferCategoryProductType({ name: "Xe đạp đường trường", slug: "xe-dap-duong-truong" }), "bicycle");
+  assert.equal(inferCategoryProductType({ name: "Xe đạp Gravel", slug: "xe-dap-gravel" }), "bicycle");
+  assert.equal(inferCategoryProductType({ name: "Xe đạp thành phố", slug: "xe-dap-thanh-pho" }), "bicycle");
+  assert.equal(inferCategoryProductType({ name: "Phụ kiện", slug: "phu-kien" }), "accessory");
+  assert.equal(inferCategoryProductType({ name: "Linh kiện", slug: "linh-kien" }), "accessory");
+  assert.equal(inferCategoryProductType({ name: "Phụ kiện xe đạp", slug: "phu-kien-xe-dap" }), "accessory");
+  assert.equal(inferCategoryProductType({ name: "Hàng mới về", slug: "hang-moi-ve" }), null);
+});
+
+test("filterCategoriesForProductType hides incompatible categories unless currently selected on legacy product", () => {
+  const categories = [
+    { id: 1, name: "Xe địa hình", slug: "xe-dia-hinh" },
+    { id: 2, name: "Xe đạp Gravel", slug: "xe-dap-gravel" },
+    { id: 6, name: "Phụ kiện", slug: "phu-kien" },
+    { id: 7, name: "Linh kiện", slug: "linh-kien" },
+    { id: 9, name: "Khuyến mãi", slug: "khuyen-mai" },
+  ];
+
+  const bikeChoices = filterCategoriesForProductType(categories, "bicycle");
+  assert.deepEqual(bikeChoices.map((c) => [c.id, c.mismatched]), [
+    [1, false],
+    [2, false],
+    [9, false],
+  ]);
+
+  const legacyMismatchedBike = filterCategoriesForProductType(categories, "bicycle", "6");
+  assert.deepEqual(legacyMismatchedBike.map((c) => [c.id, c.mismatched]), [
+    [1, false],
+    [2, false],
+    [6, true],
+    [9, false],
+  ]);
+
+  const accessoryChoices = filterCategoriesForProductType(categories, "accessory");
+  assert.deepEqual(accessoryChoices.map((c) => [c.id, c.mismatched]), [
+    [6, false],
+    [7, false],
+    [9, false],
+  ]);
+});
+
+test("validateAtomicProductDraft rejects category mismatched with product_type", () => {
+  const categories = [
+    { id: 1, name: "Xe địa hình", slug: "xe-dia-hinh" },
+    { id: 6, name: "Phụ kiện", slug: "phu-kien" },
+    { id: 9, name: "Khuyến mãi", slug: "khuyen-mai" },
+  ];
+
+  const base = {
+    ...createEmptyProductDraft(),
+    name: "Test Bike",
+    slug: "test-bike",
+    variants: [variant()],
+  };
+
+  const bikeInAccessory = validateAtomicProductDraft({ ...base, product_type: "bicycle", category_id: "6" }, categories);
+  assert.match(bikeInAccessory.fields.category_id ?? "", /Phụ kiện/);
+  assert.ok(bikeInAccessory.summaryErrors.length > 0);
+
+  const accessoryInBike = validateAtomicProductDraft({ ...base, product_type: "accessory", category_id: "1" }, categories);
+  assert.match(accessoryInBike.fields.category_id ?? "", /Xe địa hình/);
+
+  const validBike = validateAtomicProductDraft({ ...base, product_type: "bicycle", category_id: "1" }, categories);
+  assert.equal(validBike.fields.category_id, undefined);
+  assert.equal(validBike.summaryErrors.length, 0);
+
+  const customCategory = validateAtomicProductDraft({ ...base, product_type: "bicycle", category_id: "9" }, categories);
+  assert.equal(customCategory.fields.category_id, undefined);
+  assert.equal(customCategory.summaryErrors.length, 0);
 });

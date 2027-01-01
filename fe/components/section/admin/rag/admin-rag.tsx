@@ -68,6 +68,7 @@ import {
 import { formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatVariantOptionsLabel } from "@/lib/variant-options";
+import { AdminAnswer } from "../layout/admin-answer";
 import { AdminHeading, AdminKpiCard } from "../layout/admin-heading";
 
 const errorText = (error: unknown) =>
@@ -366,7 +367,7 @@ export function AdminRag() {
       <AdminHeading
         eyebrow="Trí tuệ nhân tạo · RAG"
         title="Kho tri thức RAG, Reindex &amp; Playground"
-        description="Nạp, chỉnh sửa tài liệu tri thức, đồng bộ sản phẩm, xây dựng/chuyển đổi phiên bản chỉ mục vector và kiểm thử truy xuất."
+        description="Quản lý tài liệu để trợ lý trả lời đúng thông tin của cửa hàng."
         action={
           <>
             <Link
@@ -392,7 +393,7 @@ export function AdminRag() {
           tone="brand"
         />
         <AdminKpiCard
-          label="Tổng đoạn (chunks)"
+          label="Đoạn nội dung"
           value={documents ? stats.totalChunks : "—"}
           icon={FileText}
           tone="navy"
@@ -420,18 +421,18 @@ export function AdminRag() {
       <Tabs defaultValue="knowledge" className="w-full space-y-5"
         onValueChange={(tab) => { if (tab === "reindex") setEstimateRevision((n) => n + 1); }}
       >
-        <TabsList className="h-11 w-full justify-start rounded-xl border border-border bg-bg p-1 sm:w-fit">
-          <TabsTrigger value="knowledge" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+        <TabsList className="group-data-horizontal/tabs:h-auto w-full flex-wrap justify-start gap-1 rounded-lg border border-border bg-bg p-1 sm:w-fit">
+          <TabsTrigger value="knowledge" className="h-10 gap-2 rounded-md px-3 text-caption font-medium sm:text-body-sm">
             <BookOpenText aria-hidden className="size-4" />
             Kho tri thức ({documents?.length ?? 0})
           </TabsTrigger>
-          <TabsTrigger value="playground" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+          <TabsTrigger value="playground" className="h-10 gap-2 rounded-md px-3 text-caption font-medium sm:text-body-sm">
             <FlaskConical aria-hidden className="size-4" />
-            Playground &amp; Tìm kiếm
+            Thử câu hỏi
           </TabsTrigger>
-          <TabsTrigger value="reindex" className="gap-2 rounded-lg px-4 text-body-sm font-semibold">
+          <TabsTrigger value="reindex" className="h-10 gap-2 rounded-md px-3 text-caption font-medium sm:text-body-sm">
             <Database aria-hidden className="size-4" />
-            Quản lý chỉ mục (Reindex)
+            Chỉ mục tìm kiếm
           </TabsTrigger>
         </TabsList>
 
@@ -440,7 +441,7 @@ export function AdminRag() {
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
             <form
               onSubmit={save}
-              className="min-w-0 space-y-4 rounded-xl border border-border bg-bg p-4 shadow-2xs sm:p-6"
+              className="min-w-0 space-y-4 rounded-xl border border-border bg-bg p-4  sm:p-6"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -545,7 +546,7 @@ export function AdminRag() {
 
             <section
               aria-label="Danh sách tài liệu RAG"
-              className="min-w-0 space-y-4 rounded-xl border border-border bg-bg p-4 shadow-2xs sm:p-6"
+              className="min-w-0 space-y-4 rounded-xl border border-border bg-bg p-4  sm:p-6"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-lg font-bold text-navy-900">
@@ -659,7 +660,7 @@ export function AdminRag() {
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
             <form
               onSubmit={runPlayground}
-              className="space-y-4 rounded-xl border border-border bg-bg p-5 shadow-2xs"
+              className="space-y-4 rounded-xl border border-border bg-bg p-5 "
             >
               <div>
                 <h2 className="text-lg font-bold text-navy-900">Kiểm thử truy xuất &amp; Playground</h2>
@@ -676,9 +677,9 @@ export function AdminRag() {
                     onChange={(e) => setPlaygroundChannel(e.target.value as PlaygroundChannel)}
                     className={cn(storeInputClasses, "h-10 text-body-sm")}
                   >
-                    <option value="playground">Admin Playground (/admin/rag/playground)</option>
-                    <option value="search">Tìm kiếm vector thuần (/admin/rag/search)</option>
-                    <option value="storefront">Chatbot cửa hàng (/rag/chat)</option>
+                    <option value="playground">Trợ lý quản trị</option>
+                    <option value="search">Tìm tài liệu liên quan</option>
+                    <option value="storefront">Chatbot cửa hàng</option>
                   </select>
                 </StoreField>
 
@@ -722,7 +723,7 @@ export function AdminRag() {
                     key={sample}
                     type="button"
                     onClick={() => setPlaygroundQuery(sample)}
-                    className="rounded-full border border-border bg-bg-subtle px-2.5 py-1 text-[11px] text-fg-muted hover:border-brand-400 hover:text-brand-700"
+                    className="rounded-full border border-border bg-bg-subtle px-2.5 py-1 text-caption text-fg-muted hover:border-brand-400 hover:text-brand-700"
                   >
                     {sample}
                   </button>
@@ -747,7 +748,7 @@ export function AdminRag() {
 
             <section
               aria-label="Kết quả kiểm thử RAG"
-              className="space-y-4 rounded-xl border border-border bg-bg p-5 shadow-2xs"
+              className="space-y-4 rounded-xl border border-border bg-bg p-5 "
             >
               <h2 className="text-lg font-bold text-navy-900">Kết quả phân tích &amp; truy xuất</h2>
               {playgroundLoading ? (
@@ -767,9 +768,7 @@ export function AdminRag() {
                     <p className="mb-1 text-caption font-semibold text-brand-600 uppercase">
                       Phản hồi
                     </p>
-                    <p className="whitespace-pre-line text-body-sm leading-relaxed text-fg">
-                      {playgroundResult.answer}
-                    </p>
+                    <AdminAnswer text={playgroundResult.answer} />
                   </div>
 
                   {playgroundMetrics.length > 0 ? (
@@ -779,7 +778,7 @@ export function AdminRag() {
                           key={m.key}
                           className="rounded-lg border border-border bg-bg-subtle px-3 py-1.5 text-caption"
                         >
-                          <dt className="text-[11px] text-fg-muted">{m.label}</dt>
+                          <dt className="text-caption text-fg-muted">{m.label}</dt>
                           <dd className="font-semibold text-navy-900 tabular-nums">{m.value}</dd>
                         </div>
                       ))}
@@ -845,7 +844,7 @@ export function AdminRag() {
                           >
                             <div className="min-w-0">
                               <p className="truncate font-semibold text-navy-900">{prod.name}</p>
-                              <p className="truncate text-[11px] text-fg-muted">
+                              <p className="truncate text-caption text-fg-muted">
                                 {prod.sku} · {formatVariantOptionsLabel(prod, "Mặc định")}
                               </p>
                             </div>
@@ -865,13 +864,13 @@ export function AdminRag() {
 
         {/* TAB 3: REINDEX / SWITCH / ROLLBACK */}
         <TabsContent value="reindex">
-          <div className="max-w-3xl space-y-5 rounded-xl border border-border bg-bg p-5 shadow-2xs sm:p-6">
+          <div className="max-w-3xl space-y-5 rounded-xl border border-border bg-bg p-5  sm:p-6">
             <div>
               <h2 className="text-lg font-bold text-navy-900">
-                Xây dựng &amp; Chuyển đổi chỉ mục vector (Zero-downtime Reindex)
+                Cập nhật chỉ mục tìm kiếm
               </h2>
               <p className="mt-1 text-body-sm text-fg-muted">
-                Xây lại chỉ mục vector sang phiên bản ứng viên theo từng lô tài liệu, sau đó kích hoạt (`switch`) hoặc khôi phục (`rollback`) về phiên bản trước mà không gián đoạn chatbot.
+                Xử lý tài liệu theo từng lô để tạo chỉ mục mới. Khi hoàn tất, bạn có thể kích hoạt hoặc khôi phục phiên bản trước mà không gián đoạn chatbot.
               </p>
             </div>
 
@@ -1048,7 +1047,7 @@ function DocumentChunks({ document }: { document: RagDocument }) {
       <summary className="flex min-h-10 cursor-pointer items-center gap-2 py-2 text-body-sm font-semibold wrap-anywhere text-fg">
         <Icon aria-hidden className="size-4 shrink-0 text-brand-600" />
         <span className="truncate">{document.title}</span>
-        <span className="ml-auto shrink-0 rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-medium text-navy-700">
+        <span className="ml-auto shrink-0 rounded-full bg-navy-50 px-2 py-0.5 text-caption font-medium text-navy-700">
           {meta.label} · {document.chunk_count} đoạn
         </span>
       </summary>

@@ -213,12 +213,12 @@ def test_chat_catalog_live_sale_and_short_names(rag_client):
 
     filtered = "Gia Velnori Dinh May 29 co M duoi 13 trieu"
     assert ask(filtered)["products"] == [card]
-    for amount in ("13 triệu", "13tr", "12,6 triệu"):
+    for amount in ("13 triệu", "13.000.000 đồng", "13000000 VND", "13 000 000 ₫", "13tr", "12,6 triệu"):
         assert ask(f"Xe địa hình size M dưới {amount} còn hàng không?")["products"] == [card]
-    for amount in ("trên 13 triệu", "từ 13 đến 14 triệu", "trên 12,591 triệu",
+    for amount in ("trên 13 triệu", "từ 13 đến 14 triệu", "dưới 12.591.000đ", "trên 12,591 triệu",
                    "trên 12 triệu và dưới 12,5 triệu"):
         assert not ask(f"Xe địa hình size M {amount} còn hàng không?")["products"]
-    for amount in ("từ 12 đến 12,591 triệu", "trên 12 triệu"):
+    for amount in ("từ 12 đến 12,591 triệu", "trên 12.590.999 đồng", "từ 12.591.000 đến 13.000.000 đồng"):
         assert ask(f"Xe địa hình size M {amount} còn hàng không?")["products"] == [card]
     with rag_client.sessions.begin() as session:
         session.get(Promotion, sale_id).is_active = False

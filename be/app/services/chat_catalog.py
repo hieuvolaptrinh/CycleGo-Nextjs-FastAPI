@@ -28,8 +28,8 @@ START = re.compile(r"\b(?:mua|tim|chon|goi y|tu van)(?: mot| chiec| cho minh)* x
 REFERENCE = re.compile(r"\b(?:(?:xe|mau|loai|chiec|san pham) (?:do|nay|kia)|no|con khong|re hon)\b")
 
 # Match complete amounts only. A range may share the last unit ("18 đến 20 triệu").
-AMOUNT = r"\d{1,4}(?:[.,]\d{1,3})?"
-UNIT = r"(?:trieu|tr)"
+AMOUNT = r"(?:\d{1,3}(?:[., ]\d{3})+|\d{1,12}(?:[.,]\d{1,3})?)"
+UNIT = r"(?:trieu|tr|dong|vnd|d|₫)"
 BUDGET = re.compile(
     rf"(?<![\w.,-])(?:(tren|duoi|tu|toi thieu|toi da|khong qua|it nhat|hon)\s+)?"
     rf"(?:({AMOUNT})\s*({UNIT})?\s*(?:den|toi|[-–])\s*)?"
@@ -37,19 +37,27 @@ BUDGET = re.compile(
 )
 
 
-def money(value: str) -> int:
-    whole, _, fraction = value.replace(",", ".").partition(".")
-    return int(whole) * 1_000_000 + int(fraction.ljust(6, "0"))
+def money(value: str, unit: str) -> int | None:
+    if unit in ("trieu", "tr"):
+        whole, _, fraction = value.replace(",", ".").partition(".")
+        if whole.isdigit() and (not fraction or fraction.isdigit()):
+            return int(whole) * 1_000_000 + int(fraction.ljust(6, "0"))
+        return None
+    return int(re.sub(r"[., ]", "", value))
 
 
 def budget(text: str) -> dict[str, int]:
     # Inclusive lower bound and exclusive upper bound, in whole đồng.
     bounds = {}
     for match in BUDGET.finditer(text):
-        prefix, start, _, end, _ = match.groups()
-        amount = money(end)
+        prefix, start, first_unit, end, unit = match.groups()
+        amount = money(end, unit)
+        if amount is None:
+            continue
         if start:
-            return {"minimum": money(start), "below": amount + 1}
+            minimum = money(start, first_unit or unit)
+            if minimum is not None:
+                return {"minimum": minimum, "below": amount + 1}
         elif prefix in ("tren", "hon", "tu", "toi thieu", "it nhat"):
             bounds["minimum"] = amount + int(prefix in ("tren", "hon"))
         elif prefix or not bounds:

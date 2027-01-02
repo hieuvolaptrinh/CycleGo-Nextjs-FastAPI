@@ -56,7 +56,7 @@ import {
   testAdminAiProvider,
   updateAdminAiSettings,
 } from "@/lib/api/admin-ai";
-import { formatVnd } from "@/lib/format";
+import { Price } from "@/components/storefront/price";
 import { cn } from "@/lib/utils";
 import { formatVariantOptionsLabel } from "@/lib/variant-options";
 import { AdminAnswer } from "../layout/admin-answer";
@@ -465,9 +465,12 @@ export function AdminAiHub() {
                                       </p>
                                     </div>
                                     <div className="shrink-0 text-right tabular-nums">
-                                      <p className="font-semibold text-brand-600">
-                                        {formatVnd(item.unit_price_minor)}
-                                      </p>
+                                      <Price
+                                        size="sm"
+                                        className="flex-col items-end"
+                                        amount={item.final_price_minor ?? item.unit_price_minor}
+                                        originalAmount={item.unit_price_minor}
+                                      />
                                       <p
                                         className={cn(
                                           "text-caption",

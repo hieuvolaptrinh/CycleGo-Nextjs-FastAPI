@@ -107,8 +107,18 @@ class RagRepository(RagIndexRepository):
                 document.content += f"\nPhiên bản {variant.sku}: " + (", ".join(filter(None, options)) or "tiêu chuẩn")
         return list(documents.values())
 
+    def bicycle_specs(self, slugs):
+        """Only expose the same active bicycle facts used to build catalog documents."""
+        query = (
+            select(Product.slug, BicycleSpecs)
+            .outerjoin(BicycleSpecs, BicycleSpecs.product_id == Product.id)
+            .where(Product.is_active.is_(True), Product.product_type == "bicycle", Product.slug.in_(slugs))
+        )
+        with self.session_factory() as session:
+            return {slug: specs for slug, specs in session.execute(query)}
+
     def mentioned_variants(self, text: str, limit: int, *, size: str | None = None,
-                           below: int | None = None, color: str | None = None,
+                           below: int | None = None, minimum: int | None = None, color: str | None = None,
                            variant_ids=(), slugs=(), keywords=(), bike_kind: str | None = None,
                            similar_to: int | None = None) -> list[ChatProduct]:
         """Match whole SKUs, full names and accent-free catalogue slugs."""
@@ -168,7 +178,7 @@ class RagRepository(RagIndexRepository):
             query = query.where(func.lower(ProductVariant.size) == size.lower())
         if color:
             query = query.where(ProductVariant.color.ilike(f"%{color}%"))
-        if below is None:
+        if below is None and minimum is None:
             query = query.limit(limit)
         with self.session_factory() as session:
             rows = session.execute(query).all()
@@ -177,7 +187,7 @@ class RagRepository(RagIndexRepository):
             for variant, name, slug, quantity, url in rows:
                 discount = quotes[variant.id][0]
                 price = variant.unit_price_minor - discount
-                if below is not None and price >= below:
+                if (below is not None and price >= below) or (minimum is not None and price < minimum):
                     continue
                 products.append(ChatProduct(
                     variant_id=variant.id, sku=variant.sku, size=variant.size, color=variant.color,

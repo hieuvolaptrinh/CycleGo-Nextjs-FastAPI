@@ -107,6 +107,16 @@ class RagRepository(RagIndexRepository):
                 document.content += f"\nPhiên bản {variant.sku}: " + (", ".join(filter(None, options)) or "tiêu chuẩn")
         return list(documents.values())
 
+    def bicycle_specs(self, slugs):
+        """Only expose the same active bicycle facts used to build catalog documents."""
+        query = (
+            select(Product.slug, BicycleSpecs)
+            .outerjoin(BicycleSpecs, BicycleSpecs.product_id == Product.id)
+            .where(Product.is_active.is_(True), Product.product_type == "bicycle", Product.slug.in_(slugs))
+        )
+        with self.session_factory() as session:
+            return {slug: specs for slug, specs in session.execute(query)}
+
     def mentioned_variants(self, text: str, limit: int, *, size: str | None = None,
                            below: int | None = None, color: str | None = None,
                            variant_ids=(), slugs=(), keywords=(), bike_kind: str | None = None,

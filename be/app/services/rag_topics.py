@@ -22,7 +22,8 @@ INTENTS = {
 }
 PUBLIC_TERMS = ("địa hình", "đường phố", "đường trường", "đi học", "trẻ em", "người lớn",
                 "leo núi", "mũ bảo hiểm", "phanh", "khung", "carbon", "nhôm", "bánh xe",
-                "trả góp", "đi làm", "mới bắt đầu", "miễn phí", "bao lâu", "thủ tục")
+                "trả góp", "đi làm", "mới bắt đầu", "miễn phí", "bao lâu", "thủ tục",
+                "số tốc độ", "tốc độ", "bộ truyền động", "cỡ bánh", "vật liệu khung")
 
 
 def matches(text, term):

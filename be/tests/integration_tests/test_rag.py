@@ -13,6 +13,7 @@ from app.core.config import configs
 from app.core.dependencies import get_current_user
 from app.main import app, container
 from app.model.category import Category
+from app.model.bicycle_specs import BicycleSpecs
 from app.model.inventory import Inventory
 from app.model.product import Product
 from app.model.product_variant import ProductVariant
@@ -218,6 +219,53 @@ def test_chat_catalog_live_sale_and_short_names(rag_client):
     regular = ask(question)
     assert regular["products"][0]["final_price_minor"] == 13_990_000
     assert "giá gốc" not in regular["answer"]
+
+
+@pytest.mark.parametrize("admin", [False, True])
+def test_bicycle_facts_and_gravel_followup(rag_client, monkeypatch, admin):
+    monkeypatch.setattr(service.WorkersAI, "embed", MagicMock(side_effect=AssertionError("local facts")))
+    with rag_client.sessions.begin() as session:
+        category = Category(name="Xe gravel", slug="gravel")
+        session.add(category)
+        session.flush()
+        for name, slug, price in [
+            ("Xe đạp Gravel Cát Trắng G1", "cat-trang-g1", 16_490_000),
+            ("Xe đạp Gravel G2", "gravel-g2", 22_000_000),
+        ]:
+            product = Product(category_id=category.id, name=name, slug=slug, product_type="bicycle")
+            session.add(product)
+            session.flush()
+            if slug == "cat-trang-g1":
+                session.add(BicycleSpecs(product_id=product.id, frame_material="Nhôm 6061",
+                                         brake_type="Đĩa cơ", gear_count=11))
+            variant = ProductVariant(product_id=product.id, sku=slug.upper(), size="M", unit_price_minor=price)
+            session.add(variant)
+            session.flush()
+            session.add(Inventory(variant_id=variant.id, on_hand=9))
+    if admin:
+        sign_in("admin")
+    url = "/api/v1/admin/ai/chat" if admin else "/api/v1/rag/chat"
+
+    def ask(question, history=()):
+        r = rag_client.post(url, json={"question": question, "history": history})
+        assert r.status_code == 200, r.text
+        return r.json()["data"]
+
+    first = "Xe gravel nào còn hàng dưới 20 triệu?"
+    assert "cỡ" in ask(first)["answer"]
+    result = ask("Size M", [{"question": first, "variant_ids": []}])
+    card, = result["products"]
+    assert card["sku"] == "CAT-TRANG-G1"
+    facts = ask("Xe đạp Gravel Cát Trắng G1 dùng khung gì, phanh gì, có bao nhiêu tốc độ?")
+    assert all(v in facts["answer"] for v in ("Nhôm 6061", "Đĩa cơ", "11"))
+    assert "giá bán" not in facts["answer"]
+    assert "chưa có dữ liệu" in ask("GRAVEL-G2 dùng khung gì?")["answer"]
+    mixed = ask("CAT-TRANG-G1 phanh gì, giá và tồn kho?")["answer"]
+    assert all(v in mixed for v in ("Đĩa cơ", "16.490.000", "còn 9"))
+    assert not ask("CAT-TRANG-G1 phanh gì, còn hàng size L không?")["products"]
+    assert not ask("CAT-TRANG-G1 phanh gì, giá dưới 15 triệu không?")["products"]
+    follow = ask("Xe đó dùng khung gì?", [{"question": first, "variant_ids": [card["variant_id"]]}])
+    assert "Nhôm 6061" in follow["answer"]
 
 
 def test_scheduler_lock_retry_batch_and_cleanup(rag_client):

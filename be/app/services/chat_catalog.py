@@ -71,9 +71,53 @@ def describe(products, city=False):
     return reply("\n".join(lines), products)
 
 
+SPEC_FIELDS = {
+    "frame_material": ("Khung", r"(?<!size )(?<!co )\bkhung\b"),
+    "brake_type": ("Phanh", r"\b(?:phanh|thang dia|loai thang)\b"),
+    "gear_count": ("Số tốc độ", r"\b(?:toc do|bao nhieu so|may so|so cap)\b"),
+    "wheel_size_inches": ("Cỡ bánh (inch)", r"\b(?:co banh|banh xe|duong kinh banh|inch)\b"),
+}
+
+
+def spec_reply(repo, question, text, history, topic, limit, current):
+    """Use the catalog's structured facts once per model, even for multiple colors."""
+    fields = [key for key, (_, pattern) in SPEC_FIELDS.items() if re.search(pattern, text)]
+    if "thong so" in text or "cau hinh" in text:
+        fields = list(SPEC_FIELDS)
+    if not fields:
+        return None
+    constraints = {key: val for key, val in current.items() if key != "bike_kind"}
+    products = repo.mentioned_variants(question, limit, **constraints)
+    if not products and history and history[-1].variant_ids and REFERENCE.search(text):
+        products = repo.mentioned_variants("", limit, variant_ids=history[-1].variant_ids, **constraints)
+    if not products:
+        return None
+    names = {p.slug: p.name for p in products}
+    facts = repo.bicycle_specs(list(names))
+    if not facts:
+        # Accessory names such as "Đĩa phanh" are not bicycle spec requests.
+        return None
+    lines = []
+    for slug, name in names.items():
+        if slug not in facts:
+            continue
+        specs = facts.get(slug)
+        details = []
+        for key in fields:
+            value = getattr(specs, key, None)
+            details.append(f"{SPEC_FIELDS[key][0]}: {value or 'chưa có dữ liệu'}")
+        lines.append(f"{name} — " + ", ".join(details) + ".")
+    if topic in ("price", "stock"):
+        lines.extend(product_line(p) for p in products)
+    return reply("\n".join(lines), products)
+
+
 def catalog_reply(repo, question, history, topic, limit):
     text = normalize(question).strip(" .?!")
     current = preferences(question)
+    specs = spec_reply(repo, question, text, history, topic, limit, current)
+    if specs is not None:
+        return specs
     lookup = topic in ("price", "stock")
     start = START.search(text)
     follow = REFERENCE.search(text)

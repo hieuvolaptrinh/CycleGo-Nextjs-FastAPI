@@ -27,6 +27,35 @@ COLORS = ("đen", "đỏ", "xanh", "trắng", "vàng", "xám", "hồng", "cam", 
 START = re.compile(r"\b(?:mua|tim|chon|goi y|tu van)(?: mot| chiec| cho minh)* xe\b")
 REFERENCE = re.compile(r"\b(?:(?:xe|mau|loai|chiec|san pham) (?:do|nay|kia)|no|con khong|re hon)\b")
 
+# Match complete amounts only. A range may share the last unit ("18 đến 20 triệu").
+AMOUNT = r"\d{1,4}(?:[.,]\d{1,3})?"
+UNIT = r"(?:trieu|tr)"
+BUDGET = re.compile(
+    rf"(?<![\w.,-])(?:(tren|duoi|tu|toi thieu|toi da|khong qua|it nhat|hon)\s+)?"
+    rf"(?:({AMOUNT})\s*({UNIT})?\s*(?:den|toi|[-–])\s*)?"
+    rf"({AMOUNT})\s*({UNIT})(?!\w)"
+)
+
+
+def money(value: str) -> int:
+    whole, _, fraction = value.replace(",", ".").partition(".")
+    return int(whole) * 1_000_000 + int(fraction.ljust(6, "0"))
+
+
+def budget(text: str) -> dict[str, int]:
+    # Inclusive lower bound and exclusive upper bound, in whole đồng.
+    bounds = {}
+    for match in BUDGET.finditer(text):
+        prefix, start, _, end, _ = match.groups()
+        amount = money(end)
+        if start:
+            return {"minimum": money(start), "below": amount + 1}
+        elif prefix in ("tren", "hon", "tu", "toi thieu", "it nhat"):
+            bounds["minimum"] = amount + int(prefix in ("tren", "hon"))
+        elif prefix or not bounds:
+            bounds["below"] = amount if prefix == "duoi" else amount + 1
+    return bounds
+
 
 def preferences(question):
     """Only use recognized shopping filters from previous questions."""
@@ -40,10 +69,7 @@ def preferences(question):
     sizes = set(re.findall(r"(?:^|\b(?:co|size)\s+)(xs|s|m|l|xl|xxl)\b", text))
     if len(sizes) == 1:
         result["size"] = sizes.pop()
-    price = re.search(r"\b(\d{1,4})(?:[,.](\d{1,3}))?\s*(?:trieu|tr)\b", text)
-    if price:
-        amount = int(price[1]) * 1_000_000 + int((price[2] or "").ljust(6, "0"))
-        result["below"] = amount if "duoi" in text else amount + 1
+    result.update(budget(text))
     for color in COLORS:
         # "mẫu đó" and "màu đỏ" are identical after accent removal.
         unaccented = color != "đỏ" and re.search(rf"\bmau {normalize(color)}\b", text)
@@ -136,6 +162,9 @@ def catalog_reply(repo, question, history, topic, limit):
         if not (turn.variant_ids or values or START.search(previous) or REFERENCE.search(previous)
                 or intent in ("price", "stock")):
             break
+        if filters.keys() & {"minimum", "below"}:
+            values.pop("minimum", None)
+            values.pop("below", None)
         filters = {**values, **filters}
         if not ids and turn.variant_ids:
             ids = turn.variant_ids
@@ -148,6 +177,10 @@ def catalog_reply(repo, question, history, topic, limit):
 
     if start:
         filters, ids = {}, []
+    new_budget = bool(current.keys() & {"minimum", "below"})
+    if new_budget:
+        filters.pop("minimum", None)
+        filters.pop("below", None)
     filters.update(current)
     kind = filters.pop("bike_kind", None)
     named = repo.mentioned_variants(question, limit)
@@ -186,18 +219,18 @@ def catalog_reply(repo, question, history, topic, limit):
                 filters["size"] = anchor.size
             return describe(repo.mentioned_variants("", limit, similar_to=anchor.variant_id, **filters))
         if "bike_kind" not in current:
-            if "size" in current or "color" in current or ("below" in current and not shopping):
+            if "size" in current or "color" in current or (new_budget and not shopping):
                 slugs = [p.slug for p in previous_cards]
                 return describe(repo.mentioned_variants("", limit, slugs=slugs, **filters))
             if len(previous_cards) > 1 and (follow or confirmed):
                 return reply("Bạn đang hỏi mẫu nào trong các lựa chọn này? Hãy gửi mã SKU.", previous_cards)
-            if "below" not in current:
+            if not new_budget:
                 return describe(previous_cards)
 
     if start or (shopping and current) or (kind and (lookup or "xe" in text or ids) and current):
         if not kind:
             return reply("Bạn muốn đi trong phố, đi địa hình hay đạp xe đường trường?")
-        if "below" not in filters:
+        if not filters.keys() & {"minimum", "below"}:
             return reply("Ngân sách mua xe của bạn khoảng bao nhiêu triệu đồng?")
         if "size" not in filters:
             return reply("Bạn muốn tìm xe cỡ nào, ví dụ S, M hay L?")

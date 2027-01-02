@@ -213,6 +213,13 @@ def test_chat_catalog_live_sale_and_short_names(rag_client):
 
     filtered = "Gia Velnori Dinh May 29 co M duoi 13 trieu"
     assert ask(filtered)["products"] == [card]
+    for amount in ("13 triệu", "13tr", "12,6 triệu"):
+        assert ask(f"Xe địa hình size M dưới {amount} còn hàng không?")["products"] == [card]
+    for amount in ("trên 13 triệu", "từ 13 đến 14 triệu", "trên 12,591 triệu",
+                   "trên 12 triệu và dưới 12,5 triệu"):
+        assert not ask(f"Xe địa hình size M {amount} còn hàng không?")["products"]
+    for amount in ("từ 12 đến 12,591 triệu", "trên 12 triệu"):
+        assert ask(f"Xe địa hình size M {amount} còn hàng không?")["products"] == [card]
     with rag_client.sessions.begin() as session:
         session.get(Promotion, sale_id).is_active = False
     assert not ask(filtered)["products"]
@@ -256,6 +263,8 @@ def test_bicycle_facts_and_gravel_followup(rag_client, monkeypatch, admin):
     result = ask("Size M", [{"question": first, "variant_ids": []}])
     card, = result["products"]
     assert card["sku"] == "CAT-TRANG-G1"
+    assert not ask("Xe gravel size M từ 18 đến 20 triệu còn hàng không?")["products"]
+    assert [p["sku"] for p in ask("Xe gravel size M trên 20 triệu còn hàng không?")["products"]] == ["GRAVEL-G2"]
     facts = ask("Xe đạp Gravel Cát Trắng G1 dùng khung gì, phanh gì, có bao nhiêu tốc độ?")
     assert all(v in facts["answer"] for v in ("Nhôm 6061", "Đĩa cơ", "11"))
     assert "giá bán" not in facts["answer"]

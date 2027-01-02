@@ -1,4 +1,5 @@
 import { adminApi, apiRequest } from "../api"
+import { chatHistory } from "../chat-history"
 
 export type RagSourceType = "text" | "json"
 export type RagDocument = { id: number; title: string; source_type: RagSourceType | "catalog"; chunk_count: number }
@@ -28,10 +29,7 @@ export type ChatAnswer = {
 type ChatTurn = { question: string; result?: ChatAnswer }
 
 export const askChatbot = (question: string, previous: ChatTurn[] = []) => {
-  const history = previous.filter(turn => turn.result).slice(-6).map(turn => ({
-    question: turn.question,
-    variant_ids: turn.result!.products.map(product => product.variant_id),
-  }))
+  const history = chatHistory(previous)
   return apiRequest<ChatAnswer>("/rag/chat", { method: "POST", body: JSON.stringify({ question, history }) })
 }
 

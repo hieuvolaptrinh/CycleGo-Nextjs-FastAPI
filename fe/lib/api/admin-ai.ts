@@ -1,4 +1,5 @@
 import { adminApi } from "../api";
+import type { ChatHistory } from "../chat-history";
 import type {
   AdminAiChatResponse,
   AdminAiEvent,
@@ -11,9 +12,10 @@ import type {
   RagSwitchResult,
 } from "../admin-ai";
 
-export const askAdminAiChat = (question: string, model?: string) =>
+export const askAdminAiChat = (question: string, model?: string, history: ChatHistory = []) =>
   adminApi.post<AdminAiChatResponse>("ai/chat", {
     question,
+    history,
     ...(model ? { model } : {}),
   });
 
